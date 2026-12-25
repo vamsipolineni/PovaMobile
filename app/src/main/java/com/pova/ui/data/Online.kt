@@ -1,0 +1,98 @@
+package com.pova.ui.data
+
+import android.content.Context
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import okhttp3.Cache
+import okhttp3.CacheControl
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.Dispatcher
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+/** Where long calculations run, so that they never hold up drawing. Tests run them in place. */
+object Work {
+    @Volatile var heavy: CoroutineDispatcher = Dispatchers.Default
+}
+
+/**
+ * TMDB and MDBList. Their answers stay on the phone for a while: that saves battery and data, keeps under the daily
+ * limits, and a page that was open before is there at once.
+ */
+object Online {
+    const val HOUR = 3_600
+    const val DAY = 24 * HOUR
+
+    private class Keep(val seconds: Int)
+    @Volatile private var folder: File? = null
+
+    fun start(context: Context) {
+        folder = File(context.cacheDir, "answers")
+    }
+
+    private val client by lazy {
+        OkHttpClient.Builder()
+            .dns(TmdbDns.shared)
+            .cache(folder?.let { Cache(it, 24L * 1024 * 1024) })
+            .dispatcher(Dispatcher().apply { maxRequests = 6; maxRequestsPerHost = 4 })
+            .connectTimeout(6, TimeUnit.SECONDS).callTimeout(12, TimeUnit.SECONDS)
+            .addNetworkInterceptor { chain ->
+                val answer = chain.proceed(chain.request())
+                val keep = chain.request().tag(Keep::class.java)
+                if (keep == null || !answer.isSuccessful) answer else answer.newBuilder()
+                    .removeHeader("Pragma").removeHeader("Vary").removeHeader("Expires").removeHeader("Age")
+                    .header("Cache-Control", "max-age=${keep.seconds}").build()
+            }
+            .build()
+    }
+
+    /** Null when there is no usable answer. Leaving the page stops the request. */
+    suspend fun text(url: String, bearer: String? = null, keep: Int = DAY): String? = withContext(Dispatchers.IO) {
+        try {
+            val request = Request.Builder().url(url).header("Accept", "application/json").tag(Keep::class.java, Keep(keep))
+                .apply { bearer?.let { header("Authorization", "Bearer $it") } }.build()
+            try {
+                read(request)
+            } catch (e: IOException) {
+                // Without a connection an old answer is better than none.
+                read(request.newBuilder().cacheControl(CacheControl.FORCE_CACHE).build())
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: IOException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
+    private suspend fun read(request: Request): String? = client.newCall(request).answer().use { if (it.isSuccessful) it.body?.string() else null }
+
+    suspend fun json(url: String, bearer: String? = null, keep: Int = DAY): JSONObject? =
+        text(url, bearer, keep)?.let { raw -> withContext(Dispatchers.IO) { runCatching { JSONObject(raw) }.getOrNull() } }
+
+    suspend fun array(url: String, bearer: String? = null, keep: Int = DAY): JSONArray? =
+        text(url, bearer, keep)?.let { raw -> withContext(Dispatchers.IO) { runCatching { JSONArray(raw) }.getOrNull() } }
+
+    private suspend fun Call.answer(): Response = suspendCancellableCoroutine { waiting ->
+        waiting.invokeOnCancellation { cancel() }
+        enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) { if (waiting.isActive) waiting.resumeWithException(e) }
+            override fun onResponse(call: Call, response: Response) { if (waiting.isActive) waiting.resume(response) else response.close() }
+        })
+    }
+}
+
+internal fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull(::optJSONObject)

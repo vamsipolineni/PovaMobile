@@ -1,0 +1,908 @@
+en	hi	te
+Home	होम	హోమ్
+Search	खोजें	వెతకండి
+Library	लाइब्रेरी	లైబ్రరీ
+Settings	सेटिंग	సెట్టింగ్‌లు
+Downloads	डाउनलोड	డౌన్‌లోడ్‌లు
+That title is no longer in your library	यह टाइटल अब आपकी लाइब्रेरी में नहीं है	ఈ టైటిల్ ఇప్పుడు మీ లైబ్రరీలో లేదు
+Resuming {0}	{0} फिर से शुरू हो रहा है	{0} మళ్లీ మొదలవుతోంది
+That title is no longer in Continue Watching	यह टाइटल अब 'देखना जारी रखें' में नहीं है	ఈ టైటిల్ ఇప్పుడు 'చూడటం కొనసాగించండి'లో లేదు
+Remove from Library	लाइब्रेरी से हटाएँ	లైబ్రరీ నుండి తీసివేయండి
+Remove from Continue Watching	'देखना जारी रखें' से हटाएँ	'చూడటం కొనసాగించండి' నుండి తీసివేయండి
+Play Now	अभी चलाएँ	ఇప్పుడే ప్లే చేయండి
+View Details	जानकारी देखें	వివరాలు చూడండి
+Add to Library	लाइब्रेरी में जोड़ें	లైబ్రరీకి జోడించండి
+Add to a list	सूची में जोड़ें	జాబితాకు జోడించండి
+Share	शेयर करें	షేర్ చేయండి
+Switched to {0}	अब {0} प्रोफ़ाइल चालू है	{0} ప్రొఫైల్‌కు మారారు
+Add profile	प्रोफ़ाइल जोड़ें	ప్రొఫైల్ జోడించండి
+Add	जोड़ें	జోడించండి
+Because you watched…	क्योंकि आपने देखा…	మీరు చూసినందుకు…
+Because you watched {0}	क्योंकि आपने {0} देखा	మీరు {0} చూసినందుకు
+Continue Watching	देखना जारी रखें	చూడటం కొనసాగించండి
+Edit Home Rows	होम की पंक्तियाँ बदलें	హోమ్ వరుసలను మార్చండి
+Manage Profiles	प्रोफ़ाइल मैनेज करें	ప్రొఫైల్‌లను నిర్వహించండి
+My Downloads	मेरे डाउनलोड	నా డౌన్‌లోడ్‌లు
+Back	वापस	వెనుకకు
+Move up	ऊपर ले जाएँ	పైకి జరపండి
+Move down	नीचे ले जाएँ	కిందికి జరపండి
+Move Up	ऊपर ले जाएँ	పైకి జరపండి
+Move Down	नीचे ले जाएँ	కిందికి జరపండి
+Home row layout saved	होम का लेआउट सहेजा गया	హోమ్ లేఅవుట్ సేవ్ అయింది
+New profile	नई प्रोफ़ाइल	కొత్త ప్రొఫైల్
+Kids profile	बच्चों की प्रोफ़ाइल	పిల్లల ప్రొఫైల్
+Profile "{0}" created	प्रोफ़ाइल "{0}" बन गई	"{0}" ప్రొఫైల్ సృష్టించబడింది
+Create Profile	प्रोफ़ाइल बनाएँ	ప్రొఫైల్ సృష్టించండి
+UPDATE AVAILABLE	अपडेट उपलब्ध है	అప్‌డేట్ అందుబాటులో ఉంది
+A newer version of pova is ready	pova का नया वर्शन तैयार है	pova కొత్త వెర్షన్ సిద్ధంగా ఉంది
+Downloading update… {0}%	अपडेट डाउनलोड हो रहा है… {0}%	అప్‌డేట్ డౌన్‌లోడ్ అవుతోంది… {0}%
+Later	बाद में	తర్వాత
+Update failed	अपडेट नहीं हो सका	అప్‌డేట్ విఫలమైంది
+Update Now	अभी अपडेट करें	ఇప్పుడే అప్‌డేట్ చేయండి
+Cancel	रद्द करें	రద్దు చేయండి
+Selected	चुना हुआ	ఎంచుకున్నది
+{0}h {1}m left	{0} घं {1} मि बाकी	{0} గం {1} ని మిగిలి ఉంది
+{0}m left	{0} मि बाकी	{0} ని మిగిలి ఉంది
+Episode {0}	एपिसोड {0}	ఎపిసోడ్ {0}
+Season {0}	सीज़न {0}	సీజన్ {0}
+Trailer	ट्रेलर	ట్రైలర్
+Movies	फ़िल्में	సినిమాలు
+Series	सीरीज़	సిరీస్
+Movie	फ़िल्म	సినిమా
+Anime	एनीमे	యానిమే
+Channels	चैनल	ఛానెల్‌లు
+Podcasts	पॉडकास्ट	పాడ్‌కాస్ట్‌లు
+Action	एक्शन	యాక్షన్
+Adventure	रोमांच	అడ్వెంచర్
+Animation	ऐनिमेशन	యానిమేషన్
+Comedy	कॉमेडी	కామెడీ
+Crime	अपराध	క్రైమ్
+Documentary	डॉक्यूमेंट्री	డాక్యుమెంటరీ
+Drama	ड्रामा	డ్రామా
+Family	परिवार	కుటుంబం
+Fantasy	फ़ैंटेसी	ఫాంటసీ
+History	इतिहास	చరిత్ర
+Horror	हॉरर	హారర్
+Music	संगीत	సంగీతం
+Mystery	रहस्य	మిస్టరీ
+Romance	रोमांस	రొమాన్స్
+Sci-Fi	साइंस फ़िक्शन	సైన్స్ ఫిక్షన్
+Science fiction	साइंस फ़िक्शन	సైన్స్ ఫిక్షన్
+Thriller	थ्रिलर	థ్రిల్లర్
+War	युद्ध	యుద్ధం
+Western	वेस्टर्न	వెస్టర్న్
+Kids	बच्चे	పిల్లలు
+Reality	रियलिटी	రియాలిటీ
+Biography	जीवनी	జీవిత చరిత్ర
+{0} min	{0} मिनट	{0} నిమి
+Make me laugh	मुझे हँसाओ	నవ్వించేది
+Something cosy	कुछ सुकून भरा	హాయిగా ఉండేది
+Edge of my seat	साँस रोक देने वाला	ఉత్కంఠ రేపేది
+Big adventure	बड़ा रोमांच	పెద్ద సాహసం
+A love story	प्रेम कहानी	ప్రేమ కథ
+Scare me	मुझे डराओ	భయపెట్టేది
+Move me	दिल छू लेने वाला	మనసును తాకేది
+Teach me something	कुछ सिखाने वाला	ఏదైనా నేర్పేది
+Any length	कोई भी अवधि	ఎంత నిడివైనా
+Under 1½ hours	डेढ़ घंटे से कम	గంటన్నర లోపు
+Under 2 hours	2 घंटे से कम	2 గంటల లోపు
+2 hours or more	2 घंटे या ज़्यादा	2 గంటలు లేదా ఎక్కువ
+You saved this one	आपने इसे सहेजा था	మీరు దీన్ని సేవ్ చేశారు
+You often watch {0}	आप अक्सर {0} देखते हैं	మీరు తరచుగా {0} చూస్తారు
+Rated {0} by viewers	दर्शकों की रेटिंग {0}	ప్రేక్షకుల రేటింగ్ {0}
+Something new for you	आपके लिए कुछ नया	మీ కోసం కొత్తది
+The file changed on the server. Resume to start again.	सर्वर पर फ़ाइल बदल गई है। फिर से शुरू करने के लिए जारी रखें।	సర్వర్‌లో ఫైల్ మారింది. మళ్లీ మొదలుపెట్టడానికి కొనసాగించండి.
+Connection closed early	कनेक्शन बीच में टूट गया	కనెక్షన్ మధ్యలో తెగిపోయింది
+Download failed	डाउनलोड नहीं हो सका	డౌన్‌లోడ్ విఫలమైంది
+Other	अन्य	ఇతర
+Multi-audio	कई भाषाओं में ऑडियो	పలు భాషల ఆడియో
+Dual audio	दो भाषाओं में ऑडियो	రెండు భాషల ఆడియో
+The code is no longer valid. Get a new one.	यह कोड अब मान्य नहीं है। नया कोड लें।	ఈ కోడ్ ఇక చెల్లదు. కొత్తది తీసుకోండి.
+Trakt says the request was declined.	Trakt के अनुसार अनुरोध अस्वीकार किया गया।	అభ్యర్థన తిరస్కరించబడిందని Trakt చెబుతోంది.
+Trakt did not accept the key. Check the ID and secret.	Trakt ने कुंजी स्वीकार नहीं की। ID और सीक्रेट जाँचें।	Trakt కీని అంగీకరించలేదు. ID, సీక్రెట్ సరిచూడండి.
+Added {0}	{0} जोड़ा गया	{0} జోడించబడింది
+Invalid URL	गलत URL	చెల్లని URL
+Could not load addon: {0}	ऐड-ऑन लोड नहीं हुआ: {0}	యాడ్-ఆన్ లోడ్ కాలేదు: {0}
+Refreshed {0}	{0} रीफ़्रेश हुआ	{0} రిఫ్రెష్ అయింది
+Could not refresh {0}	{0} रीफ़्रेश नहीं हो सका	{0} రిఫ్రెష్ కాలేదు
+Removed {0}	{0} हटाया गया	{0} తీసివేయబడింది
+{0} requires configuration (API key) before returning content.	सामग्री दिखाने से पहले {0} को सेटअप (API कुंजी) चाहिए।	కంటెంట్ చూపే ముందు {0}కు సెటప్ (API కీ) కావాలి.
+Enabled addons did not return any catalog items. Check addon URLs or configuration.	चालू ऐड-ऑन ने कोई टाइटल नहीं भेजा। उनके URL या सेटअप जाँचें।	ఆన్‌లో ఉన్న యాడ్-ఆన్‌లు ఏ టైటిల్‌నూ పంపలేదు. వాటి URL లేదా సెటప్ సరిచూడండి.
+Removed {0} from Saved	{0} सहेजे गए से हटाया गया	{0} సేవ్ చేసినవాటి నుండి తీసివేయబడింది
+Saved {0} to Library	{0} लाइब्रेरी में सहेजा गया	{0} లైబ్రరీలో సేవ్ అయింది
+You already have a list with that name	इस नाम की सूची पहले से है	ఆ పేరుతో జాబితా ఇప్పటికే ఉంది
+Deleted {0}	{0} हटाई गई	{0} తొలగించబడింది
+Marked as unwatched	अनदेखा माना गया	చూడనట్లు గుర్తించబడింది
+Marked as watched	देखा हुआ माना गया	చూసినట్లు గుర్తించబడింది
+Removed from Continue Watching	'देखना जारी रखें' से हटाया गया	'చూడటం కొనసాగించండి' నుండి తీసివేయబడింది
+Compact	छोटा	చిన్నది
+Standard	सामान्य	సాధారణం
+Large	बड़ा	పెద్దది
+No internet connection.	इंटरनेट कनेक्शन नहीं है।	ఇంటర్నెట్ కనెక్షన్ లేదు.
+Enable an add-on that provides streams.	स्ट्रीम देने वाला ऐड-ऑन चालू करें।	స్ట్రీమ్‌లు ఇచ్చే యాడ్-ఆన్‌ను ఆన్ చేయండి.
+Some requests failed. Try again.	कुछ अनुरोध पूरे नहीं हुए। फिर कोशिश करें।	కొన్ని అభ్యర్థనలు విఫలమయ్యాయి. మళ్లీ ప్రయత్నించండి.
+No playable streams returned.	चलाने लायक कोई स्ट्रीम नहीं मिली।	ప్లే చేయగల స్ట్రీమ్‌లు రాలేదు.
+Source failed. Trying {0}	स्रोत नहीं चला। {0} आज़मा रहे हैं	సోర్స్ పనిచేయలేదు. {0} ప్రయత్నిస్తోంది
+Download	डाउनलोड	డౌన్‌లోడ్
+Downloaded	डाउनलोड किया हुआ	డౌన్‌లోడ్ అయింది
+Watched episode deleted. The next one comes over Wi-Fi	देखा हुआ एपिसोड हटाया गया। अगला Wi-Fi पर आएगा	చూసిన ఎపిసోడ్ తొలగించబడింది. తర్వాతది Wi-Fiలో వస్తుంది
+This one is not for kids	यह बच्चों के लिए नहीं है	ఇది పిల్లల కోసం కాదు
+You need at least one profile	कम से कम एक प्रोफ़ाइल ज़रूरी है	కనీసం ఒక ప్రొఫైల్ ఉండాలి
+Keep at least one profile for grown-ups	बड़ों के लिए कम से कम एक प्रोफ़ाइल रखें	పెద్దల కోసం కనీసం ఒక ప్రొఫైల్ ఉంచండి
+Kids can watch {0}	बच्चे {0} देख सकते हैं	పిల్లలు {0} చూడవచ్చు
+Kids can no longer watch {0}	बच्चे अब {0} नहीं देख सकते	పిల్లలు ఇక {0} చూడలేరు
+All	सभी	అన్నీ
+All Genres	सभी शैलियाँ	అన్ని జానర్‌లు
+Default	डिफ़ॉल्ट	డిఫాల్ట్
+Saved	सहेजे गए	సేవ్ చేసినవి
+Lists	सूचियाँ	జాబితాలు
+Upcoming	आने वाले	రాబోయేవి
+Trakt is connected	Trakt जुड़ गया	Trakt కనెక్ట్ అయింది
+Couldn't reach Trakt. Check the key and your connection.	Trakt से संपर्क नहीं हुआ। कुंजी और कनेक्शन जाँचें।	Traktను చేరుకోలేకపోయాం. కీ, కనెక్షన్ సరిచూడండి.
+Trakt is disconnected	Trakt हटा दिया गया	Trakt డిస్‌కనెక్ట్ అయింది
+Trakt is up to date	Trakt अप टू डेट है	Trakt అప్‌డేట్‌గా ఉంది
+Couldn't sync with Trakt. Try again later.	Trakt से सिंक नहीं हुआ। बाद में कोशिश करें।	Traktతో సింక్ కాలేదు. తర్వాత ప్రయత్నించండి.
+You're offline	आप ऑफ़लाइन हैं	మీరు ఆఫ్‌లైన్‌లో ఉన్నారు
+No newer stable or beta release (v{0})	कोई नया वर्शन नहीं है (v{0})	కొత్త వెర్షన్ లేదు (v{0})
+You're on the latest version (v{0})	आपके पास सबसे नया वर्शन है (v{0})	మీ వద్ద తాజా వెర్షన్ ఉంది (v{0})
+Could not check for updates	अपडेट नहीं जाँचे जा सके	అప్‌డేట్‌లను తనిఖీ చేయలేకపోయాం
+Casting needs Google Play services on this phone.	कास्ट करने के लिए इस फ़ोन पर Google Play सेवाएँ चाहिए।	కాస్ట్ చేయడానికి ఈ ఫోన్‌లో Google Play సేవలు కావాలి.
+Looking for devices on this Wi-Fi…	इस Wi-Fi पर डिवाइस खोज रहे हैं…	ఈ Wi-Fiలో పరికరాల కోసం వెతుకుతోంది…
+This source needs special access, so it may not play on a TV. Try another source if it fails.	इस स्रोत को खास अनुमति चाहिए, इसलिए शायद TV पर न चले। न चले तो दूसरा स्रोत आज़माएँ।	ఈ సోర్స్‌కు ప్రత్యేక అనుమతి కావాలి, కాబట్టి TVలో ప్లే కాకపోవచ్చు. విఫలమైతే మరో సోర్స్ ప్రయత్నించండి.
+Skip intro	शुरुआत छोड़ें	ఇంట్రో దాటవేయండి
+Finding a source…	स्रोत खोज रहे हैं…	సోర్స్ కోసం వెతుకుతోంది…
+Play now	अभी चलाएँ	ఇప్పుడే ప్లే చేయండి
+Playback failed	वीडियो नहीं चला	ప్లేబ్యాక్ విఫలమైంది
+Fit	फ़िट	ఫిట్
+Fill	भरें	నింపండి
+Zoom	ज़ूम	జూమ్
+Original	मूल	ఒరిజినల్
+Unknown language	अज्ञात भाषा	తెలియని భాష
+Imported	आयातित	దిగుమతి చేసినది
+Could not load subtitles. Use UTF-8 VTT or SRT.	सबटाइटल लोड नहीं हुए। UTF-8 VTT या SRT इस्तेमाल करें।	సబ్‌టైటిల్స్ లోడ్ కాలేదు. UTF-8 VTT లేదా SRT వాడండి.
+Dialogue	संवाद	సంభాషణ
+Sound enhancement unavailable on this device	इस डिवाइस पर साउंड सुधार उपलब्ध नहीं है	ఈ పరికరంలో సౌండ్ మెరుగుదల అందుబాటులో లేదు
+Muted	म्यूट	మ్యూట్
+Reconnecting…	फिर से जुड़ रहे हैं…	మళ్లీ కనెక్ట్ అవుతోంది…
+Sources	स्रोत	సోర్స్‌లు
+Slow connection	धीमा कनेक्शन	నెమ్మది కనెక్షన్
+Switch source	स्रोत बदलें	సోర్స్ మార్చండి
+Ends {0}	{0} पर ख़त्म	{0}కి ముగుస్తుంది
+Lock	लॉक करें	లాక్ చేయండి
+Mute	म्यूट करें	మ్యూట్ చేయండి
+Rewind ten seconds	दस सेकंड पीछे	పది సెకన్లు వెనుకకు
+Forward ten seconds	दस सेकंड आगे	పది సెకన్లు ముందుకు
+Pause	रोकें	ఆపండి
+Play	चलाएँ	ప్లే
+Play {0}	{0} चलाएँ	{0} ప్లే చేయండి
+Next	अगला	తర్వాతది
+Episodes	एपिसोड	ఎపిసోడ్‌లు
+Audio	ऑडियो	ఆడియో
+Subtitles	सबटाइटल	సబ్‌టైటిల్స్
+Speed	गति	వేగం
+Refresh	रीफ़्रेश करें	రిఫ్రెష్ చేయండి
+Close	बंद करें	మూసివేయండి
+Loading episodes…	एपिसोड लोड हो रहे हैं…	ఎపిసోడ్‌లు లోడ్ అవుతున్నాయి…
+Episode list unavailable	एपिसोड सूची उपलब्ध नहीं है	ఎపిసోడ్ జాబితా అందుబాటులో లేదు
+Stream info	स्ट्रीम की जानकारी	స్ట్రీమ్ సమాచారం
+Stream information	स्ट्रीम की जानकारी	స్ట్రీమ్ సమాచారం
+Video unavailable	वीडियो उपलब्ध नहीं है	వీడియో అందుబాటులో లేదు
+Audio unavailable	ऑडियो उपलब्ध नहीं है	ఆడియో అందుబాటులో లేదు
+Cast	कास्ट	కాస్ట్
+Mirror the whole screen instead	इसकी जगह पूरी स्क्रीन दिखाएँ	బదులుగా మొత్తం స్క్రీన్‌ను చూపండి
+Cast settings unavailable	कास्ट सेटिंग उपलब्ध नहीं है	కాస్ట్ సెట్టింగ్‌లు అందుబాటులో లేవు
+Sound	आवाज़	సౌండ్
+Cinema	सिनेमा	సినిమా హాల్
+No audio tracks available	कोई ऑडियो ट्रैक नहीं है	ఆడియో ట్రాక్‌లు లేవు
+Off	बंद	ఆఫ్
+On	चालू	ఆన్
+Import VTT / SRT	VTT / SRT जोड़ें	VTT / SRT దిగుమతి చేయండి
+Searching…	खोज रहे हैं…	వెతుకుతోంది…
+Search online subtitles	ऑनलाइन सबटाइटल खोजें	ఆన్‌లైన్ సబ్‌టైటిల్స్ వెతకండి
+No HTTPS subtitles found from enabled providers.	चालू ऐड-ऑन से कोई सबटाइटल नहीं मिला।	ఆన్‌లో ఉన్న యాడ్-ఆన్‌ల నుండి సబ్‌టైటిల్స్ దొరకలేదు.
+Online	ऑनलाइन	ఆన్‌లైన్
+Colour	रंग	రంగు
+White	सफ़ेद	తెలుపు
+Yellow	पीला	పసుపు
+Cyan	आसमानी	సయాన్
+Bold	मोटे अक्षर	బోల్డ్
+Position	जगह	స్థానం
+Edge	किनारा	అంచు
+Outline	रेखा	అవుట్‌లైన్
+Shadow	छाया	నీడ
+None	कोई नहीं	ఏదీ లేదు
+Size	आकार	పరిమాణం
+Background	पृष्ठभूमि	నేపథ్యం
+Box	बॉक्स	బాక్స్
+Solid	ठोस	పూర్తి రంగు
+Cast to TV	TV पर कास्ट करें	TVకి కాస్ట్ చేయండి
+Open in another player	दूसरे प्लेयर में खोलें	మరో ప్లేయర్‌లో తెరవండి
+No compatible player	कोई उपयुक्त प्लेयर नहीं है	సరిపోయే ప్లేయర్ లేదు
+Aspect ratio	स्क्रीन अनुपात	స్క్రీన్ నిష్పత్తి
+Brightness	चमक	ప్రకాశం
+Sleep timer	स्लीप टाइमर	స్లీప్ టైమర్
+Picture in picture	पिक्चर इन पिक्चर	పిక్చర్ ఇన్ పిక్చర్
+No source found for the next episode	अगले एपिसोड का कोई स्रोत नहीं मिला	తర్వాతి ఎపిసోడ్‌కు సోర్స్ దొరకలేదు
+Unlock Screen	स्क्रीन अनलॉक करें	స్క్రీన్ అన్‌లాక్ చేయండి
+Choose another source	दूसरा स्रोत चुनें	మరో సోర్స్ ఎంచుకోండి
+Timing	समय	టైమింగ్
+− if they come too late, + if they come too early	देर से आएँ तो −, जल्दी आएँ तो +	ఆలస్యంగా వస్తే −, ముందుగా వస్తే +
+Shown earlier. Tap here to undo	पहले दिख रहे हैं। हटाने के लिए टैप करें	ముందుగా చూపుతోంది. రద్దుకు ఇక్కడ నొక్కండి
+Shown later. Tap here to undo	देर से दिख रहे हैं। हटाने के लिए टैप करें	ఆలస్యంగా చూపుతోంది. రద్దుకు ఇక్కడ నొక్కండి
+Playing on {0}	{0} पर चल रहा है	{0}లో ప్లే అవుతోంది
+Play / Pause	चलाएँ / रोकें	ప్లే / పాజ్
+Stop casting	कास्ट बंद करें	కాస్ట్ ఆపండి
+Here as {0}	यहाँ {0} की भूमिका में	ఇక్కడ {0} పాత్రలో
+More with {0}	{0} के और टाइटल	{0} నటించిన మరిన్ని
+No Internet Connection	इंटरनेट कनेक्शन नहीं है	ఇంటర్నెట్ కనెక్షన్ లేదు
+Other titles appear when you are online again.	ऑनलाइन होने पर बाकी टाइटल दिखेंगे।	మళ్లీ ఆన్‌లైన్‌కు వచ్చాక ఇతర టైటిల్‌లు కనిపిస్తాయి.
+No other titles found	कोई और टाइटल नहीं मिला	ఇతర టైటిల్‌లు దొరకలేదు
+A TMDB token in Settings → Sources & Catalogs lets pova look up everything an actor is in.	सेटिंग → स्रोत और कैटलॉग में TMDB टोकन डालने पर pova कलाकार के सभी टाइटल खोज सकता है।	సెట్టింగ్‌లు → సోర్స్‌లు, కేటలాగ్‌లలో TMDB టోకెన్ ఇస్తే నటుల అన్ని టైటిల్‌లను pova వెతకగలదు.
+Appearance	दिखावट	రూపం
+APPEARANCE	दिखावट	రూపం
+Liquid glass	लिक्विड ग्लास	లిక్విడ్ గ్లాస్
+Glass strength	ग्लास का असर	గ్లాస్ తీవ్రత
+Clear	साफ़	క్లియర్
+Tinted	रंगीन	టింటెడ్
+Strength	गहराई	తీవ్రత
+Artwork	पोस्टर	పోస్టర్
+Midnight	आधी रात	అర్ధరాత్రి
+Aurora	ऑरोरा	అరోరా
+Ember	अंगारा	నిప్పు
+Frost	पाला	మంచు
+Your colour	आपका रंग	మీ రంగు
+Follows the poster on screen	स्क्रीन के पोस्टर के अनुसार	స్క్రీన్‌పై పోస్టర్‌ను అనుసరిస్తుంది
+True black, easy on the battery	पूरा काला, बैटरी की बचत	పూర్తి నలుపు, బ్యాటరీ ఆదా
+Blue and violet glow	नीली और बैंगनी चमक	నీలం, ఊదా కాంతి
+Red and copper, like the logo	लोगो जैसा लाल और ताँबई	లోగోలా ఎరుపు, రాగి
+Cool silver	ठंडी चाँदी	చల్లని వెండి
+Any colour you like	जो रंग आपको पसंद हो	మీకు నచ్చిన ఏ రంగైనా
+Language	भाषा	భాష
+No shows saved yet	अभी कोई सीरीज़ सहेजी नहीं है	ఇంకా సిరీస్‌లు సేవ్ చేయలేదు
+Save a series and its next episodes appear here on their day.	सीरीज़ सहेजें, उसके अगले एपिसोड यहाँ अपनी तारीख पर दिखेंगे।	సిరీస్‌ను సేవ్ చేయండి, దాని తర్వాతి ఎపిసోడ్‌లు వాటి తేదీన ఇక్కడ కనిపిస్తాయి.
+Find a series	सीरीज़ खोजें	సిరీస్ వెతకండి
+Couldn't load the calendar	कैलेंडर लोड नहीं हुआ	క్యాలెండర్ లోడ్ కాలేదు
+Your add-ons did not answer. Check your connection.	आपके ऐड-ऑन ने जवाब नहीं दिया। कनेक्शन जाँचें।	మీ యాడ్-ఆన్‌లు స్పందించలేదు. కనెక్షన్ సరిచూడండి.
+Try again	फिर कोशिश करें	మళ్లీ ప్రయత్నించండి
+Nothing announced	अभी कुछ घोषित नहीं	ఇంకా ఏదీ ప్రకటించలేదు
+None of your saved shows has a date for its next episode right now.	अभी आपकी किसी सहेजी सीरीज़ के अगले एपिसोड की तारीख नहीं है।	మీరు సేవ్ చేసిన ఏ సిరీస్‌కూ ప్రస్తుతం తర్వాతి ఎపిసోడ్ తేదీ లేదు.
+Today	आज	ఈరోజు
+Tomorrow	कल	రేపు
+Previous month	पिछला महीना	గత నెల
+Next month	अगला महीना	వచ్చే నెల
+Nothing to pick from yet. Add a source or save some titles	अभी चुनने को कुछ नहीं है। स्रोत जोड़ें या कुछ टाइटल सहेजें	ఎంచుకోవడానికి ఇంకా ఏమీ లేదు. సోర్స్ జోడించండి లేదా టైటిల్‌లు సేవ్ చేయండి
+Pick for me	मेरे लिए चुनें	నా కోసం ఎంచుకో
+One good idea	एक अच्छा सुझाव	ఒక మంచి సూచన
+Movie night	मूवी नाइट	మూవీ నైట్
+By mood and time	मूड और समय से	మూడ్, సమయం బట్టి
+Watch this	यही देखें	ఇదే చూడండి
+Another one	कोई और	మరొకటి
+More about it	इसके बारे में और	దీని గురించి మరింత
+What are you in the mood for?	आज क्या देखने का मन है?	ఈరోజు ఏం చూడాలనిపిస్తోంది?
+How much time do you have?	आपके पास कितना समय है?	మీకు ఎంత సమయం ఉంది?
+1 film fits	1 फ़िल्म सही बैठती है	1 సినిమా సరిపోతుంది
+{0} films fit	{0} फ़िल्में सही बैठती हैं	{0} సినిమాలు సరిపోతాయి
+Pick one for me	मेरे लिए एक चुनें	నా కోసం ఒకటి ఎంచుకో
+Nothing fits yet	अभी कुछ नहीं मिला	ఇంకా ఏదీ సరిపోలేదు
+Try another mood or more time. Films come from the rows on Home and from your saved titles.	दूसरा मूड या ज़्यादा समय चुनें। फ़िल्में होम की पंक्तियों और आपके सहेजे टाइटल से आती हैं।	మరో మూడ్ లేదా ఎక్కువ సమయం ఎంచుకోండి. సినిమాలు హోమ్ వరుసల నుండి, మీరు సేవ్ చేసినవాటి నుండి వస్తాయి.
+Couldn't load Home content. Check your Wi-Fi or mobile data and try again.	होम लोड नहीं हुआ। Wi-Fi या मोबाइल डेटा जाँचकर फिर कोशिश करें।	హోమ్ లోడ్ కాలేదు. Wi-Fi లేదా మొబైల్ డేటా సరిచూసి మళ్లీ ప్రయత్నించండి.
+Retry Connection	फिर से जोड़ें	మళ్లీ కనెక్ట్ చేయండి
+No Sources Available	कोई स्रोत नहीं है	సోర్స్‌లు లేవు
+No addons are added yet. Add a source in Sources & Catalogs to start browsing movies and shows.	अभी कोई ऐड-ऑन नहीं है। फ़िल्में और सीरीज़ देखने के लिए 'स्रोत और कैटलॉग' में स्रोत जोड़ें।	ఇంకా యాడ్-ఆన్‌లు లేవు. సినిమాలు, సిరీస్‌లు చూడటానికి 'సోర్స్‌లు, కేటలాగ్‌లు'లో సోర్స్ జోడించండి.
+No Content Returned	कोई सामग्री नहीं मिली	కంటెంట్ రాలేదు
+No Home catalogs selected	होम के लिए कोई कैटलॉग नहीं चुना	హోమ్ కోసం కేటలాగ్‌లు ఎంచుకోలేదు
+Enable Catalog and choose rows in Settings → Sources & Catalogs.	सेटिंग → स्रोत और कैटलॉग में कैटलॉग चालू करके पंक्तियाँ चुनें।	సెట్టింగ్‌లు → సోర్స్‌లు, కేటలాగ్‌లలో కేటలాగ్ ఆన్ చేసి వరుసలు ఎంచుకోండి.
+Your enabled addons didn't return any movies or shows yet.	आपके चालू ऐड-ऑन ने अभी कोई फ़िल्म या सीरीज़ नहीं भेजी।	మీ యాడ్-ఆన్‌లు ఇంకా సినిమాలు లేదా సిరీస్‌లు పంపలేదు.
+Retry Loading	फिर से लोड करें	మళ్లీ లోడ్ చేయండి
+Resume	आगे देखें	కొనసాగించండి
+See all  ›	सभी देखें  ›	అన్నీ చూడండి  ›
+For grown-ups	बड़ों के लिए	పెద్దల కోసం
+Too many tries. Wait {0} seconds	बहुत बार कोशिश हुई। {0} सेकंड रुकें	చాలాసార్లు ప్రయత్నించారు. {0} సెకన్లు ఆగండి
+That is not the PIN. Try again	यह PIN सही नहीं है। फिर कोशिश करें	ఇది సరైన PIN కాదు. మళ్లీ ప్రయత్నించండి
+Enter the PIN to go on	आगे बढ़ने के लिए PIN डालें	కొనసాగడానికి PIN ఇవ్వండి
+Choose a PIN	PIN चुनें	PIN ఎంచుకోండి
+Enter it once more	एक बार फिर डालें	మరోసారి ఇవ్వండి
+Those were not the same. Choose again	दोनों एक जैसे नहीं थे। फिर से चुनें	రెండూ ఒకేలా లేవు. మళ్లీ ఎంచుకోండి
+Four digits that lead out of a kids profile. Remember them: nobody can look them up.	बच्चों की प्रोफ़ाइल से बाहर आने के चार अंक। इन्हें याद रखें, इन्हें कोई देख नहीं सकता।	పిల్లల ప్రొఫైల్ నుండి బయటకు తెచ్చే నాలుగు అంకెలు. గుర్తుంచుకోండి: వీటిని ఎవరూ చూడలేరు.
+PIN saved	PIN सहेजा गया	PIN సేవ్ అయింది
+Delete digit	अंक मिटाएँ	అంకెను తొలగించండి
+Kids profiles	बच्चों की प्रोफ़ाइल	పిల్లల ప్రొఫైల్‌లు
+A PIN is set	PIN बना हुआ है	PIN ఉంది
+Without one, kids can leave their profile	इसके बिना बच्चे प्रोफ़ाइल से बाहर जा सकते हैं	ఇది లేకపోతే పిల్లలు తమ ప్రొఫైల్ నుండి బయటకు రాగలరు
+Who's watching?	कौन देख रहा है?	ఎవరు చూస్తున్నారు?
+Add Profile	प्रोफ़ाइल जोड़ें	ప్రొఫైల్ జోడించండి
+Welcome back	फिर से स्वागत है	తిరిగి స్వాగతం
+Password	पासवर्ड	పాస్‌వర్డ్
+Hide	छिपाएँ	దాచండి
+Show	दिखाएँ	చూపండి
+Search Unavailable Offline	ऑफ़लाइन खोज उपलब्ध नहीं है	ఆఫ్‌లైన్‌లో వెతకడం కుదరదు
+Connect to Wi-Fi or mobile data to search movies and shows.	फ़िल्में और सीरीज़ खोजने के लिए Wi-Fi या मोबाइल डेटा चालू करें।	సినిమాలు, సిరీస్‌లు వెతకడానికి Wi-Fi లేదా మొబైల్ డేటాకు కనెక్ట్ అవ్వండి.
+Newest	सबसे नए	కొత్తవి
+Top Rated	सबसे अच्छी रेटिंग	అత్యధిక రేటింగ్
+Discover	खोजें	కనుగొనండి
+Search movies and series...	फ़िल्में और सीरीज़ खोजें...	సినిమాలు, సిరీస్‌లు వెతకండి...
+Type	प्रकार	రకం
+Genre	शैली	జానర్
+Sort	क्रम	క్రమం
+Recent Searches	हाल की खोजें	ఇటీవలి శోధనలు
+Remove	हटाएँ	తీసివేయండి
+No matching titles	कोई टाइटल नहीं मिला	సరిపోయే టైటిల్‌లు లేవు
+Try a different search term or reset your active filters.	कुछ और खोजें या फ़िल्टर हटाएँ।	మరో పదంతో వెతకండి లేదా ఫిల్టర్‌లు తీసివేయండి.
+Clear Filters	फ़िल्टर हटाएँ	ఫిల్టర్‌లు తీసివేయండి
+Couldn't load more. Try again	और लोड नहीं हुआ। फिर कोशिश करें	మరిన్ని లోడ్ కాలేదు. మళ్లీ ప్రయత్నించండి
+Your library is empty	आपकी लाइब्रेरी खाली है	మీ లైబ్రరీ ఖాళీగా ఉంది
+Tap My List on any movie or series to save it here for quick access.	किसी भी फ़िल्म या सीरीज़ को यहाँ रखने के लिए उसे सहेजें।	ఏ సినిమా లేదా సిరీస్‌నైనా సేవ్ చేస్తే ఇక్కడ కనిపిస్తుంది.
+Browse Catalog	कैटलॉग देखें	కేటలాగ్ చూడండి
+Switch	बदलें	మార్చండి
+Playback	प्लेबैक	ప్లేబ్యాక్
+Layout	लेआउट	లేఅవుట్
+YOU	आप	మీరు
+Your profile	आपकी प्रोफ़ाइल	మీ ప్రొఫైల్
+Connected	जुड़ा हुआ	కనెక్ట్ అయింది
+New Episode Alerts	नए एपिसोड की सूचना	కొత్త ఎపిసోడ్ అలర్ట్‌లు
+For series you saved	आपकी सहेजी सीरीज़ के लिए	మీరు సేవ్ చేసిన సిరీస్‌ల కోసం
+Vibration	कंपन	వైబ్రేషన్
+Backup & Restore	बैकअप और रीस्टोर	బ్యాకప్, రీస్టోర్
+Catalogs	कैटलॉग	కేటలాగ్‌లు
+Paste	पेस्ट करें	పేస్ట్ చేయండి
+Paused	रुका हुआ	ఆగి ఉంది
+Configure	सेटअप करें	సెటప్ చేయండి
+Refreshing…	रीफ़्रेश हो रहा है…	రిఫ్రెష్ అవుతోంది…
+CONTINUE WATCHING	देखना जारी रखें	చూడటం కొనసాగించండి
+Unable to open file	फ़ाइल नहीं खुली	ఫైల్ తెరవలేకపోయాం
+Unable to read file	फ़ाइल नहीं पढ़ी जा सकी	ఫైల్ చదవలేకపోయాం
+Watching	देख रहे हैं	చూస్తున్నవి
+Watched	देखे हुए	చూసినవి
+Addons	ऐड-ऑन	యాడ్-ఆన్‌లు
+Tap to switch	बदलने के लिए टैप करें	మార్చడానికి నొక్కండి
+Delete {0}?	{0} हटाएँ?	{0} తొలగించాలా?
+This removes the profile from your device.	इससे प्रोफ़ाइल आपके डिवाइस से हट जाएगी।	ఇది మీ పరికరం నుండి ప్రొఫైల్‌ను తీసివేస్తుంది.
+Delete	हटाएँ	తొలగించండి
+Skip Intro Button	शुरुआत छोड़ने का बटन	ఇంట్రో దాటవేసే బటన్
+Smart Downloads	स्मार्ट डाउनलोड	స్మార్ట్ డౌన్‌లోడ్‌లు
+Auto	ऑटो	ఆటో
+Hindi	हिन्दी	హిందీ
+Telugu	तेलुगु	తెలుగు
+Tamil	तमिल	తమిళం
+Malayalam	मलयालम	మలయాళం
+Kannada	कन्नड़	కన్నడ
+English	अंग्रेज़ी	ఇంగ్లీష్
+Korean	कोरियाई	కొరియన్
+Japanese	जापानी	జపనీస్
+Text Size	अक्षरों का आकार	అక్షరాల పరిమాణం
+Small	छोटा	చిన్నది
+Normal	सामान्य	సాధారణం
+Digital	डिजिटल	డిజిటల్
+Save	सहेजें	సేవ్ చేయండి
+Less	कम	తక్కువ
+More	और	మరింత
+Trailers	ट्रेलर	ట్రైలర్‌లు
+Play Trailer	ट्रेलर चलाएँ	ట్రైలర్ ప్లే చేయండి
+Status	स्थिति	స్థితి
+Release Info	रिलीज़ की जानकारी	విడుదల సమాచారం
+Runtime	अवधि	నిడివి
+Certification	प्रमाणपत्र	సర్టిఫికేషన్
+Origin Country	देश	దేశం
+Original Language	मूल भाषा	అసలు భాష
+Director	निर्देशक	దర్శకుడు
+Writer	लेखक	రచయిత
+Awards	पुरस्कार	అవార్డులు
+Series Details	सीरीज़ की जानकारी	సిరీస్ వివరాలు
+Details	जानकारी	వివరాలు
+Source	स्रोत	సోర్స్
+Additional synopsis, cast, and ratings were not provided by this source. Tap Play to load available streams.	इस स्रोत ने कहानी, कलाकार और रेटिंग नहीं दी। स्ट्रीम देखने के लिए चलाएँ दबाएँ।	ఈ సోర్స్ కథ, నటులు, రేటింగ్‌లు ఇవ్వలేదు. స్ట్రీమ్‌ల కోసం ప్లే నొక్కండి.
+More Like This	इसके जैसे और	ఇలాంటివి మరిన్ని
+1 title	1 टाइटल	1 టైటిల్
+{0} titles	{0} टाइटल	{0} టైటిల్‌లు
+New list	नई सूची	కొత్త జాబితా
+Weekend, With family…	वीकेंड, परिवार के साथ…	వీకెండ్, కుటుంబంతో…
+Create	बनाएँ	సృష్టించండి
+Rename	नाम बदलें	పేరు మార్చండి
+Delete list	सूची हटाएँ	జాబితా తొలగించండి
+Nothing in this list yet	इस सूची में अभी कुछ नहीं है	ఈ జాబితాలో ఇంకా ఏమీ లేదు
+Open a title and tap Lists, or hold a poster and choose Add to a list.	कोई टाइटल खोलकर 'सूचियाँ' दबाएँ, या पोस्टर दबाए रखकर 'सूची में जोड़ें' चुनें।	ఒక టైటిల్ తెరిచి 'జాబితాలు' నొక్కండి, లేదా పోస్టర్‌ను నొక్కి పట్టుకొని 'జాబితాకు జోడించండి' ఎంచుకోండి.
+Rename list	सूची का नाम बदलें	జాబితా పేరు మార్చండి
+The titles stay in pova, only the list goes away.	टाइटल pova में रहेंगे, सिर्फ़ सूची हटेगी।	టైటిల్‌లు povaలోనే ఉంటాయి, జాబితా మాత్రమే పోతుంది.
+Name of the list	सूची का नाम	జాబితా పేరు
+On this list	इस सूची में है	ఈ జాబితాలో ఉంది
+Create list	सूची बनाएँ	జాబితా సృష్టించండి
+Popular	लोकप्रिय	జనాదరణ పొందినవి
+In Theatres	सिनेमाघरों में	థియేటర్లలో
+Coming Soon	जल्द आ रहे हैं	త్వరలో
+Available sources	उपलब्ध स्रोत	అందుబాటులో ఉన్న సోర్స్‌లు
+Added to Downloads	डाउनलोड में जोड़ा गया	డౌన్‌లోడ్‌లకు జోడించబడింది
+Open	खोलें	తెరవండి
+Enabled	चालू	ఆన్
+NEW	नया	కొత్తది
+Choose a direct video file to download	डाउनलोड के लिए सीधी वीडियो फ़ाइल चुनें	డౌన్‌లోడ్ కోసం నేరుగా వీడియో ఫైల్ ఎంచుకోండి
+Fast download started (up to 6x)	तेज़ डाउनलोड शुरू (6 गुना तक)	వేగవంతమైన డౌన్‌లోడ్ మొదలైంది (6 రెట్లు వరకు)
+Download unavailable	डाउनलोड उपलब्ध नहीं है	డౌన్‌లోడ్ అందుబాటులో లేదు
+{0}s left	{0} से बाकी	{0} సె మిగిలి ఉంది
+{0}m {1}s left	{0} मि {1} से बाकी	{0} ని {1} సె మిగిలి ఉంది
+Download removed	डाउनलोड हटाया गया	డౌన్‌లోడ్ తీసివేయబడింది
+Your offline collection	आपका ऑफ़लाइन संग्रह	మీ ఆఫ్‌లైన్ సేకరణ
+Tap Download beside any direct video source to watch offline anytime.	ऑफ़लाइन देखने के लिए किसी सीधे वीडियो स्रोत के पास डाउनलोड दबाएँ।	ఆఫ్‌లైన్‌లో చూడటానికి ఏదైనా నేరు వీడియో సోర్స్ పక్కన డౌన్‌లోడ్ నొక్కండి.
+Browse Titles	टाइटल देखें	టైటిల్‌లు చూడండి
+This file is no longer on the device	यह फ़ाइल अब डिवाइस पर नहीं है	ఈ ఫైల్ ఇప్పుడు పరికరంలో లేదు
+Ready to watch	देखने के लिए तैयार	చూడటానికి సిద్ధం
+Ready to play	चलाने के लिए तैयार	ప్లేకి సిద్ధం
+Failed	नहीं हो सका	విఫలమైంది
+Starting… {0}%	शुरू हो रहा है… {0}%	మొదలవుతోంది… {0}%
+Downloading	डाउनलोड हो रहा है	డౌన్‌లోడ్ అవుతోంది
+Delete download	डाउनलोड हटाएँ	డౌన్‌లోడ్ తొలగించండి
+Cancel download	डाउनलोड रद्द करें	డౌన్‌లోడ్ రద్దు చేయండి
+Delete download?	डाउनलोड हटाएँ?	డౌన్‌లోడ్ తొలగించాలా?
+Remove "{0}" and delete its downloaded file from your device?	"{0}" को हटाकर उसकी फ़ाइल डिवाइस से मिटाएँ?	"{0}"ను తీసివేసి, దాని ఫైల్‌ను పరికరం నుండి తొలగించాలా?
+Download deleted	डाउनलोड हटाया गया	డౌన్‌లోడ్ తొలగించబడింది
+Cancel download?	डाउनलोड रद्द करें?	డౌన్‌లోడ్ రద్దు చేయాలా?
+Stop downloading "{0}" and remove its partial file?	"{0}" का डाउनलोड रोककर अधूरी फ़ाइल हटाएँ?	"{0}" డౌన్‌లోడ్ ఆపి, సగం ఫైల్‌ను తీసివేయాలా?
+Stop & Remove	रोकें और हटाएँ	ఆపి తీసివేయండి
+Largest first	सबसे बड़े पहले	పెద్దవి ముందు
+Most shared	सबसे ज़्यादा शेयर	ఎక్కువ షేర్ అయినవి
+All add-ons	सभी ऐड-ऑन	అన్ని యాడ్-ఆన్‌లు
+Nothing matches. Clear the search or choose All.	कुछ नहीं मिला। खोज हटाएँ या 'सभी' चुनें।	ఏదీ సరిపోలేదు. శోధన తీసివేయండి లేదా 'అన్నీ' ఎంచుకోండి.
+Retry	फिर कोशिश करें	మళ్లీ ప్రయత్నించండి
+1 source	1 स्रोत	1 సోర్స్
+{0} sources	{0} स्रोत	{0} సోర్స్‌లు
+asking {0} more	{0} और से पूछ रहे हैं	మరో {0} అడుగుతోంది
+{0} didn't answer	{0} ने जवाब नहीं दिया	{0} స్పందించలేదు
+Top pick from {0}	{0} से सबसे अच्छा	{0} నుండి ఉత్తమమైనది
+Direct link	सीधा लिंक	నేరు లింక్
+Playing	चल रहा है	ప్లే అవుతోంది
+Ready now	अभी तैयार	ఇప్పుడే సిద్ధం
+{0} sharing	{0} शेयर कर रहे हैं	{0} షేర్ చేస్తున్నారు
+Show full name	पूरा नाम दिखाएँ	పూర్తి పేరు చూపండి
+Queued	कतार में	వరుసలో ఉంది
+Search sources	स्रोत खोजें	సోర్స్‌లు వెతకండి
+Last synced {0}	पिछला सिंक: {0}	చివరి సింక్: {0}
+Syncing…	सिंक हो रहा है…	సింక్ అవుతోంది…
+Sync now	अभी सिंक करें	ఇప్పుడే సింక్ చేయండి
+Disconnect	हटाएँ	డిస్‌కనెక్ట్ చేయండి
+Code copied	कोड कॉपी हुआ	కోడ్ కాపీ అయింది
+Open Trakt	Trakt खोलें	Trakt తెరవండి
+No browser found	कोई ब्राउज़र नहीं मिला	బ్రౌజర్ దొరకలేదు
+Connecting…	जोड़ रहे हैं…	కనెక్ట్ అవుతోంది…
+Connect Trakt	Trakt जोड़ें	Trakt కనెక్ట్ చేయండి
+A key is saved. Enter a new one to replace it.	कुंजी सहेजी हुई है। बदलने के लिए नई डालें।	కీ సేవ్ అయి ఉంది. మార్చడానికి కొత్తది ఇవ్వండి.
+Client ID	क्लाइंट ID	క్లయింట్ ID
+Client secret	क्लाइंट सीक्रेट	క్లయింట్ సీక్రెట్
+Save key	कुंजी सहेजें	కీ సేవ్ చేయండి
+Nothing to look back on yet	अभी दिखाने को कुछ नहीं है	చూపడానికి ఇంకా ఏమీ లేదు
+Watch something, and your hours, genres and favourites will collect here.	कुछ देखें, आपके घंटे, शैलियाँ और पसंदीदा यहाँ जुड़ते जाएँगे।	ఏదైనా చూడండి, మీ గంటలు, జానర్‌లు, ఇష్టమైనవి ఇక్కడ చేరతాయి.
+Share card	कार्ड शेयर करें	కార్డ్ షేర్ చేయండి
+{0} new episodes	{0} नए एपिसोड	{0} కొత్త ఎపిసోడ్‌లు
+{0} · {1} channels	{0} · {1} चैनल	{0} · {1} ఛానెల్‌లు
+Profile 1	प्रोफ़ाइल 1	ప్రొఫైల్ 1
+Top Deck	ऊपरी डेक	టాప్ డెక్
+For Rent	किराये पर	అద్దెకు
+New on Streaming	स्ट्रीमिंग पर नए	స్ట్రీమింగ్‌లో కొత్తవి
+New on Netflix	Netflix पर नए	Netflixలో కొత్తవి
+New on Prime	Prime पर नए	Primeలో కొత్తవి
+Airing Tonight	आज रात	ఈ రాత్రి ప్రసారం
+New Series	नई सीरीज़	కొత్త సిరీస్
+Returning This Week	इस हफ़्ते वापसी	ఈ వారం తిరిగి వస్తున్నవి
+Currently Airing	अभी प्रसारित	ప్రస్తుతం ప్రసారం
+Free to Watch	मुफ़्त में देखें	ఉచితంగా చూడండి
+Hidden Gems	छिपे हीरे	దాగిన ఆణిముత్యాలు
+Critically Acclaimed	समीक्षकों की पसंद	విమర్శకుల ప్రశంసలు పొందినవి
+Could not open this download	यह डाउनलोड नहीं खुला	ఈ డౌన్‌లోడ్ తెరవలేకపోయాం
+The card could not be shared	कार्ड शेयर नहीं हो सका	కార్డ్ షేర్ కాలేదు
+For kids	बच्चों के लिए	పిల్లలకు
+Add an add-on	ऐड-ऑन जोड़ें	యాడ్-ఆన్ జోడించండి
+Add it in Extras	इसे एक्स्ट्रा में जोड़ें	దీన్ని ఎక్స్‌ట్రాలో జోడించండి
+Add the key first	पहले की जोड़ें	ముందు కీ జోడించండి
+Add-ons on	चालू ऐड-ऑन	ఆన్‌లో ఉన్న యాడ్-ఆన్‌లు
+Add-ons	ऐड-ऑन	యాడ్-ఆన్‌లు
+Adding…	जोड़ा जा रहा है…	జోడిస్తోంది…
+Address	पता	చిరునామా
+Average	औसत	సగటు
+Checking…	जाँच हो रही है…	తనిఖీ చేస్తోంది…
+Choose	चुनें	ఎంచుకోండి
+Chosen	चुना गया	ఎంచుకున్నది
+Chosen for you	आपके लिए चुना गया	మీ కోసం ఎంచుకున్నవి
+Collections	संग्रह	సేకరణలు
+Daily Top 10	आज के टॉप 10	నేటి టాప్ 10
+Done	हो गया	పూర్తయింది
+Episode pictures	एपिसोड की तस्वीरें	ఎపిసోడ్ చిత్రాలు
+Extras	एक्स्ट्रा	ఎక్స్‌ట్రాలు
+Film row	फ़िल्मों की पंक्ति	సినిమాల వరుస
+Film rows	फ़िल्मों की पंक्तियाँ	సినిమా వరుసలు
+Series row	सीरीज़ की पंक्ति	సిరీస్‌ల వరుస
+For Home and Discover	होम और डिस्कवर के लिए	హోమ్, డిస్కవర్ కోసం
+Give streams	स्ट्रीम देते हैं	స్ట్రీమ్‌లు ఇచ్చేవి
+Hero choices	हीरो के विकल्प	హీరో ఎంపికలు
+Hide all	सब छिपाएँ	అన్నీ దాచండి
+Show all	सब दिखाएँ	అన్నీ చూపించండి
+Its rows and streams disappear. You can add it again with its address.	इसकी पंक्तियाँ और स्ट्रीम हट जाएँगी। आप इसे पते से फिर जोड़ सकते हैं।	దీని వరుసలు, స్ట్రీమ్‌లు పోతాయి. చిరునామాతో మళ్లీ జోడించవచ్చు.
+Its rows on Home	होम पर इसकी पंक्तियाँ	హోమ్‌లో దీని వరుసలు
+Key removed	की हटाई गई	కీ తీసివేయబడింది
+Key saved	की सहेजी गई	కీ సేవ్ అయింది
+Let pova choose	pova को चुनने दें	povaనే ఎంచుకోనివ్వండి
+MDBList key	MDBList की	MDBList కీ
+Needs a free MDBList key	मुफ़्त MDBList की चाहिए	ఉచిత MDBList కీ కావాలి
+Needs a free TMDB key	मुफ़्त TMDB की चाहिए	ఉచిత TMDB కీ కావాలి
+Needs setting up	सेट अप करना बाकी है	సెటప్ చేయాలి
+No add-ons yet. Films, details and streams all come from them.	अभी कोई ऐड-ऑन नहीं है। फ़िल्में, जानकारी और स्ट्रीम इन्हीं से आते हैं।	ఇంకా యాడ్-ఆన్‌లు లేవు. సినిమాలు, వివరాలు, స్ట్రీమ్‌లు అన్నీ వాటి నుంచే వస్తాయి.
+Offered by this add-on	यह ऐड-ऑन देता है	ఈ యాడ్-ఆన్ అందిస్తుంది
+Offers subtitles in the player	प्लेयर में सबटाइटल देता है	ప్లేయర్‌లో సబ్‌టైటిల్స్ ఇస్తుంది
+Online since	ऑनलाइन कब से	ఆన్‌లైన్‌లో ఎప్పటి నుంచి
+Or use one add-on row	या ऐड-ऑन की एक पंक्ति लें	లేదా ఒక యాడ్-ఆన్ వరుసను వాడండి
+Pick up to two. They fill the large cards on Home.	दो तक चुनें। ये होम के बड़े कार्ड में दिखेंगे।	రెండింటి వరకు ఎంచుకోండి. అవి హోమ్‌లోని పెద్ద కార్డులలో కనిపిస్తాయి.
+Ratings	रेटिंग	రేటింగ్‌లు
+Remove key	की हटाएँ	కీ తీసివేయండి
+Remove {0}?	{0} को हटाएँ?	{0}ను తీసివేయాలా?
+Scores from several websites	कई वेबसाइटों के स्कोर	పలు వెబ్‌సైట్ల స్కోర్లు
+Shows that row in its own order	उस पंक्ति को उसी क्रम में दिखाता है	ఆ వరుసను అదే క్రమంలో చూపిస్తుంది
+Shows up in the source list	स्रोतों की सूची में दिखता है	సోర్స్ జాబితాలో కనిపిస్తుంది
+Similar titles	मिलते-जुलते शीर्षक	ఇలాంటి టైటిల్స్
+Story, cast and pictures	कहानी, कलाकार और तस्वीरें	కథ, తారాగణం, చిత్రాలు
+Streams	स्ट्रीम	స్ట్రీమ్‌లు
+TMDB read access token	TMDB रीड ऐक्सेस टोकन	TMDB రీడ్ యాక్సెస్ టోకెన్
+The key could not be checked. Look at your connection and try again.	की की जाँच नहीं हो सकी। अपना कनेक्शन देखें और फिर कोशिश करें।	కీని తనిఖీ చేయలేకపోయాం. మీ కనెక్షన్ చూసి మళ్లీ ప్రయత్నించండి.
+The most popular films today	आज की सबसे लोकप्रिय फ़िल्में	నేటి అత్యంత ప్రజాదరణ పొందిన సినిమాలు
+These need a free TMDB key	इनके लिए मुफ़्त TMDB की चाहिए	వీటికి ఉచిత TMDB కీ కావాలి
+This key was refused. Check that you copied all of it.	यह की नहीं चली। देखें कि आपने पूरी की कॉपी की है।	ఈ కీ చెల్లలేదు. మొత్తం కాపీ చేశారో లేదో చూడండి.
+Turn on Film rows above to show them.	इन्हें दिखाने के लिए ऊपर फ़िल्मों की पंक्तियाँ चालू करें।	వీటిని చూపడానికి పైన సినిమా వరుసలు ఆన్ చేయండి.
+Use these	ये इस्तेमाल करें	ఇవి వాడండి
+Version {0}	वर्शन {0}	వెర్షన్ {0}
+What it adds	इससे क्या मिलता है	ఇది ఏమి ఇస్తుంది
+What it may do	यह क्या कर सकता है	ఇది ఏమి చేయవచ్చు
+Where to watch	कहाँ देखें	ఎక్కడ చూడాలి
+Your add-ons	आपके ऐड-ऑन	మీ యాడ్-ఆన్‌లు
+{0} of {1}	{1} में से {0}	{1}లో {0}
+{0} of {1} on	{1} में से {0} चालू	{1}లో {0} ఆన్
+Effects	इफ़ेक्ट	ఎఫెక్ట్‌లు
+Everything on	सब कुछ चालू	అన్నీ ఆన్
+Goes light by itself on slower phones, when the phone gets hot, and with battery saver	धीमे फ़ोन पर, फ़ोन गर्म होने पर और बैटरी सेवर के साथ अपने आप हल्का हो जाता है	నెమ్మదైన ఫోన్‌లలో, ఫోన్ వేడెక్కినప్పుడు, బ్యాటరీ సేవర్‌తో తనంతట తానే తేలికవుతుంది
+Light now, to keep this device fast	डिवाइस को तेज़ रखने के लिए अभी हल्का है	పరికరం వేగంగా ఉండేందుకు ఇప్పుడు తేలికగా ఉంది
+Off: solid surfaces, lighter on the battery	बंद: ठोस सतहें, बैटरी पर कम भार	ఆఫ్: గట్టి ఉపరితలాలు, బ్యాటరీపై తక్కువ భారం
+See-through menus and cards	पारदर्शी मेन्यू और कार्ड	పారదర్శక మెనూలు, కార్డులు
+Solid glass and short animations, for speed and battery	ठोस ग्लास और छोटे ऐनिमेशन, गति और बैटरी के लिए	గట్టి గ్లాస్, చిన్న యానిమేషన్‌లు; వేగం, బ్యాటరీ కోసం
+Automatic	अपने आप	ఆటోమేటిక్
+Full	पूरा	పూర్తి
+Light	हल्का	తేలిక
+your TV	आपका टीवी	మీ టీవీ
+Also on this day	इस दिन और भी	ఈ రోజున ఇవి కూడా
+Hide the month	महीना छिपाएँ	నెలను దాచండి
+Next days	अगले दिन	రాబోయే రోజులు
+Show the month	महीना दिखाएँ	నెలను చూపించండి
+Film details	फ़िल्म की जानकारी	సినిమా వివరాలు
+Genres	शैलियाँ	జానర్లు
+Specials	विशेष	ప్రత్యేకాలు
+Story	कहानी	కథ
+{0} min left	{0} मिनट बाकी	{0} నిమిషాలు మిగిలి ఉంది
+{0} seasons	{0} सीज़न	{0} సీజన్‌లు
+Share {0}	{0} साझा करें	{0} పంచుకోండి
+Last saved	आखिर में सहेजे गए	చివరిగా సేవ్ చేసినవి
+Shows	सीरीज़	షోలు
+New list, such as Weekend	नई सूची, जैसे वीकेंड	కొత్త జాబితా, ఉదా. వీకెండ్
+Commentary	कमेंट्री	వ్యాఖ్యానం
+Forced	ज़रूरी	తప్పనిసరి
+Next episode	अगला एपिसोड	తర్వాతి ఎపిసోడ్
+Open stream with	स्ट्रीम इससे खोलें	స్ట్రీమ్‌ను దీనితో తెరవండి
+Sound on	आवाज़ चालू	సౌండ్ ఆన్
+Track {0}	ट्रैक {0}	ట్రాక్ {0}
+{0} channels	{0} चैनल	{0} ఛానెల్‌లు
+Starting…	शुरू हो रहा है…	మొదలవుతోంది…
+Drag to move. Switch off to hide	हटाने के लिए खींचें। छिपाने के लिए बंद करें	జరపడానికి లాగండి. దాచడానికి ఆఫ్ చేయండి
+Drag to move	जगह बदलने के लिए खींचें	జరపడానికి లాగండి
+Move with the arrows. Switch off to hide	तीरों से जगह बदलें। छिपाने के लिए बंद करें	బాణాలతో జరపండి. దాచడానికి ఆఫ్ చేయండి
+Names, pictures, PIN	नाम, तस्वीरें, PIN	పేర్లు, చిత్రాలు, PIN
+Offline films and episodes	ऑफ़लाइन फ़िल्में और एपिसोड	ఆఫ్‌లైన్ సినిమాలు, ఎపిసోడ్‌లు
+Pick up again	फिर से शुरू करें	మళ్లీ కొనసాగించండి
+Picked for you	आपके लिए चुने गए	మీ కోసం ఎంచుకున్నవి
+Popular today	आज लोकप्रिय	నేడు ప్రజాదరణ పొందినవి
+Profile	प्रोफ़ाइल	ప్రొఫైల్
+Profiles	प्रोफ़ाइल	ప్రొఫైల్‌లు
+{0} of {1} rows showing	{1} में से {0} पंक्तियाँ दिख रही हैं	{1}లో {0} వరుసలు కనిపిస్తున్నాయి
+PIN is set	PIN सेट है	PIN సెట్ అయింది
+Change it	बदलें	మార్చండి
+Colour {0}	रंग {0}	రంగు {0}
+Edit {0}	{0} बदलें	{0} మార్చండి
+Left or right to change	बदलने के लिए बाएँ या दाएँ	మార్చడానికి ఎడమ లేదా కుడి
+Name	नाम	పేరు
+only titles for children	सिर्फ़ बच्चों के शीर्षक	పిల్లల టైటిల్స్ మాత్రమే
+PIN for grown-ups	बड़ों के लिए PIN	పెద్దల కోసం PIN
+Start watching	देखना शुरू करें	చూడటం మొదలుపెట్టండి
+Swipe to change	बदलने के लिए स्वाइप करें	మార్చడానికి స్వైప్ చేయండి
+They only show titles made for children. Leaving one needs your PIN. Hold a poster in your own profile to allow a title for kids.	इनमें सिर्फ़ बच्चों के लिए बने शीर्षक दिखते हैं। बाहर आने के लिए आपका PIN चाहिए। किसी शीर्षक की बच्चों को अनुमति देने के लिए अपनी प्रोफ़ाइल में पोस्टर दबाए रखें।	వీటిలో పిల్లల కోసం తీసిన టైటిల్స్ మాత్రమే కనిపిస్తాయి. బయటకు రావడానికి మీ PIN కావాలి. ఒక టైటిల్‌ను పిల్లలకు అనుమతించడానికి మీ ప్రొఫైల్‌లో పోస్టర్‌ను నొక్కి పట్టుకోండి.
+Watching now	अभी देख रहे हैं	ఇప్పుడు చూస్తున్నారు
+1 add-on on	1 ऐड-ऑन चालू	1 యాడ్-ఆన్ ఆన్
+{0} add-ons on	{0} ऐड-ऑन चालू	{0} యాడ్-ఆన్‌లు ఆన్
+1 hour	1 घंटा	1 గంట
+{0} hours	{0} घंटे	{0} గంటలు
+{0} hours so far	अब तक {0} घंटे	ఇప్పటి వరకు {0} గంటలు
+1 person	1 व्यक्ति	1 వ్యక్తి
+{0} people	{0} लोग	{0} మంది
+A card to share	साझा करने के लिए कार्ड	పంచుకోవడానికి ఒక కార్డు
+A light tap on buttons	बटन दबाने पर हल्का कंपन	బటన్లపై తేలికైన స్పందన
+Alerts and feel	सूचनाएँ और एहसास	అలర్ట్‌లు, అనుభూతి
+All of this is kept on this device	यह सब इसी डिवाइस पर रहता है	ఇదంతా ఈ పరికరంలోనే ఉంటుంది
+App	ऐप	యాప్
+Backup saved	बैकअप सहेजा गया	బ్యాకప్ సేవ్ అయింది
+Bring everything back from that file	उस फ़ाइल से सब कुछ वापस लाएँ	ఆ ఫైల్ నుంచి అన్నీ తిరిగి తెచ్చుకోండి
+Change how you look	अपना रूप बदलें	మీ రూపాన్ని మార్చండి
+Check	जाँचें	చూడండి
+Choose a file	फ़ाइल चुनें	ఫైల్ ఎంచుకోండి
+Colour behind Home	होम के पीछे रंग	హోమ్ వెనుక రంగు
+Counts down, then starts it	गिनती के बाद शुरू करता है	లెక్కించి, తర్వాత మొదలుపెడుతుంది
+Defaults	डिफ़ॉल्ट	డిఫాల్ట్‌లు
+Deletes a watched episode and saves the next one over Wi-Fi	देखा हुआ एपिसोड हटाता है और अगला Wi-Fi पर सहेजता है	చూసిన ఎపిసోడ్‌ను తొలగించి, తర్వాతిది Wi-Fiలో సేవ్ చేస్తుంది
+Dots	बिंदु	చుక్కలు
+For example, 18 min left	जैसे, 18 मिनट बाकी	ఉదా. 18 నిమిషాలు మిగిలి ఉంది
+Get new things early	नई चीज़ें पहले पाएँ	కొత్తవి ముందుగా పొందండి
+Handy for a new phone. Keep the file somewhere safe, and don't share it: add-on addresses can be private. Your TMDB key is not in it.	नए फ़ोन के लिए काम का है। फ़ाइल सुरक्षित रखें और साझा न करें: ऐड-ऑन के पते निजी हो सकते हैं। आपकी TMDB की इसमें नहीं है।	కొత్త ఫోన్‌కు ఉపయోగపడుతుంది. ఫైల్‌ను భద్రంగా ఉంచండి, ఎవరికీ ఇవ్వకండి: యాడ్-ఆన్ చిరునామాలు ప్రైవేట్ కావచ్చు. మీ TMDB కీ ఇందులో లేదు.
+Hero	हीरो	హీరో
+Hero shows	हीरो में क्या दिखे	హీరోలో కనిపించేవి
+Hero, rows and menu	हीरो, पंक्तियाँ और मेन्यू	హీరో, వరుసలు, మెనూ
+Hides the add-on name	ऐड-ऑन का नाम छिपाता है	యాడ్-ఆన్ పేరును దాచుతుంది
+Home, Search, Library, Settings	होम, खोजें, लाइब्रेरी, सेटिंग्स	హోమ్, వెతకండి, లైబ్రరీ, సెట్టింగ్‌లు
+How far you are	आप कहाँ तक पहुँचे	మీరు ఎంత వరకు చూశారు
+I told you the ferry was late.	मैंने कहा था, नाव देर से आएगी।	పడవ ఆలస్యమని నీకు చెప్పాను కదా.
+IMDb score	IMDb स्कोर	IMDb స్కోర్
+Jump past the opening	शुरुआती हिस्सा छोड़ें	ప్రారంభ భాగం దాటేయండి
+Large film cards at the top	ऊपर बड़े फ़िल्म कार्ड	పైన పెద్ద సినిమా కార్డులు
+Menu	मेन्यू	మెనూ
+Names on the menu	मेन्यू पर नाम	మెనూలో పేర్లు
+Not connected	कनेक्ट नहीं है	కనెక్ట్ కాలేదు
+One file with your settings, add-ons and library	सेटिंग्स, ऐड-ऑन और लाइब्रेरी की एक फ़ाइल	మీ సెట్టింగ్‌లు, యాడ్-ఆన్‌లు, లైబ్రరీ ఉన్న ఒక ఫైల్
+Picture size	तस्वीर का आकार	చిత్రం పరిమాణం
+Pill shape for Play and details	चलाएँ और जानकारी के लिए गोल बटन	ప్లే, వివరాల బటన్‌లకు గుండ్రటి ఆకారం
+Play next episode	अगला एपिसोड चलाएँ	తర్వాతి ఎపిసోడ్ ప్లే చేయండి
+Poster size	पोस्टर का आकार	పోస్టర్ పరిమాణం
+Progress line	प्रगति रेखा	పురోగతి గీత
+Rating on the cards	कार्ड पर रेटिंग	కార్డులపై రేటింగ్
+Reset layout	लेआउट रीसेट करें	లేఅవుట్ రీసెట్ చేయండి
+Restore	वापस लाएँ	పునరుద్ధరించండి
+Restored {0} settings	{0} सेटिंग्स वापस लाई गईं	{0} సెట్టింగ్‌లు పునరుద్ధరించబడ్డాయి
+Round buttons	गोल बटन	గుండ్రటి బటన్‌లు
+Save a backup	बैकअप सहेजें	బ్యాకప్ సేవ్ చేయండి
+Save backup file	बैकअप फ़ाइल सहेजें	బ్యాకప్ ఫైల్ సేవ్ చేయండి
+Saved and watched	सहेजे और देखे गए	సేవ్ చేసినవి, చూసినవి
+See-through	पारदर्शी	పారదర్శకం
+Settings and library	सेटिंग्स और लाइब्रेरी	సెట్టింగ్‌లు, లైబ్రరీ
+Short row names	पंक्तियों के छोटे नाम	వరుసల చిన్న పేర్లు
+Show hero	हीरो दिखाएँ	హీరోను చూపించండి
+Show this row	यह पंक्ति दिखाएँ	ఈ వరుసను చూపించండి
+Show, hide and move rows	पंक्तियाँ दिखाएँ, छिपाएँ और खिसकाएँ	వరుసలను చూపించండి, దాచండి, జరపండి
+Shows which card you are on	दिखाता है कि आप किस कार्ड पर हैं	మీరు ఏ కార్డుపై ఉన్నారో చూపుతుంది
+Size, background and edge	आकार, पृष्ठभूमि और किनारा	పరిమాణం, నేపథ్యం, అంచు
+Smoother video on most devices	ज़्यादातर डिवाइस पर बेहतर वीडियो	చాలా పరికరాల్లో సాఫీ వీడియో
+Soft glow from the film picture	फ़िल्म की तस्वीर से हल्की चमक	సినిమా చిత్రం నుంచి మృదువైన కాంతి
+Sound language	आवाज़ की भाषा	ఆడియో భాష
+Sound, subtitles	आवाज़, सबटाइटल	ఆడియో, సబ్‌టైటిల్స్
+Test versions	टेस्ट वर्शन	పరీక్ష వెర్షన్‌లు
+The backup could not be saved	बैकअप सहेजा नहीं जा सका	బ్యాకప్ సేవ్ కాలేదు
+The picture above changes as you choose.	आपके चुनते ही ऊपर की तस्वीर बदलती है।	మీరు ఎంచుకున్న కొద్దీ పై చిత్రం మారుతుంది.
+Theme, language, glass	थीम, भाषा, ग्लास	థీమ్, భాష, గ్లాస్
+This is not a pova backup	यह pova का बैकअप नहीं है	ఇది pova బ్యాకప్ కాదు
+Time left	बाकी समय	మిగిలిన సమయం
+Titles you started	जो आपने शुरू किए	మీరు మొదలుపెట్టినవి
+Updates	अपडेट	అప్‌డేట్‌లు
+Use the graphics chip	ग्राफ़िक्स चिप का इस्तेमाल	గ్రాఫిక్స్ చిప్ వాడండి
+What the hero shows	हीरो में क्या दिखता है	హీరోలో ఏమి కనిపిస్తుంది
+You have version {0}	आपके पास वर्शन {0} है	మీ వద్ద వెర్షన్ {0} ఉంది
+Your year	आपका साल	మీ సంవత్సరం
+Layout is back to how it was	लेआउट पहले जैसा हो गया	లేఅవుట్ మొదటిలా మారింది
+Best first	सबसे अच्छा पहले	మంచివి ముందు
+best one first	सबसे अच्छा पहले	మంచిది ముందు
+Hold a source to see the name of its file.	फ़ाइल का नाम देखने के लिए स्रोत को दबाए रखें।	ఫైల్ పేరు చూడటానికి సోర్స్‌ను నొక్కి పట్టుకోండి.
+Top pick	सबसे अच्छा विकल्प	ఉత్తమ ఎంపిక
+All your watching in one place	आपका देखा हुआ सब कुछ एक जगह	మీరు చూసేవన్నీ ఒకే చోట
+Copy code	कोड कॉपी करें	కోడ్ కాపీ చేయండి
+First, your free key	पहले, आपकी मुफ़्त की	ముందు, మీ ఉచిత కీ
+Your key	आपकी की	మీ కీ
+Kept the same as your watchlist	आपकी वॉचलिस्ट जैसा रखा जाता है	మీ వాచ్‌లిస్ట్‌తో సమానంగా ఉంటుంది
+Make a free app at trakt.tv/oauth/applications, with urn:ietf:wg:oauth:2.0:oob as its redirect address, then copy its two codes here.	trakt.tv/oauth/applications पर मुफ़्त ऐप बनाएँ, रीडायरेक्ट पता urn:ietf:wg:oauth:2.0:oob रखें, फिर उसके दोनों कोड यहाँ कॉपी करें।	trakt.tv/oauth/applicationsలో ఉచిత యాప్ చేయండి, రీడైరెక్ట్ చిరునామాగా urn:ietf:wg:oauth:2.0:oob ఇవ్వండి, తర్వాత దాని రెండు కోడ్‌లను ఇక్కడ కాపీ చేయండి.
+On any device, open	किसी भी डिवाइस पर खोलें	ఏ పరికరంలోనైనా తెరవండి
+and type this code	और यह कोड लिखें	ఈ కోడ్ టైప్ చేయండి
+Only titles with an IMDb number can be matched.	सिर्फ़ IMDb नंबर वाले शीर्षक मिलाए जा सकते हैं।	IMDb నంబర్ ఉన్న టైటిల్స్ మాత్రమే సరిపోల్చగలం.
+Other profiles are not sent	दूसरी प्रोफ़ाइलें नहीं भेजी जातीं	ఇతర ప్రొఫైల్‌లు పంపబడవు
+Sent when you finish a title	शीर्षक पूरा देखने पर भेजा जाता है	టైటిల్ పూర్తి చేసినప్పుడు పంపబడుతుంది
+The key stays on this device.	की इसी डिवाइस पर रहती है।	కీ ఈ పరికరంలోనే ఉంటుంది.
+This page notices by itself when you are done.	आपका काम पूरा होते ही यह पेज खुद जान लेता है।	మీరు పూర్తి చేయగానే ఈ పేజీకి తెలుస్తుంది.
+Trakt is a free website that remembers what you watched. pova sends what you finish and keeps Saved the same as your watchlist.	Trakt एक मुफ़्त वेबसाइट है जो याद रखती है कि आपने क्या देखा। pova पूरा देखा हुआ भेजता है और सहेजे गए को आपकी वॉचलिस्ट जैसा रखता है।	Trakt మీరు చూసినవి గుర్తుంచుకునే ఉచిత వెబ్‌సైట్. మీరు పూర్తి చేసినవి pova పంపుతుంది, సేవ్ చేసినవాటిని మీ వాచ్‌లిస్ట్‌తో సమానంగా ఉంచుతుంది.
+Used by {0}	{0} इस्तेमाल कर रहे हैं	{0} వాడుతున్నారు
+Counted on this device since this feature was added. Nothing leaves it unless you share the card.	यह सुविधा जुड़ने के बाद से इसी डिवाइस पर गिना गया। कार्ड साझा किए बिना कुछ भी बाहर नहीं जाता।	ఈ ఫీచర్ వచ్చినప్పటి నుంచి ఈ పరికరంలోనే లెక్కించబడింది. మీరు కార్డు పంచుకుంటే తప్ప ఏదీ బయటకు వెళ్లదు.
+Share your year	अपना साल साझा करें	మీ సంవత్సరాన్ని పంచుకోండి
+Paste its https:// or stremio:// address	इसका https:// या stremio:// पता यहाँ पेस्ट करें	దీని https:// లేదా stremio:// చిరునామాను ఇక్కడ పేస్ట్ చేయండి
+My {0} in pova	pova में मेरा {0}	povaలో నా {0}
+Wide	चौड़ा	వెడల్పు
+Three for tonight	आज रात के लिए तीन	ఈ రాత్రికి మూడు
+Middle stands out	बीच वाला उभरा हुआ	మధ్యది ప్రత్యేకంగా
+Show larger	बड़ा दिखाएँ	పెద్దగా చూపండి
+Letter	अक्षर	అక్షరం
+Characters	किरदार	పాత్రలు
+Animals	जानवर	జంతువులు
+Scenes	दृश्य	దృశ్యాలు
+Astronaut	अंतरिक्ष यात्री	వ్యోమగామి
+Detective	जासूस	డిటెక్టివ్
+Pirate	समुद्री डाकू	సముద్రపు దొంగ
+Robot	रोबोट	రోబో
+Wizard	जादूगर	మాంత్రికుడు
+Queen	रानी	రాణి
+Ghost	भूत	దెయ్యం
+Cowboy	काउबॉय	కౌబాయ్
+Fox	लोमड़ी	నక్క
+Cat	बिल्ली	పిల్లి
+Owl	उल्लू	గుడ్లగూబ
+Bear	भालू	ఎలుగుబంటి
+Panda	पांडा	పాండా
+Rabbit	खरगोश	కుందేలు
+Penguin	पेंगुइन	పెంగ్విన్
+Lion	शेर	సింహం
+Harbour	बंदरगाह	ఓడరేవు
+Desert	रेगिस्तान	ఎడారి
+Sea	समुद्र	సముద్రం
+Space	अंतरिक्ष	అంతరిక్షం
+Forest	जंगल	అడవి
+City	शहर	నగరం
+Road	सड़क	రోడ్డు
+Rose	गुलाबी	గులాబీ
+Name and picture	नाम और तस्वीर	పేరు, చిత్రం
+Stays on this device	इसी डिवाइस पर रहती है	ఈ పరికరంలోనే ఉంటుంది
+This photo could not be opened	यह फ़ोटो नहीं खुल सकी	ఈ ఫోటోను తెరవలేకపోయాం
+The photo could not be saved	फ़ोटो सेव नहीं हो सकी	ఫోటోను సేవ్ చేయలేకపోయాం
+Use the letter	अक्षर इस्तेमाल करें	అక్షరాన్ని వాడండి
+Your own photo	आपकी अपनी फ़ोटो	మీ సొంత ఫోటో
+Not logged in	लॉग इन नहीं है	లాగిన్ కాలేదు
+Account	खाता	ఖాతా
+Email	ईमेल	ఈమెయిల్
+Sign up	साइन अप	సైన్ అప్
+Log in	लॉग इन	లాగిన్
+Log out	लॉग आउट	లాగౌట్
+Sign up or log in	साइन अप या लॉग इन करें	సైన్ అప్ లేదా లాగిన్ అవ్వండి
+Create your account	अपना खाता बनाएँ	మీ ఖాతా సృష్టించండి
+Forgot password?	पासवर्ड भूल गए?	పాస్‌వర్డ్ మర్చిపోయారా?
+New password	नया पासवर्ड	కొత్త పాస్‌వర్డ్
+We send you an email with a link to choose a new one.	नया पासवर्ड चुनने का लिंक हम आपको ईमेल से भेजेंगे।	కొత్తది ఎంచుకోవడానికి లింక్‌ను మీకు ఈమెయిల్‌లో పంపుతాం.
+Send email	ईमेल भेजें	ఈమెయిల్ పంపండి
+At least 8 characters	कम से कम 8 अक्षर	కనీసం 8 అక్షరాలు
+One moment…	एक पल…	ఒక్క క్షణం…
+Use without an account	बिना खाते के इस्तेमाल करें	ఖాతా లేకుండా వాడండి
+Show password	पासवर्ड दिखाएँ	పాస్‌వర్డ్ చూపండి
+Hide password	पासवर्ड छिपाएँ	పాస్‌వర్డ్ దాచండి
+What pova keeps about you	pova आपके बारे में क्या रखता है	pova మీ గురించి ఏమి ఉంచుతుంది
+The same on all your devices	आपके सभी डिवाइस पर एक जैसा	మీ అన్ని పరికరాల్లో ఒకేలా
+With a free account, your lists and your place in each film follow you to a new phone.	मुफ़्त खाते से आपकी सूचियाँ और हर फ़िल्म में आपकी जगह नए फ़ोन पर भी मिलती है।	ఉచిత ఖాతాతో మీ జాబితాలు, ప్రతి సినిమాలో మీరు ఆపిన చోటు కొత్త ఫోన్‌కు కూడా వస్తాయి.
+What it keeps	यह क्या रखता है	ఇది ఏమి ఉంచుతుంది
+Names, colours and drawn pictures	नाम, रंग और बनी हुई तस्वीरें	పేర్లు, రంగులు, గీసిన చిత్రాలు
+Your library	आपकी लाइब्रेरी	మీ లైబ్రరీ
+Saved, watched, your lists and your place in each title	सेव किए, देखे हुए, आपकी सूचियाँ और हर शीर्षक में आपकी जगह	సేవ్ చేసినవి, చూసినవి, మీ జాబితాలు, ప్రతి దానిలో మీరు ఆపిన చోటు
+What stays on this device	इस डिवाइस पर क्या रहता है	ఈ పరికరంలోనే ఉండేవి
+Add them once on each device	हर डिवाइस पर इन्हें एक बार जोड़ें	ప్రతి పరికరంలో ఒకసారి జోడించండి
+Private things	निजी चीज़ें	వ్యక్తిగత విషయాలు
+Your own photos, your PIN and your downloads	आपकी अपनी फ़ोटो, आपका PIN और आपके डाउनलोड	మీ సొంత ఫోటోలు, మీ PIN, మీ డౌన్‌లోడ్‌లు
+Delete account	खाता मिटाएँ	ఖాతా తొలగించండి
+Delete for good	हमेशा के लिए मिटाएँ	శాశ్వతంగా తొలగించండి
+Keep it	रहने दें	ఉంచండి
+Everything kept online is deleted for good. What is on this device stays. Type your password to go on.	ऑनलाइन रखी हर चीज़ हमेशा के लिए मिट जाएगी। इस डिवाइस पर जो है वह रहेगा। आगे बढ़ने के लिए अपना पासवर्ड लिखें।	ఆన్‌లైన్‌లో ఉన్నదంతా శాశ్వతంగా తొలగిపోతుంది. ఈ పరికరంలో ఉన్నది అలాగే ఉంటుంది. కొనసాగడానికి మీ పాస్‌వర్డ్ టైప్ చేయండి.
+Check your email address	अपना ईमेल पता जाँचें	మీ ఈమెయిల్ చిరునామా సరిచూడండి
+Choose a stronger password	ज़्यादा मज़बूत पासवर्ड चुनें	మరింత బలమైన పాస్‌వర్డ్ ఎంచుకోండి
+Everything is up to date	सब कुछ अप टू डेट है	అన్నీ అప్‌డేట్‌గా ఉన్నాయి
+If this email has an account, a link is on its way	अगर इस ईमेल का खाता है, तो लिंक भेज दिया गया है	ఈ ఈమెయిల్‌కు ఖాతా ఉంటే, లింక్ పంపాం
+No connection. Try again later.	कनेक्शन नहीं है। बाद में फिर कोशिश करें।	కనెక్షన్ లేదు. తర్వాత మళ్లీ ప్రయత్నించండి.
+Please log in again	कृपया फिर से लॉग इन करें	దయచేసి మళ్లీ లాగిన్ అవ్వండి
+The email or password is not right	ईमेल या पासवर्ड सही नहीं है	ఈమెయిల్ లేదా పాస్‌వర్డ్ సరిగ్గా లేదు
+The password needs at least 8 characters	पासवर्ड में कम से कम 8 अक्षर चाहिए	పాస్‌వర్డ్‌లో కనీసం 8 అక్షరాలు ఉండాలి
+This account was switched off	यह खाता बंद कर दिया गया है	ఈ ఖాతా నిలిపివేయబడింది
+This doesn't work right now. Try again later.	यह अभी काम नहीं कर रहा। बाद में फिर कोशिश करें।	ఇది ప్రస్తుతం పనిచేయడం లేదు. తర్వాత మళ్లీ ప్రయత్నించండి.
+This email already has an account. Log in instead.	इस ईमेल का खाता पहले से है। लॉग इन करें।	ఈ ఈమెయిల్‌కు ఇప్పటికే ఖాతా ఉంది. లాగిన్ అవ్వండి.
+Too many tries for now. Try again later.	अभी बहुत ज़्यादा कोशिशें हुईं। बाद में फिर कोशिश करें।	ప్రస్తుతానికి చాలా ప్రయత్నాలు జరిగాయి. తర్వాత మళ్లీ ప్రయత్నించండి.
+Type your password	अपना पासवर्ड लिखें	మీ పాస్‌వర్డ్ టైప్ చేయండి
+You are logged in. Your lists follow later.	आप लॉग इन हैं। आपकी सूचियाँ बाद में आएँगी।	మీరు లాగిన్ అయ్యారు. మీ జాబితాలు తర్వాత వస్తాయి.
+You are logged out	आप लॉग आउट हो गए	మీరు లాగౌట్ అయ్యారు
+Your account is deleted	आपका खाता मिटा दिया गया	మీ ఖాతా తొలగించబడింది
+Your lists are too long for the account. They stay on this device.	आपकी सूचियाँ खाते के लिए बहुत लंबी हैं। वे इसी डिवाइस पर रहेंगी।	మీ జాబితాలు ఖాతాకు చాలా పొడవుగా ఉన్నాయి. అవి ఈ పరికరంలోనే ఉంటాయి.
+Framed in its colour	अपने रंग के फ़्रेम में	దాని రంగు ఫ్రేమ్‌లో
+Film facts	फ़िल्म की जानकारी	సినిమా వివరాలు
+Top 10, similar titles, where to watch	टॉप 10, मिलते-जुलते टाइटल, कहाँ देखें	టాప్ 10, ఇలాంటి టైటిల్స్, ఎక్కడ చూడాలి
+Popular on streaming	स्ट्रीमिंग पर लोकप्रिय	స్ట్రీమింగ్‌లో ప్రజాదరణ
+Popular on streaming today	आज स्ट्रीमिंग पर लोकप्रिय	ఈ రోజు స్ట్రీమింగ్‌లో ప్రజాదరణ
+Your country	आपका देश	మీ దేశం
+For streaming services	स्ट्रीमिंग सेवाओं के लिए	స్ట్రీమింగ్ సేవల కోసం
+Your keys stay on this device. This app uses the TMDB API but is not endorsed or certified by TMDB. Where to watch comes from JustWatch.	आपकी कुंजियाँ इसी डिवाइस पर रहती हैं। यह ऐप TMDB API का उपयोग करता है, पर TMDB ने इसे समर्थित या प्रमाणित नहीं किया है। कहाँ देखें की जानकारी JustWatch से आती है।	మీ కీలు ఈ పరికరంలోనే ఉంటాయి. ఈ యాప్ TMDB APIని ఉపయోగిస్తుంది, కానీ TMDB దీన్ని ఆమోదించలేదు లేదా ధృవీకరించలేదు. ఎక్కడ చూడాలి అనే సమాచారం JustWatch నుండి వస్తుంది.
+Streaming	स्ट्रीमिंग	స్ట్రీమింగ్
+Free	मुफ़्त	ఉచితం
+Rent	किराए पर	అద్దెకు
+Buy	खरीदें	కొనండి
+Coming	आने वाली	రాబోతోంది
+You are here	आप यहाँ हैं	మీరు ఇక్కడ ఉన్నారు
+In {0}	{0} में	{0}లో
+Information from JustWatch	जानकारी JustWatch से	సమాచారం JustWatch నుండి
+Streaming information from JustWatch	स्ट्रीमिंग की जानकारी JustWatch से	స్ట్రీమింగ్ సమాచారం JustWatch నుండి
+changes every day	हर दिन बदलता है	ప్రతి రోజు మారుతుంది
+All {0}  ›	सभी {0}  ›	మొత్తం {0}  ›
+By service	सेवा के अनुसार	సేవ ప్రకారం
+Lists on Home	होम पर सूचियाँ	హోమ్‌లో జాబితాలు
+Each list becomes a row and stays up to date	हर सूची एक पंक्ति बनती है और अपने आप ताज़ा रहती है	ప్రతి జాబితా ఒక వరుసగా మారి తాజాగా ఉంటుంది
+Search, or paste a list link	खोजें, या सूची का लिंक चिपकाएँ	వెతకండి, లేదా జాబితా లింక్ అతికించండి
+Show popular lists	लोकप्रिय सूचियाँ दिखाएँ	ప్రముఖ జాబితాలు చూపండి
+Add to Home	होम पर जोड़ें	హోమ్‌కు జోడించండి
+Added	जोड़ा गया	జోడించబడింది
+Added to Home	होम पर जोड़ा गया	హోమ్‌కు జోడించబడింది
+Remove list	सूची हटाएँ	జాబితా తొలగించండి
+MDBList did not answer. Check your key and connection.	MDBList ने जवाब नहीं दिया। अपनी कुंजी और कनेक्शन जाँचें।	MDBList స్పందించలేదు. మీ కీ మరియు కనెక్షన్ చూడండి.
+No public list with this name.	इस नाम की कोई सार्वजनिक सूची नहीं।	ఈ పేరుతో పబ్లిక్ జాబితా లేదు.
+Ten lists are the most. Remove one first	ज़्यादा से ज़्यादा दस सूचियाँ। पहले एक हटाएँ	గరిష్ఠంగా పది జాబితాలు. ముందు ఒకటి తొలగించండి
+This list has nothing to show	इस सूची में दिखाने को कुछ नहीं	ఈ జాబితాలో చూపడానికి ఏమీ లేదు
+The server refused this link ({0}). Try another source	सर्वर ने यह लिंक अस्वीकार किया ({0})। कोई दूसरा सोर्स आज़माएँ	సర్వర్ ఈ లింక్‌ను తిరస్కరించింది ({0}). మరో సోర్స్ ప్రయత్నించండి
+The file is gone (404). Try another source	फ़ाइल अब नहीं है (404)। कोई दूसरा सोर्स आज़माएँ	ఫైల్ ఇక లేదు (404). మరో సోర్స్ ప్రయత్నించండి
+The server did not answer ({0}). Try again later	सर्वर ने जवाब नहीं दिया ({0})। बाद में कोशिश करें	సర్వర్ స్పందించలేదు ({0}). తర్వాత ప్రయత్నించండి
+Ratings and lists	रेटिंग और सूचियाँ	రేటింగ్‌లు మరియు జాబితాలు
+Scores from several websites, lists on Home	कई वेबसाइटों के स्कोर, होम पर सूचियाँ	పలు వెబ్‌సైట్ల స్కోర్లు, హోమ్‌లో జాబితాలు
+Live	लाइव	లైవ్
+Live TV	लाइव टीवी	లైవ్ టీవీ
+TV guide	टीवी गाइड	టీవీ గైడ్
+Playlists	प्लेलिस्ट	ప్లేలిస్ట్‌లు
+TV playlists	टीवी प्लेलिस्ट	టీవీ ప్లేలిస్ట్‌లు
+Add a playlist	प्लेलिस्ट जोड़ें	ప్లేలిస్ట్ జోడించండి
+Add playlist	प्लेलिस्ट जोड़ें	ప్లేలిస్ట్ జోడించండి
+Your playlists	आपकी प्लेलिस्ट	మీ ప్లేలిస్ట్‌లు
+Add your own channels with an M3U link	M3U लिंक से अपने चैनल जोड़ें	M3U లింక్‌తో మీ ఛానెళ్లు జోడించండి
+Use a playlist you have the right to watch, for example from your TV provider.	वही प्लेलिस्ट इस्तेमाल करें जिसे देखने का आपको अधिकार है, जैसे आपके टीवी प्रदाता की।	మీకు చూసే హక్కు ఉన్న ప్లేలిస్ట్‌నే వాడండి, ఉదాహరణకు మీ టీవీ ప్రొవైడర్ ఇచ్చినది.
+Playlist link (M3U)	प्लेलिस्ट लिंक (M3U)	ప్లేలిస్ట్ లింక్ (M3U)
+TV guide link (optional)	टीवी गाइड लिंक (वैकल्पिक)	టీవీ గైడ్ లింక్ (ఐచ్ఛికం)
+Found in the playlist	प्लेलिस्ट में मिल जाता है	ప్లేలిస్ట్‌లోనే దొరుకుతుంది
+My TV	मेरा टीवी	నా టీవీ
+Choose a file instead	इसके बजाय फ़ाइल चुनें	బదులుగా ఫైల్ ఎంచుకోండి
+No app to choose files with	फ़ाइल चुनने के लिए कोई ऐप नहीं है	ఫైల్ ఎంచుకోవడానికి యాప్ లేదు
+Loading channels…	चैनल लोड हो रहे हैं…	ఛానెళ్లు లోడ్ అవుతున్నాయి…
+Watch Live TV	लाइव टीवी देखें	లైవ్ టీవీ చూడండి
+{0} groups	{0} समूह	{0} గ్రూపులు
+{0} channels added	{0} चैनल जोड़े गए	{0} ఛానెళ్లు జోడించబడ్డాయి
+Updated {0}	अपडेट: {0}	అప్‌డేట్: {0}
+Updating…	अपडेट हो रहा है…	అప్‌డేట్ అవుతోంది…
+Update now	अभी अपडेट करें	ఇప్పుడే అప్‌డేట్ చేయండి
+Playlist updated	प्लेलिस्ट अपडेट हो गई	ప్లేలిస్ట్ అప్‌డేట్ అయింది
+Remove this playlist?	यह प्लेलिस्ट हटाएँ?	ఈ ప్లేలిస్ట్ తీసివేయాలా?
+Its channels leave Live TV. You can add it again at any time.	इसके चैनल लाइव टीवी से हट जाएँगे। आप इसे कभी भी फिर जोड़ सकते हैं।	దీని ఛానెళ్లు లైవ్ టీవీ నుండి పోతాయి. మీరు ఎప్పుడైనా మళ్లీ జోడించవచ్చు.
+You already have this playlist	यह प्लेलिस्ट आपके पास पहले से है	ఈ ప్లేలిస్ట్ మీ దగ్గర ఇప్పటికే ఉంది
+The playlist link must start with http:// or https://	प्लेलिस्ट लिंक http:// या https:// से शुरू होना चाहिए	ప్లేలిస్ట్ లింక్ http:// లేదా https:// తో మొదలవ్వాలి
+The guide link must start with http:// or https://	गाइड लिंक http:// या https:// से शुरू होना चाहिए	గైడ్ లింక్ http:// లేదా https:// తో మొదలవ్వాలి
+This is not a playlist	यह प्लेलिस्ट नहीं है	ఇది ప్లేలిస్ట్ కాదు
+This playlist has no channels	इस प्लेलिस्ट में कोई चैनल नहीं है	ఈ ప్లేలిస్ట్‌లో ఛానెళ్లు లేవు
+This playlist has films but no channels	इस प्लेलिस्ट में फ़िल्में हैं, चैनल नहीं	ఈ ప్లేలిస్ట్‌లో సినిమాలు ఉన్నాయి, ఛానెళ్లు లేవు
+The playlist could not be read	प्लेलिस्ट पढ़ी नहीं जा सकी	ప్లేలిస్ట్ చదవడం కుదరలేదు
+This address could not be reached	इस पते तक पहुँचा नहीं जा सका	ఈ చిరునామాను చేరుకోలేకపోయాం
+The server took too long to answer	सर्वर ने जवाब देने में बहुत देर की	సర్వర్ స్పందించడానికి చాలా సమయం తీసుకుంది
+The server answered with {0}	सर्वर का जवाब: {0}	సర్వర్ జవాబు: {0}
+The file is no longer there. Add it again	फ़ाइल अब वहाँ नहीं है। उसे फिर जोड़ें	ఫైల్ ఇప్పుడు అక్కడ లేదు. మళ్లీ జోడించండి
+Couldn't open this file	यह फ़ाइल नहीं खुली	ఈ ఫైల్ తెరవలేకపోయాం
+The TV guide could not be loaded	टीवी गाइड लोड नहीं हो सकी	టీవీ గైడ్ లోడ్ కాలేదు
+Search channels	चैनल खोजें	ఛానెళ్లు వెతకండి
+Favourites	पसंदीदा	ఇష్టమైనవి
+Favourite	पसंदीदा	ఇష్టమైనది
+Add to favourites	पसंदीदा में जोड़ें	ఇష్టమైనవాటికి జోడించండి
+Remove from favourites	पसंदीदा से हटाएँ	ఇష్టమైనవాటి నుండి తీసివేయండి
+All channels	सभी चैनल	అన్ని ఛానెళ్లు
+Last watched	पिछली बार देखा	చివరిగా చూసినది
+No channel found	कोई चैनल नहीं मिला	ఛానెల్ దొరకలేదు
+Try another name.	कोई और नाम आज़माएँ।	మరో పేరు ప్రయత్నించండి.
+No channels	कोई चैनल नहीं	ఛానెళ్లు లేవు
+The playlist could not be loaded. Check it in Settings.	प्लेलिस्ट लोड नहीं हो सकी। सेटिंग में देखें।	ప్లేలిస్ట్ లోడ్ కాలేదు. సెట్టింగ్‌లలో చూడండి.
+No TV guide	टीवी गाइड नहीं है	టీవీ గైడ్ లేదు
+Your playlist has no TV guide. You can add a guide link when you add the playlist.	आपकी प्लेलिस्ट में टीवी गाइड नहीं है। प्लेलिस्ट जोड़ते समय आप गाइड लिंक दे सकते हैं।	మీ ప్లేలిస్ట్‌లో టీవీ గైడ్ లేదు. ప్లేలిస్ట్ జోడించేటప్పుడు గైడ్ లింక్ ఇవ్వవచ్చు.
+No programme information	कार्यक्रम की जानकारी नहीं है	కార్యక్రమ సమాచారం లేదు
+Now	अभी	ఇప్పుడు
+Watch channel	चैनल देखें	ఛానెల్ చూడండి
+Channel {0} of {1}	{1} में से चैनल {0}	{1}లో ఛానెల్ {0}
+Previous channel	पिछला चैनल	మునుపటి ఛానెల్
+Next channel	अगला चैनल	తర్వాతి ఛానెల్
+Other channels	दूसरे चैनल	ఇతర ఛానెళ్లు
+This channel does not play	यह चैनल नहीं चल रहा	ఈ ఛానెల్ ప్లే కావడం లేదు
+Options	विकल्प	ఎంపికలు
+Card corners	कार्ड के कोने	కార్డు మూలలు
+Sharp	नुकीले	పదునైన
+Medium	मध्यम	మధ్యస్థ
+Soft	गोल	గుండ్రని
+Side by side	साथ-साथ	పక్కపక్కన
+On each poster	हर पोस्टर पर	ప్రతి పోస్టర్‌పై
+This does not play	यह नहीं चल रहा	ఇది ప్లే కావడం లేదు
+This device can't play this kind of video.	यह डिवाइस इस तरह का वीडियो नहीं चला सकता।	ఈ పరికరం ఈ రకం వీడియోను ప్లే చేయలేదు.
+The server does not answer. Check your connection.	सर्वर जवाब नहीं दे रहा। अपना कनेक्शन जाँचें।	సర్వర్ స్పందించడం లేదు. మీ కనెక్షన్‌ను తనిఖీ చేయండి.
+It may be off the air, or not available where you are.	हो सकता है यह बंद हो, या आपके इलाके में उपलब्ध न हो।	ఇది ప్రసారంలో లేకపోవచ్చు, లేదా మీ ప్రాంతంలో అందుబాటులో లేకపోవచ్చు.
+This source does not work any more. Another one may.	यह सोर्स अब काम नहीं करता। दूसरा चल सकता है।	ఈ సోర్స్ ఇక పనిచేయదు. మరొకటి పనిచేయవచ్చు.
+Show Live TV	लाइव टीवी दिखाएँ	లైవ్ టీవీ చూపించు
+The Live button is in the menu	मेन्यू में लाइव बटन है	మెనూలో లైవ్ బటన్ ఉంది
+Hidden. Your playlists are kept	छिपा हुआ। आपकी प्लेलिस्ट सुरक्षित हैं	దాచబడింది. మీ ప్లేలిస్ట్‌లు అలాగే ఉంటాయి

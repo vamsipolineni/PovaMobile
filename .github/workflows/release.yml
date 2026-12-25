@@ -1,0 +1,51 @@
+name: Release
+
+# Push a tag such as v1.3.0 (or v1.3.0-beta.1 for a pre-release). It must match versionName.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: The tag matches the app version
+        run: |
+          version=$(sed -n 's/.*versionName = "\(.*\)"/\1/p' app/build.gradle.kts | head -1)
+          test "v$version" = "$GITHUB_REF_NAME" || { echo "Tag $GITHUB_REF_NAME, but versionName is $version"; exit 1; }
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_B64" || { echo "Add the KEYSTORE_B64 secret first"; exit 1; }
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$RUNNER_TEMP/release.jks" "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > keystore.properties
+      # Optional: without these two secrets the app has no accounts.
+      - name: Accounts
+        env:
+          FIREBASE_KEY: ${{ secrets.FIREBASE_KEY }}
+          FIREBASE_PROJECT: ${{ secrets.FIREBASE_PROJECT }}
+          PRIVACY_URL: ${{ secrets.PRIVACY_URL }}
+        run: |
+          test -z "$FIREBASE_KEY" || printf 'key=%s\nproject=%s\nprivacy=%s\n' "$FIREBASE_KEY" "$FIREBASE_PROJECT" "$PRIVACY_URL" > firebase.properties
+      - name: Test and build
+        run: |
+          ./gradlew :app:verifyRoborazziDebug :app:assembleRelease --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk "pova-android-${GITHUB_REF_NAME#v}.apk"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pre=""; case "$GITHUB_REF_NAME" in *-*) pre="--prerelease";; esac
+          gh release create "$GITHUB_REF_NAME" "pova-android-${GITHUB_REF_NAME#v}.apk" --title "pova $GITHUB_REF_NAME" --generate-notes $pre

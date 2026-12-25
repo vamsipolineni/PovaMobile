@@ -1,0 +1,4 @@
+# Hand-written starting point: compile pova's own code ahead of time.
+# Replace with measured rules: ./gradlew :app:generateReleaseBaselineProfile (needs a device).
+HSPLcom/pova/ui/**->**(**)**
+Lcom/pova/ui/**;

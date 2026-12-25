@@ -1,0 +1,569 @@
+@file:kotlin.OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
+package com.pova.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.pova.ui.R
+import com.pova.ui.components.GlassQuestion
+import com.pova.ui.components.GlassRow
+import com.pova.ui.components.Icon
+import com.pova.ui.components.MainButton
+import com.pova.ui.components.OptPill
+import com.pova.ui.components.PovaButton
+import com.pova.ui.components.PovaSwitch
+import com.pova.ui.components.SerifName
+import com.pova.ui.components.SerifTitle
+import com.pova.ui.components.Text
+import com.pova.ui.components.GlassMenu
+import com.pova.ui.components.accentFill
+import com.pova.ui.components.cardRim
+import com.pova.ui.components.fieldColors
+import com.pova.ui.components.listSlice
+import com.pova.ui.components.pane
+import com.pova.ui.components.pictureCard
+import com.pova.ui.components.profileFill
+import com.pova.ui.data.InstalledAddon
+import com.pova.ui.model.PovaAppState
+import com.pova.ui.theme.LocalPovaColors
+import com.pova.ui.theme.PovaSpace
+import com.pova.ui.theme.PovaTextSize
+import com.pova.ui.theme.isWide
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.Request
+import org.json.JSONObject
+
+private val badgeColours = listOf(0xFF3B82F6, 0xFFF2994A, 0xFF14B8A6, 0xFFD66BC4, 0xFFD9534F).map { Color(it) }
+
+/** The square with a letter that stands for an add-on. */
+@Composable
+private fun Badge(text: String, colour: Color) = Box(
+    Modifier.size(44.dp).clip(RoundedCornerShape(13.dp)).background(colour.profileFill()).border(1.dp, cardRim, RoundedCornerShape(13.dp)), Alignment.Center,
+) { SerifName(text, size = if (text.length > 1) 17.sp else 20.sp) }
+
+@Composable
+private fun AddonBadge(addon: InstalledAddon) = Badge(addon.name.trim().take(1).uppercase().ifBlank { "?" }, badgeColours[Math.floorMod(addon.id.hashCode(), badgeColours.size)])
+
+/** What an add-on can do, in words that say what it is for. */
+private fun abilityName(resource: String) = when (resource.lowercase()) {
+    "catalog" -> "Film rows" to "For Home and Discover"
+    "meta" -> "Details" to "Story, cast and pictures"
+    "stream" -> "Streams" to "Shows up in the source list"
+    "subtitles" -> "Subtitles" to "Offers subtitles in the player"
+    else -> resource.replaceFirstChar { it.uppercase() } to "Offered by this add-on"
+}
+
+/** A line with a switch of its own that also opens a page. */
+@Composable
+private fun OpenRow(badge: @Composable () -> Unit, title: String, note: String, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, onOpen: () -> Unit) = Row(
+    modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = PovaSpace.roomy, vertical = PovaSpace.medium),
+    Arrangement.spacedBy(PovaSpace.medium), Alignment.CenterVertically,
+) {
+    badge()
+    Column(Modifier.weight(1f), Arrangement.spacedBy(PovaSpace.micro)) {
+        androidx.compose.material3.Text(com.pova.ui.data.Lang.t(title), color = Color.White, fontSize = PovaTextSize.strong, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(note, color = Color.White.copy(alpha = 0.66f), fontSize = PovaTextSize.small, maxLines = 1)
+    }
+    PovaSwitch(checked, onChange)
+    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Color.White.copy(alpha = 0.45f), modifier = Modifier.size(20.dp))
+}
+
+internal fun LazyListScope.sourcesPage(state: PovaAppState) {
+    item {
+        Row(horizontalArrangement = Arrangement.spacedBy(PovaSpace.snug)) {
+            val on = state.installedAddons.filter { it.enabled }
+            NumberTile(on.size, "Add-ons on", Modifier.weight(1f))
+            NumberTile(on.filter { it.isResourceEnabled("catalog") }.sumOf { it.enabledCatalogCount }, "Film rows", Modifier.weight(1f))
+            NumberTile(on.count { it.supportsResource("stream") }, "Give streams", Modifier.weight(1f))
+        }
+    }
+    item { AddAddon(state) }
+    if (state.installedAddons.isEmpty()) item { SmallNote("No add-ons yet. Films, details and streams all come from them.") }
+    else {
+        item { GroupTitle("Your add-ons") }
+        val last = state.installedAddons.lastIndex
+        itemsIndexed(state.installedAddons, key = { _, addon -> addon.manifestUrl }) { index, addon ->
+            val scope = rememberCoroutineScope()
+            val note = when {
+                addon.configurationRequired -> "Needs setting up"
+                !addon.enabled -> "Paused"
+                else -> addon.resources.filter { addon.isResourceEnabled(it) }.map { abilityName(it).first }.distinct().joinToString(" · ")
+            }
+            // The rows belong together, so the gap of the page is taken back.
+            OpenRow(
+                { AddonBadge(addon) }, addon.name, note, addon.enabled, { scope.launch { state.toggleAddonEnabled(addon) } },
+                Modifier.closeUp(index > 0).listSlice(index == 0, index == last),
+            ) { state.settingsSubRoute = "addon:" + addon.manifestUrl }
+        }
+    }
+    item { GroupTitle("Live TV") }
+    item {
+        val lists = state.live.playlists
+        GlassGroup({
+            GlassRow(
+                "TV playlists", if (lists.isEmpty()) "Add your own channels with an M3U link" else "${lists.sumOf { it.channels }} channels",
+                Icons.Rounded.LiveTv, { state.settingsSubRoute = "live" },
+            )
+        }, if (lists.isEmpty()) null else ({
+            SwitchRow("Show Live TV", if (state.showLiveTv) "The Live button is in the menu" else "Hidden. Your playlists are kept", state.showLiveTv) { state.showLiveTv = it; state.persistPrefs() }
+        }))
+    }
+    item { GroupTitle("Extras") }
+    item {
+        val open = { state.settingsSubRoute = "extras" }
+        val hasTmdb = state.storage.getString("daily_token", "").isNotBlank()
+        GlassGroup(
+            {
+                OpenRow(
+                    { Badge("10", badgeColours[1]) }, "Daily Top 10", if (hasTmdb) "The most popular films today" else "Needs a free TMDB key", hasTmdb && state.tmdbMasterEnabled,
+                    { if (hasTmdb) setTmdb(state, it) else open() }, onOpen = open,
+                )
+            },
+            {
+                val hasKey = state.mdblistApiKey.isNotBlank()
+                OpenRow(
+                    { Badge("★", badgeColours[0]) }, "Ratings", if (hasKey) "Scores from several websites" else "Needs a free MDBList key", hasKey && state.mdblistMasterEnabled,
+                    { if (hasKey) { state.mdblistMasterEnabled = it; state.saveIntegrationPrefs() } else open() }, onOpen = open,
+                )
+            },
+        )
+    }
+}
+
+/** Pulls a row up to the one above it. */
+private fun Modifier.closeUp(on: Boolean) = if (!on) this else this.layout { measurable, constraints ->
+    val gap = PovaSpace.medium.roundToPx()
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, placeable.height - gap) { placeable.place(0, -gap) }
+}
+
+@Composable
+private fun AddAddon(state: PovaAppState) {
+    var address by remember { mutableStateOf("") }
+    var adding by remember { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxWidth().pictureCard(RoundedCornerShape(24.dp)).padding(PovaSpace.large), Arrangement.spacedBy(PovaSpace.medium)) {
+        Column(verticalArrangement = Arrangement.spacedBy(PovaSpace.micro)) {
+            SerifTitle("Add an add-on")
+            Text("Paste its https:// or stremio:// address", color = Color.White.copy(alpha = 0.66f), fontSize = PovaTextSize.small)
+        }
+        KeyInput(address, "Address", hidden = false, end = "Paste", onEnd = {
+            clipboard.getText()?.text?.trim()?.takeIf { it.isNotBlank() }?.let { address = it; state.addonError = null }
+        }) { address = it; state.addonError = null }
+        state.addonError?.let { Text(it, color = Color(0xFFFF9C8F), fontSize = PovaTextSize.small) }
+        MainButton(if (adding) "Adding…" else "Add", Modifier.fillMaxWidth(), icon = null) {
+            if (!adding && address.isNotBlank()) {
+                adding = true
+                scope.launch {
+                    if (state.addAddonByUrl(address)) address = ""
+                    adding = false
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KeyInput(value: String, label: String, hidden: Boolean, end: String?, onEnd: () -> Unit = {}, enabled: Boolean = true, onChange: (String) -> Unit) = OutlinedTextField(
+    value, { onChange(it.trim()) }, Modifier.fillMaxWidth().clip(CircleShape).background(Color.Black.copy(alpha = 0.22f)).border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape),
+    enabled = enabled, singleLine = true, shape = CircleShape, placeholder = { Text(label, color = Color.White.copy(alpha = 0.45f), fontSize = PovaTextSize.strong) },
+    visualTransformation = if (hidden) PasswordVisualTransformation() else VisualTransformation.None, colors = fieldColors(),
+    trailingIcon = if (end == null) null else ({
+        Box(Modifier.padding(end = 6.dp).pane(CircleShape).clickable(onClick = onEnd).padding(horizontal = PovaSpace.medium, vertical = PovaSpace.small)) {
+            Text(end, color = Color.White, fontSize = PovaTextSize.small, fontWeight = FontWeight.SemiBold)
+        }
+    }),
+)
+
+/** One add-on: whether it is on, what it may do, and which of its rows Home shows. */
+internal fun LazyListScope.addonPage(addon: InstalledAddon, state: PovaAppState) {
+    item {
+        val scope = rememberCoroutineScope()
+        val context = LocalContext.current
+        var refreshing by remember { mutableStateOf(false) }
+        Column(Modifier.fillMaxWidth().pictureCard(RoundedCornerShape(24.dp)).padding(PovaSpace.large), Arrangement.spacedBy(PovaSpace.roomy)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(PovaSpace.roomy), verticalAlignment = Alignment.CenterVertically) {
+                AddonBadge(addon)
+                Column(Modifier.weight(1f), Arrangement.spacedBy(PovaSpace.micro)) {
+                    SerifName(addon.name)
+                    Text(
+                        "Version ${addon.version} · " + when { addon.configurationRequired -> "Needs setting up"; addon.enabled -> "On"; else -> "Paused" },
+                        color = Color.White.copy(alpha = 0.66f), fontSize = PovaTextSize.small,
+                    )
+                }
+                PovaSwitch(addon.enabled, { scope.launch { state.toggleAddonEnabled(addon) } })
+            }
+            if (addon.description.isNotBlank()) androidx.compose.material3.Text(addon.description, color = Color.White.copy(alpha = 0.72f), fontSize = PovaTextSize.small, lineHeight = 17.sp, maxLines = 4)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(PovaSpace.small), verticalArrangement = Arrangement.spacedBy(PovaSpace.small)) {
+                GlassPill(if (refreshing) "Refreshing…" else "Refresh", Icons.Rounded.Refresh) {
+                    if (!refreshing) {
+                        refreshing = true
+                        scope.launch { state.refreshAddonManifest(addon); refreshing = false }
+                    }
+                }
+                if (addon.configurable) GlassPill("Configure", Icons.Rounded.Tune) {
+                    val page = android.net.Uri.parse(com.pova.ui.data.AddonRepository.endpoint(addon.baseUrl, "configure"))
+                    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, page)) }.onFailure { state.toastMessage = "No browser found" }
+                }
+            }
+        }
+    }
+    val abilities = addon.resources.distinctBy { it.lowercase() }
+    if (abilities.isNotEmpty()) {
+        item { GroupTitle("What it may do") }
+        item {
+            GlassGroup(*abilities.map<String, @Composable () -> Unit> { ability ->
+                { abilityName(ability).let { (name, note) -> SwitchRow(name, note, addon.isResourceEnabled(ability)) { state.toggleAddonResource(addon, ability) } } }
+            }.toTypedArray())
+        }
+    }
+    val rows = addon.homeCatalogs
+    if (rows.isNotEmpty()) {
+        item { GroupTitle("Its rows on Home") }
+        if (!addon.isResourceEnabled("catalog")) item { SmallNote("Turn on Film rows above to show them.") }
+        else {
+            val keys = rows.map(addon::catalogKey).toSet()
+            val shown = keys - addon.disabledCatalogKeys
+            if (rows.size > 6) item {
+                Row(horizontalArrangement = Arrangement.spacedBy(PovaSpace.small)) {
+                    GlassPill("Show all") { state.applyHomeCatalogs(addon, keys) }
+                    GlassPill("Hide all") { state.applyHomeCatalogs(addon, emptySet()) }
+                }
+            }
+            itemsIndexed(rows, key = { index, row -> "$index:" + addon.catalogKey(row) }) { index, row ->
+                val key = addon.catalogKey(row)
+                val on = key in shown
+                Box(Modifier.closeUp(index > 0).listSlice(index == 0, index == rows.lastIndex)) {
+                    SwitchRow(row.name.ifBlank { row.id }, when (row.type) { "movie" -> "Film row"; "series" -> "Series row"; else -> row.type.replaceFirstChar { it.uppercase() } }, on) {
+                        state.applyHomeCatalogs(addon, if (on) shown - key else shown + key)
+                    }
+                }
+            }
+        }
+    }
+    item {
+        val scope = rememberCoroutineScope()
+        val index = state.installedAddons.indexOfFirst { it.manifestUrl == addon.manifestUrl }
+        var asking by remember { mutableStateOf(false) }
+        FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(PovaSpace.small, Alignment.CenterHorizontally), Arrangement.spacedBy(PovaSpace.small)) {
+            if (index > 0) GlassPill("Move up", Icons.Rounded.ArrowUpward) { scope.launch { state.moveAddon(index, -1) } }
+            if (index in 0 until state.installedAddons.lastIndex) GlassPill("Move down", Icons.Rounded.ArrowDownward) { scope.launch { state.moveAddon(index, 1) } }
+            GlassPill("Remove", danger = true) { asking = true }
+        }
+        if (asking) GlassQuestion("Remove ${addon.name}?", "Its rows and streams disappear. You can add it again with its address.", "Remove", {
+            asking = false
+            // Removing may take the page away, and with it this scope.
+            com.pova.ui.PovaApp.scope.launch(Dispatchers.Main) { state.removeAddon(addon) }
+        }, { asking = false })
+    }
+}
+
+// ---- Extras: keys for TMDB and MDBList
+
+private enum class KeyCheck { GOOD, REFUSED, UNSURE }
+
+private suspend fun checkKey(request: () -> Request, field: String): KeyCheck = withContext(Dispatchers.IO) {
+    try {
+        chartClient.newCall(request()).execute().use { answer ->
+            when {
+                answer.code == 401 || answer.code == 403 -> KeyCheck.REFUSED
+                answer.isSuccessful && JSONObject(answer.body?.string() ?: "{}").has(field) -> KeyCheck.GOOD
+                else -> KeyCheck.UNSURE
+            }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: IllegalArgumentException) {
+        KeyCheck.REFUSED
+    } catch (_: Exception) {
+        KeyCheck.UNSURE
+    }
+}
+
+private fun setTmdb(state: PovaAppState, on: Boolean) {
+    state.tmdbMasterEnabled = on
+    state.loadedTmdbHeroFilterKey = ""
+    if (!on) {
+        state.storage.saveString("hero_tmdb_filters", "")
+        state.heroTmdbFiltersRaw = ""
+        state.rebuildHeroFromCurrentRows()
+        state.syncCatalogs()
+    }
+    state.saveIntegrationPrefs()
+}
+
+private class Option(val name: String, val on: Boolean, val set: (Boolean) -> Unit)
+
+@Composable
+internal fun Extras(state: PovaAppState) = Column(verticalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
+    val save = { state.saveIntegrationPrefs() }
+    var token by remember { mutableStateOf(state.storage.getString("daily_token", "")) }
+    ExtraCard(
+        "10", badgeColours[1], "Film facts", "Top 10, similar titles, where to watch", token, "TMDB read access token", state.tmdbMasterEnabled, { setTmdb(state, it) },
+        check = { key -> checkKey({ Request.Builder().url("https://api.themoviedb.org/3/trending/movie/day").header("Authorization", "Bearer $key").build() }, "results") },
+        onSave = {
+            state.storage.saveString("daily_token", it)
+            token = it
+            setTmdb(state, it.isNotBlank())
+        },
+        optionsTitle = "What it adds",
+        options = listOf(
+            Option("Daily Top 10", state.tmdbDailyChartEnabled) { state.tmdbDailyChartEnabled = it; save() },
+            Option("Hero choices", state.tmdbHeroFiltersEnabled) {
+                state.tmdbHeroFiltersEnabled = it
+                state.loadedTmdbHeroFilterKey = ""
+                save()
+                if (!it) state.rebuildHeroFromCurrentRows()
+            },
+            Option("Artwork", state.tmdbArtworkEnabled) { state.tmdbArtworkEnabled = it; save() },
+            Option("Similar titles", state.tmdbSimilarEnabled) { state.tmdbSimilarEnabled = it; save() },
+            Option("Collections", state.tmdbCollectionsEnabled) { state.tmdbCollectionsEnabled = it; save() },
+            Option("Where to watch", state.tmdbProvidersEnabled) { state.tmdbProvidersEnabled = it; save() },
+            Option("Episode pictures", state.tmdbEpisodeStillsEnabled) { state.tmdbEpisodeStillsEnabled = it; save() },
+            Option("Popular on streaming", state.tmdbStreamingEnabled) { state.tmdbStreamingEnabled = it; save() },
+        ),
+        state,
+    )
+    if (token.isNotBlank() && state.tmdbMasterEnabled) {
+        val country = watchCountry(state)
+        var choosing by remember { mutableStateOf(false) }
+        GlassGroup({
+            Box {
+                GlassRow("Your country", com.pova.ui.data.WatchCountry.name(country) + " · For streaming services", onClick = { choosing = true })
+                GlassMenu(choosing, { choosing = false }, com.pova.ui.data.WatchCountry.all, country, com.pova.ui.data.WatchCountry::name) { state.watchCountry = it; save() }
+            }
+        })
+    }
+    ExtraCard(
+        "★", badgeColours[0], "Ratings and lists", "Scores from several websites, lists on Home", state.mdblistApiKey, "MDBList key", state.mdblistMasterEnabled, { state.mdblistMasterEnabled = it; save() },
+        check = { key -> checkKey({ Request.Builder().url("https://api.mdblist.com/imdb/movie/tt0133093?apikey=" + android.net.Uri.encode(key)).build() }, "ratings") },
+        onSave = {
+            state.mdblistApiKey = it
+            state.mdblistMasterEnabled = it.isNotBlank()
+            save()
+        },
+        optionsTitle = "What it adds",
+        options = listOf(
+            Option("Lists on Home", state.mdblistListsEnabled) { state.mdblistListsEnabled = it; save() },
+            Option("IMDb", state.mdblistImdbEnabled) { state.mdblistImdbEnabled = it; save() },
+            Option("Rotten Tomatoes", state.mdblistRtEnabled) { state.mdblistRtEnabled = it; save() },
+            Option("Popcorn", state.mdblistPopcornEnabled) { state.mdblistPopcornEnabled = it; save() },
+            Option("Metacritic", state.mdblistMetacriticEnabled) { state.mdblistMetacriticEnabled = it; save() },
+            Option("Letterboxd", state.mdblistLetterboxdEnabled) { state.mdblistLetterboxdEnabled = it; save() },
+            Option("TMDb", state.mdblistTmdbEnabled) { state.mdblistTmdbEnabled = it; save() },
+            Option("Trakt", state.mdblistTraktEnabled) { state.mdblistTraktEnabled = it; save() },
+            Option("Average", state.mdblistAvgEnabled) { state.mdblistAvgEnabled = it; save() },
+            Option("Online since", state.mdblistDigitalEnabled) { state.mdblistDigitalEnabled = it; save() },
+        ),
+        state,
+    )
+    if (state.mdblistMasterEnabled && state.mdblistListsEnabled && state.mdblistApiKey.isNotBlank()) ListsOnHome(state)
+    SmallNote("Your keys stay on this device. This app uses the TMDB API but is not endorsed or certified by TMDB. Where to watch comes from JustWatch.", Icons.Rounded.Lock)
+}
+
+/** A key, checked before it is kept, and what it switches on. */
+@Composable
+private fun ExtraCard(
+    badge: String, colour: Color, title: String, note: String, stored: String, label: String, on: Boolean, onSwitch: (Boolean) -> Unit,
+    check: suspend (String) -> KeyCheck, onSave: (String) -> Unit, optionsTitle: String, options: List<Option>, state: PovaAppState,
+) {
+    val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+    var key by remember(stored) { mutableStateOf(stored) }
+    var visible by remember { mutableStateOf(false) }
+    var checking by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf("") }
+    var choosing by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().pictureCard(RoundedCornerShape(24.dp)).padding(PovaSpace.large), Arrangement.spacedBy(PovaSpace.medium)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(PovaSpace.medium), verticalAlignment = Alignment.CenterVertically) {
+            Badge(badge, colour)
+            Column(Modifier.weight(1f), Arrangement.spacedBy(PovaSpace.micro)) {
+                SerifTitle(title)
+                Text(note, color = Color.White.copy(alpha = 0.66f), fontSize = PovaTextSize.small)
+            }
+            PovaSwitch(on && stored.isNotBlank(), { if (stored.isBlank()) state.toastMessage = "Add the key first" else onSwitch(it) })
+        }
+        KeyInput(key, label, hidden = !visible, end = if (key.isBlank()) "Paste" else if (visible) "Hide" else "Show", onEnd = {
+            if (key.isBlank()) clipboard.getText()?.text?.trim()?.takeIf { it.isNotBlank() }?.let { key = it } else visible = !visible
+        }, enabled = !checking) { key = it; problem = "" }
+        if (key != stored) MainButton(if (checking) "Checking…" else if (key.isBlank()) "Remove key" else "Save key", Modifier.fillMaxWidth(), icon = null) {
+            if (key.isBlank()) {
+                onSave("")
+                state.toastMessage = "Key removed"
+            } else if (!checking) {
+                checking = true
+                scope.launch {
+                    when (check(key)) {
+                        KeyCheck.GOOD -> { onSave(key); visible = false; state.toastMessage = "Key saved" }
+                        KeyCheck.REFUSED -> problem = "This key was refused. Check that you copied all of it."
+                        KeyCheck.UNSURE -> problem = "The key could not be checked. Look at your connection and try again."
+                    }
+                    checking = false
+                }
+            }
+        }
+        if (problem.isNotBlank()) Text(problem, color = Color(0xFFFF9C8F), fontSize = PovaTextSize.small)
+        Row(Modifier.fillMaxWidth().clip(CircleShape).clickable { choosing = !choosing }.padding(vertical = PovaSpace.tight), verticalAlignment = Alignment.CenterVertically) {
+            Text("$optionsTitle · ${options.count { it.on }} of ${options.size} on", Modifier.weight(1f), color = Color.White, fontSize = PovaTextSize.body, fontWeight = FontWeight.SemiBold)
+            Text(if (choosing) "Done" else "Choose", color = LocalPovaColors.current.accent, fontSize = PovaTextSize.body, fontWeight = FontWeight.Bold)
+        }
+        if (choosing) FlowRow(horizontalArrangement = Arrangement.spacedBy(PovaSpace.small), verticalArrangement = Arrangement.spacedBy(PovaSpace.small)) {
+            options.forEach { option -> OptPill(option.name, option.on) { option.set(!option.on) } }
+        }
+    }
+}
+
+// ---- What the hero shows
+
+private class HeroFeed(val key: String, val name: String, val picture: Int)
+
+private val heroFeeds = listOf(
+    HeroFeed("popular", "Popular", R.drawable.scene_dunes), HeroFeed("top_rated", "Top Rated", R.drawable.scene_reef),
+    HeroFeed("in_theatres", "In Theatres", R.drawable.scene_city), HeroFeed("coming_soon", "Coming Soon", R.drawable.scene_space),
+    HeroFeed("hidden_gems", "Hidden Gems", R.drawable.scene_forest), HeroFeed("airing_tonight", "Airing Tonight", R.drawable.scene_harbour),
+    HeroFeed("new_series", "New Series", R.drawable.scene_road), HeroFeed("free_to_watch", "Free to Watch", R.drawable.scene_rose),
+    HeroFeed("new_streaming", "New on Streaming", R.drawable.scene_space), HeroFeed("critically_acclaimed", "Critically Acclaimed", R.drawable.scene_harbour),
+    HeroFeed("new_netflix", "New on Netflix", R.drawable.scene_rose), HeroFeed("new_prime", "New on Prime", R.drawable.scene_road),
+    HeroFeed("returning_week", "Returning This Week", R.drawable.scene_reef), HeroFeed("currently_airing", "Currently Airing", R.drawable.scene_forest),
+    HeroFeed("for_rent", "For Rent", R.drawable.scene_city),
+)
+
+private fun rowName(title: String) = title.substringAfter(" · ").ifBlank { title }
+
+internal fun heroChoiceNames(state: PovaAppState): String {
+    val feeds = state.heroTmdbFiltersRaw.split(",").mapNotNull { key -> heroFeeds.firstOrNull { it.key == key }?.name }
+    if (feeds.isNotEmpty()) return feeds.joinToString(" · ")
+    return state.catalogRows.firstOrNull { it.key in state.heroSourceRowKeys }?.let { rowName(it.title) } ?: "Chosen for you"
+}
+
+@Composable
+internal fun HeroChoice(state: PovaAppState) {
+    val token = state.storage.getString("daily_token", "")
+    val country = watchCountry(state)
+    val picks = remember { mutableStateListOf<String>().apply { addAll(state.heroTmdbFiltersRaw.split(",").filter { key -> heroFeeds.any { it.key == key } }) } }
+    var rows by remember { mutableStateOf(false) }
+    val done = { state.settingsSubRoute = "layout" }
+    fun keep(feeds: String) {
+        state.storage.saveString("hero_tmdb_filters", feeds)
+        state.heroTmdbFiltersRaw = feeds
+        state.loadedTmdbHeroFilterKey = ""
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
+        Text("Pick up to two. They fill the large cards on Home.", color = Color.White.copy(alpha = 0.70f), fontSize = PovaTextSize.body)
+        if (token.isBlank()) GlassGroup({ GlassRow("These need a free TMDB key", "Add it in Extras", Icons.Rounded.Lock, { state.settingsSubRoute = "extras" }) })
+        heroFeeds.chunked(if (isWide) 4 else 2).forEach { line ->
+            Row(horizontalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
+                line.forEach { feed ->
+                    FeedTile(feed, feed.key in picks, Modifier.weight(1f)) {
+                        if (feed.key in picks) picks.remove(feed.key) else {
+                            // A third choice takes the place of the first.
+                            if (picks.size == 2) picks.removeAt(0)
+                            picks.add(feed.key)
+                        }
+                    }
+                }
+                if (line.size == 1) Box(Modifier.weight(1f))
+            }
+        }
+        if (state.catalogRows.isNotEmpty()) {
+            GlassGroup({ GlassRow("Or use one add-on row", "Shows that row in its own order", onClick = { rows = !rows }) })
+            if (rows) GlassGroup(*state.catalogRows.take(20).map { row ->
+                val chosen = state.heroTmdbFiltersRaw.isBlank() && row.key in state.heroSourceRowKeys
+                @Composable {
+                    GlassRow(rowName(row.title), onClick = {
+                        keep("")
+                        state.setHeroSources(if (chosen) emptyList() else listOf(row.key))
+                        done()
+                    }, end = { if (chosen) Icon(Icons.Rounded.Check, "Chosen", tint = LocalPovaColors.current.accent, modifier = Modifier.size(20.dp)) })
+                }
+            }.toTypedArray())
+        }
+        MainButton(if (picks.isEmpty()) "Let pova choose" else "Use these · ${picks.size} of 2", Modifier.fillMaxWidth(), icon = null, height = 52.dp) {
+            if (picks.isNotEmpty() && token.isBlank()) state.settingsSubRoute = "extras" else {
+                val wanted = picks.toList()
+                keep(wanted.joinToString(","))
+                if (wanted.isEmpty()) {
+                    state.setHeroSources(emptyList())
+                    state.rebuildHeroFromCurrentRows()
+                    state.syncCatalogs()
+                } else com.pova.ui.PovaApp.scope.launch(Dispatchers.Main) {
+                    val items = fetchTmdbHeroFeed(token, wanted, country)
+                    // The choice may have changed again while this was loading.
+                    if (items.isNotEmpty() && state.heroTmdbFiltersRaw == wanted.joinToString(",")) {
+                        state.catalog.heroItems.clear()
+                        state.enrichedHeroKeys.clear()
+                        state.catalog.heroItems.addAll(items)
+                        state.heroIndex = 0
+                        state.loadedTmdbHeroFilterKey = "$token|${wanted.joinToString(",")}|${state.tmdbHeroFiltersEnabled}"
+                    }
+                }
+                done()
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeedTile(feed: HeroFeed, chosen: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val c = LocalPovaColors.current
+    Box(
+        modifier.height(108.dp).then(if (chosen) Modifier.border(2.5.dp, c.accent, RoundedCornerShape(24.dp)) else Modifier).padding(if (chosen) 4.dp else 0.dp)
+            .pictureCard(RoundedCornerShape(20.dp)).clickable(onClick = onClick),
+    ) {
+        Scene(feed.picture, Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.72f))))
+        SerifTitle(feed.name, Modifier.align(Alignment.BottomStart).padding(PovaSpace.medium), size = 16.sp)
+        if (chosen) Box(Modifier.align(Alignment.TopEnd).padding(PovaSpace.small).size(26.dp).clip(CircleShape).accentFill(), Alignment.Center) {
+            Icon(Icons.Rounded.Check, "Chosen", tint = c.onAccent, modifier = Modifier.size(17.dp))
+        }
+    }
+}

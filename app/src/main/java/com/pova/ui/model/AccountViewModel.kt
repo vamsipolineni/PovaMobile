@@ -1,0 +1,207 @@
+package com.pova.ui.model
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.pova.ui.components.ProfilePhoto
+import com.pova.ui.data.AccountError
+import com.pova.ui.data.CatalogItem
+import com.pova.ui.data.Kept
+import com.pova.ui.data.KeptAll
+import com.pova.ui.data.PovaAccount
+import com.pova.ui.data.PovaStorage
+import com.pova.ui.data.kept
+import com.pova.ui.data.toItem
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import java.io.IOException
+
+/** Signing up, logging in, and keeping profiles, saved titles, lists and progress the same on all of somebody's devices. */
+class AccountViewModel(
+    private val storage: PovaStorage, private val library: LibraryViewModel, private val profiles: ProfilesViewModel, private val session: AppSession,
+    private val account: PovaAccount = PovaAccount(storage.privateFolder),
+) : ViewModel() {
+    var isReady by mutableStateOf(account.isReady)
+        private set
+    var email by mutableStateOf(account.email)
+        private set
+    var lastSync by mutableStateOf(account.lastSync)
+        private set
+    var isBusy by mutableStateOf(false)
+        private set
+    var problem by mutableStateOf<String?>(null)
+
+    /** The pages open by themselves once. After that they are in Settings. */
+    val shouldAsk get() = isReady && email == null && !storage.getBool(ASKED, false)
+    fun wasAsked() = storage.saveBool(ASKED, true)
+
+    fun signUp(address: String, password: String, done: () -> Unit) = enter(address, password, isNew = true, done)
+    fun logIn(address: String, password: String, done: () -> Unit) = enter(address, password, isNew = false, done)
+
+    private fun enter(address: String, password: String, isNew: Boolean, done: () -> Unit) {
+        problem = when {
+            !address.trim().matches(Regex("""[^@\s]+@[^@\s]+\.[^@\s]+""")) -> "Check your email address"
+            isNew && password.length < 8 -> "The password needs at least 8 characters"
+            password.isEmpty() -> "Type your password"
+            else -> null
+        }
+        if (problem != null) return
+        work {
+            if (isNew) account.signUp(address, password) else account.logIn(address, password)
+            email = account.email
+            wasAsked()
+            // The account is there now, also when the first sync has to wait for a better connection.
+            try { bringTogether() } catch (e: IOException) { session.toastMessage = "You are logged in. Your lists follow later." }
+            done()
+        }
+    }
+
+    fun sendPasswordEmail(address: String, done: () -> Unit) {
+        problem = if ('@' in address) null else "Check your email address"
+        if (problem != null) return
+        work {
+            account.sendPasswordEmail(address, storage.getString("language", "").ifBlank { "en" })
+            session.toastMessage = "If this email has an account, a link is on its way"
+            done()
+        }
+    }
+
+    fun logOut() {
+        account.logOut()
+        refresh()
+        session.toastMessage = "You are logged out"
+    }
+
+    fun delete(password: String, done: () -> Unit) = work {
+        account.delete(password)
+        refresh()
+        session.toastMessage = "Your account is deleted"
+        done()
+    }
+
+    private fun refresh() {
+        email = account.email
+        lastSync = account.lastSync
+        problem = null
+    }
+
+    fun syncNow() = work { bringTogether(); session.toastMessage = "Everything is up to date" }
+
+    /** At the start and when the app is left. Nobody is told when it does not work: the next time will do. */
+    fun syncQuietly() {
+        if (!account.isReady || !account.isLoggedIn || isBusy) return
+        viewModelScope.launch { quietly() }
+    }
+
+    /** Call on the main thread: the lists on screen change. */
+    suspend fun quietly() {
+        if (!account.isReady || !account.isLoggedIn) return
+        try {
+            bringTogether()
+        } catch (e: AccountError) {
+            if (e.isLoggedOut) endLogin()
+        } catch (_: IOException) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w("Account", "Unreadable answer", e)
+        }
+    }
+
+    private fun endLogin() {
+        account.logOut()
+        refresh()
+        session.toastMessage = "Please log in again"
+    }
+
+    private fun work(block: suspend () -> Unit) {
+        if (isBusy) return
+        isBusy = true
+        problem = null
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: AccountError) {
+                if (e.isLoggedOut && account.isLoggedIn) endLogin() else problem = words(e)
+            } catch (e: Exception) {
+                problem = "No connection. Try again later."
+            } finally {
+                isBusy = false
+            }
+        }
+    }
+
+    private fun words(e: AccountError) = when (e.reason) {
+        "EMAIL_EXISTS" -> "This email already has an account. Log in instead."
+        "EMAIL_NOT_FOUND", "INVALID_PASSWORD", "INVALID_LOGIN_CREDENTIALS" -> "The email or password is not right"
+        "INVALID_EMAIL", "MISSING_EMAIL" -> "Check your email address"
+        "WEAK_PASSWORD", "PASSWORD_DOES_NOT_MEET_REQUIREMENTS" -> "Choose a stronger password"
+        "TOO_MUCH" -> "Your lists are too long for the account. They stay on this device."
+        "USER_DISABLED" -> "This account was switched off"
+        else -> if (e.code == 429 || e.reason.startsWith("TOO_MANY_ATTEMPTS")) "Too many tries for now. Try again later." else "This doesn't work right now. Try again later."
+    }
+
+    private suspend fun bringTogether() {
+        account.sync(::read, ::write)
+        lastSync = account.lastSync
+    }
+
+    private fun items(list: List<CatalogItem>) = Kept().apply { list.forEach { putIfAbsent(it.type + ":" + it.id, it.kept()) } }
+
+    internal fun read(): KeptAll = buildMap {
+        put("profiles", Kept().apply {
+            profiles.profiles.forEach { person ->
+                put(person.id, buildMap {
+                    put("name", person.name)
+                    put("colour", person.color.toArgb().toString())
+                    if (person.kids) put("kids", "1")
+                    // The photo itself never leaves the phone.
+                    if (person.picture.isNotEmpty()) put("picture", if (ProfilePhoto.isPhoto(person.picture)) PHOTO else person.picture)
+                })
+            }
+        })
+        put("saved", items(library.savedItems))
+        put("progress", items(library.continueWatching))
+        put("watched", Kept().apply { library.watchedKeys.forEach { put(it, emptyMap()) } })
+        put("lists", Kept().apply { library.lists.forEach { put(it.id, mapOf("name" to it.name)) } })
+        library.lists.forEach { put("list:" + it.id, items(library.itemsOf(it))) }
+    }
+
+    private fun write(all: KeptAll) {
+        val now = read()
+        val people = all["profiles"].orEmpty().map { (id, facts) ->
+            val name = facts["name"].orEmpty().ifBlank { "Profile" }
+            val picture = facts["picture"].orEmpty()
+            val here = profiles.profiles.firstOrNull { it.id == id }
+            UserProfile(
+                id, name, name.first().uppercase(), Color(facts["colour"]?.toIntOrNull() ?: 0xFF1A6ED8.toInt()), facts["kids"] == "1",
+                if (picture == PHOTO && here != null && ProfilePhoto.isPhoto(here.picture)) here.picture else picture,
+            )
+        }
+        // There is always somebody, and always a grown-up.
+        if (people.any { !it.kids } && all["profiles"] != now["profiles"]) profiles.replace(people)
+        fun changed(kind: String) = all[kind].orEmpty().entries.toList() != now[kind].orEmpty().entries.toList()
+        fun titles(kind: String, known: List<CatalogItem>): List<CatalogItem> {
+            val here = known.associateBy { it.type + ":" + it.id }
+            return all[kind].orEmpty().mapNotNull { (key, facts) -> facts.toItem(here[key]) }
+        }
+        if (changed("saved")) library.replaceSaved(titles("saved", library.savedItems))
+        if (changed("progress")) library.replaceProgress(titles("progress", library.continueWatching))
+        if (changed("watched")) library.replaceWatched(all["watched"].orEmpty().keys.toList())
+        val lists = all["lists"].orEmpty().map { (id, facts) -> OwnList(id, facts["name"].orEmpty().ifBlank { "List" }) }
+        if (changed("lists") || lists.any { changed("list:" + it.id) }) {
+            library.replaceLists(lists.associateWith { list -> titles("list:" + list.id, library.itemsOf(list)) })
+        }
+    }
+
+    private companion object {
+        const val ASKED = "account_asked"
+        const val PHOTO = "photo"
+    }
+}

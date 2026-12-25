@@ -1,0 +1,120 @@
+package com.pova.ui.data
+
+import kotlinx.coroutines.runBlocking
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/** TMDB and MDBList, with answers shaped like the real ones. */
+@RunWith(org.robolectric.RobolectricTestRunner::class)
+@Config(sdk = [34], application = android.app.Application::class)
+class OnlineRowsTest {
+    private val server = MockWebServer()
+    private val answers = mutableMapOf<String, String>()
+    private val asked = java.util.Collections.synchronizedList(mutableListOf<String>())
+    private val base get() = server.url("/").toString().removeSuffix("/")
+    private val tmdb get() = Tmdb("token", base)
+    private val film = CatalogItem("tt1", "movie", "Second Harbour", null, null, description = "", year = "2021", rating = "", genres = emptyList(), addonName = "A", addonBaseUrl = "")
+
+    @Before fun start() {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.path!!.removePrefix("/")
+                asked += path
+                val body = answers.entries.firstOrNull { path.startsWith(it.key) }?.value ?: return MockResponse().setResponseCode(404)
+                return MockResponse().setBody(body)
+            }
+        }
+        server.start()
+    }
+    @After fun stop() = server.shutdown()
+
+    private fun movie(id: Int, title: String, date: String = "2020-01-01", popularity: Double = 1.0) =
+        """{"id":$id,"title":"$title","poster_path":"/p$id.jpg","backdrop_path":"/b$id.jpg","release_date":"$date","overview":"Story","vote_average":7.5,"genre_ids":[18],"popularity":$popularity}"""
+    private fun show(id: Int, name: String, popularity: Double) =
+        """{"id":$id,"name":"$name","poster_path":"/p$id.jpg","first_air_date":"2022-02-02","genre_ids":[80],"popularity":$popularity}"""
+
+    @Test fun onePageGivesSimilarTitlesTheSeriesAndWhereToWatch() = runBlocking {
+        answers["find/tt1"] = """{"movie_results":[{"id":20}],"tv_results":[]}"""
+        answers["movie/20?"] = """{"id":20,"belongs_to_collection":{"id":7,"name":"Harbour Collection"},"recommendations":{"results":[${movie(31, "Alike")}]},"similar":{"results":[]},
+            "watch/providers":{"results":{"IN":{"link":"x","flatrate":[{"provider_name":"Netflix Standard with Ads","display_priority":9},{"provider_name":"Amazon Prime Video","display_priority":1},{"provider_name":"Netflix","display_priority":2}],"buy":[{"provider_name":"Shop","display_priority":3}]}}}}"""
+        answers["collection/7"] = """{"name":"Harbour Collection","parts":[${movie(20, "Second Harbour", "2021-05-01")},${movie(19, "First Harbour", "2018-05-01")},${movie(21, "Third Harbour", "")}]}"""
+        val found = tmdb.extras(film, similar = true, series = true, country = "IN")
+        assertEquals(listOf("Alike"), found.similar.map { it.title })
+        assertEquals(listOf("First Harbour", "Second Harbour", "Third Harbour"), found.series!!.films.map { it.title })
+        assertEquals("The film whose page is open keeps its own id", "tt1", found.series!!.films[1].id)
+        assertEquals(listOf("Prime Video", "Netflix"), found.offers!!.stream)
+        assertEquals(listOf("Shop"), found.offers!!.buy)
+        assertNull("Nothing for another country", tmdb.extras(film, true, true, "FR").offers)
+        assertEquals("Switched off means not asked", 0, asked.size.let { before -> tmdb.extras(film, false, false, null); asked.size - before })
+    }
+
+    @Test fun oneFilmWithoutAnImdbNumberDoesNotEmptyTheDailyChart() = runBlocking {
+        answers["trending/movie/day"] = """{"results":[${(1..14).joinToString(",") { movie(it, "Film $it") }}]}"""
+        for (i in 1..14) answers["movie/$i/external_ids"] = if (i == 3) """{"imdb_id":null}""" else """{"imdb_id":"tt${100 + i}"}"""
+        val top = tmdb.daily()
+        assertEquals(10, top.size)
+        assertEquals(listOf("Film 1", "Film 2", "Film 4"), top.take(3).map { it.title })
+        assertTrue(top.all { it.id.startsWith("tt") })
+    }
+
+    @Test fun servicesShowFilmsAndSeriesByHowPopularTheyAre() = runBlocking {
+        answers["watch/providers/movie"] = """{"results":[{"provider_id":8,"provider_name":"Netflix","display_priorities":{"IN":4}},{"provider_id":119,"provider_name":"Amazon Prime Video","display_priorities":{"IN":1}},
+            {"provider_id":2,"provider_name":"Apple TV Store","display_priorities":{"IN":0}},{"provider_id":77,"provider_name":"MUBI Amazon Channel","display_priorities":{"IN":2}}]}"""
+        answers["discover/movie?with_watch_providers=8"] = """{"results":[${movie(1, "Calm", popularity = 5.0)},${movie(2, "Quiet", popularity = 1.0)}]}"""
+        answers["discover/tv?with_watch_providers=8"] = """{"results":[${show(3, "Loud", 9.0)}]}"""
+        answers["discover/movie?with_watch_providers=119"] = """{"results":[${movie(4, "Alone")}]}"""
+        val charts = tmdb.streaming("IN")
+        assertEquals("One with too few titles is left out", listOf("Netflix"), charts.map { it.name })
+        assertEquals(listOf("Loud", "Calm", "Quiet"), charts[0].titles.map { it.title })
+        assertEquals("series", charts[0].titles[0].type)
+        assertTrue(asked.any { "watch_region=IN" in it && "discover" in it })
+    }
+
+    @Test fun aTitleFromTmdbGetsTheNumberThatAddonsKnow() = runBlocking {
+        answers["tv/55/external_ids"] = """{"imdb_id":"tt555"}"""
+        val opened = tmdb.withImdb(film.copy(id = "tmdb:55", type = "series"))
+        assertEquals("tt555", opened.id)
+        assertEquals("tt1", tmdb.withImdb(film).id)
+        assertEquals("Unknown stays as it is", "tmdb:9", tmdb.withImdb(film.copy(id = "tmdb:9")).id)
+    }
+
+    @Test fun episodesGetPicturesAndStories() = runBlocking {
+        answers["find/tt1"] = """{"tv_results":[{"id":60}]}"""
+        answers["tv/60/season/2"] = """{"episodes":[{"episode_number":1,"still_path":"/s1.jpg","overview":"It begins"},{"episode_number":2,"still_path":null,"overview":""}]}"""
+        val season = tmdb.season(film.copy(type = "series"), 2)
+        assertEquals("https://image.tmdb.org/t/p/w300/s1.jpg", season[1]!!.picture)
+        assertEquals("It begins", season[1]!!.story)
+        assertNull(season[2]!!.picture)
+    }
+
+    @Test fun mdbListListsByWordsAndByAddress() = runBlocking {
+        val mdb = MdbList("key", base)
+        answers["lists/search?query=sea"] = """[{"id":5,"name":"Sea films","user_name":"ann","items":40},{"id":6,"name":"Hidden","private":true}]"""
+        answers["lists/ann/sea-films"] = """[{"id":5,"name":"Sea films","slug":"sea-films","items":40}]"""
+        answers["lists/5/items"] = """{"movies":[{"id":1,"rank":2,"title":"Two","imdb_id":"tt2","mediatype":"movie","release_year":2001},{"id":9,"rank":3,"title":"No number"}],
+            "shows":[{"id":3,"rank":1,"title":"One","imdb_id":"tt3","mediatype":"show","release_year":2010}]}"""
+        assertEquals(listOf(ListRow(5, "Sea films", "ann", 40)), mdb.find("sea"))
+        assertEquals("ann", mdb.find("https://mdblist.com/lists/ann/sea-films?x=1")!!.single().by)
+        val titles = mdb.titles(ListRow(5, "Sea films", "ann"))!!
+        assertEquals(listOf("One" to "series", "Two" to "movie"), titles.map { it.title to it.type })
+        assertNull("No answer is not an empty list", mdb.titles(ListRow(99, "x", "y")))
+        val rows = listOf(ListRow(5, "Sea films", "ann", 40))
+        assertEquals(rows, MdbList.read(MdbList.write(rows)))
+    }
+
+    @Test fun scoresFromMdbList() = runBlocking {
+        answers["imdb/movie/tt1"] = """{"score_average":71,"released_digital":"2024-03-05","ratings":[{"source":"imdb","value":7.4},{"source":"tomatoes","value":88},{"source":"popcorn","value":null}]}"""
+        val scores = MdbList("key", base).ratings("tt1", false)!!
+        assertEquals(listOf("7.4", "88%", null, "71", "2024-03"), listOf(scores.imdb, scores.tomatoes, scores.popcorn, scores.avgScore, scores.releasedDigital))
+    }
+}

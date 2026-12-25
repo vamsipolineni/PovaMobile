@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <cache-path name="updates" path="updates/" />
+    <external-files-path name="movies" path="Movies/" />
+    <files-path name="internal_files" path="." />
+    <cache-path name="shared" path="shared/" />
+</paths>

@@ -1,0 +1,308 @@
+package com.pova.ui.model
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.lifecycle.ViewModel
+import com.pova.ui.data.PovaStorage
+import com.pova.ui.theme.Effects
+import com.pova.ui.theme.PovaLook
+import kotlinx.coroutines.launch
+
+/** Appearance, layout, integrations and playback preferences. */
+class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewModel() {
+    private var toastMessage by session::toastMessage
+    // Theme & Branding (persisted)
+    var look by mutableStateOf(savedLook())
+    // "glass_on", used up to 1.4, was saved as on together with any other setting, so it says nothing about a choice.
+    var glassOn by mutableStateOf(storage.getBool("liquid_glass", false))
+    var effects by mutableStateOf(savedEffects())
+    /** From clear (0) to tinted (1). */
+    var glassStrength by mutableStateOf(savedStrength())
+    val glass: Float? get() = if (glassOn) glassStrength else null
+    // Up to 1.4 there were only two strengths.
+    private fun savedStrength() = storage.getString("glass_strength", "").toFloatOrNull()?.coerceIn(0f, 1f) ?: if (storage.getBool("glass_clear", false)) 0f else 1f
+
+    private fun savedEffects() = Effects.entries.firstOrNull { it.name == storage.getString("effects", "") } ?: Effects.AUTOMATIC
+    /** Midnight for whoever is new. Before 1.0.0 it was Artwork, and who already has add-ons keeps what they are used to. Written down at once, or a new add-on would change it. */
+    private fun savedLook() = PovaLook.entries.firstOrNull { it.name == storage.getString("look", "") }
+        ?: (if (storage.loadAddons().isEmpty()) PovaLook.MIDNIGHT else PovaLook.ARTWORK).also { storage.saveString("look", it.name) }
+
+    /** The colour for [PovaLook.CUSTOM]. */
+    var accentColor by mutableStateOf(
+        runCatching { Color(android.graphics.Color.parseColor(storage.getString("accent_hex", "#48B861"))) }
+            .getOrDefault(Color(0xFF48B861)),
+    )
+    var launchStyle by mutableStateOf(
+        runCatching { LaunchStyle.valueOf(storage.getString("launch_style", LaunchStyle.CINEMA_RIBBON.name)) }
+            .getOrDefault(LaunchStyle.CINEMA_RIBBON),
+    )
+    // Layout Customizer (persisted)
+    var heroStyle by mutableStateOf(
+        runCatching { HeroStyle.valueOf(storage.getString("hero_style", HeroStyle.WIDE.name)) }
+            .getOrDefault(HeroStyle.WIDE),
+    )
+    var showHero by mutableStateOf(storage.getBool("show_hero", true))
+    var heroCinematicBg by mutableStateOf(storage.getBool("hero_cinematic_bg", true))
+    var showHeroRating by mutableStateOf(storage.getBool("show_hero_rating", true))
+    var heroTmdbFiltersRaw by mutableStateOf(storage.getString("hero_tmdb_filters", ""))
+    // Manageable TMDB integration toggles
+    var tmdbMasterEnabled by mutableStateOf(storage.getBool("tmdb_master_on", true))
+    var tmdbDailyChartEnabled by mutableStateOf(storage.getBool("tmdb_daily_chart", true))
+    var tmdbHeroFiltersEnabled by mutableStateOf(storage.getBool("tmdb_hero_filters_on", true))
+    var tmdbArtworkEnabled by mutableStateOf(storage.getBool("tmdb_artwork_on", true))
+    var tmdbSimilarEnabled by mutableStateOf(storage.getBool("tmdb_similar_on", true))
+    var tmdbCollectionsEnabled by mutableStateOf(storage.getBool("tmdb_collections_on", true))
+    var tmdbProvidersEnabled by mutableStateOf(storage.getBool("tmdb_providers_on", true))
+    var tmdbEpisodeStillsEnabled by mutableStateOf(storage.getBool("tmdb_ep_stills_on", true))
+    var tmdbStreamingEnabled by mutableStateOf(storage.getBool("tmdb_streaming_on", true))
+    /** Where titles are watched; blank follows the phone. */
+    var watchCountry by mutableStateOf(storage.getString("watch_country", ""))
+    // Manageable MDBList integration state & toggles
+    var mdblistMasterEnabled by mutableStateOf(storage.getBool("mdb_master_on", true))
+    var mdblistApiKey by mutableStateOf(storage.getString("mdblist_api_key", ""))
+    var mdblistImdbEnabled by mutableStateOf(storage.getBool("mdb_imdb", true))
+    var mdblistRtEnabled by mutableStateOf(storage.getBool("mdb_rt", true))
+    var mdblistPopcornEnabled by mutableStateOf(storage.getBool("mdb_popcorn", true))
+    var mdblistMetacriticEnabled by mutableStateOf(storage.getBool("mdb_metacritic", true))
+    var mdblistLetterboxdEnabled by mutableStateOf(storage.getBool("mdb_letterboxd", true))
+    var mdblistTmdbEnabled by mutableStateOf(storage.getBool("mdb_tmdb", false))
+    var mdblistTraktEnabled by mutableStateOf(storage.getBool("mdb_trakt", false))
+    var mdblistAvgEnabled by mutableStateOf(storage.getBool("mdb_avg", true))
+    var mdblistDigitalEnabled by mutableStateOf(storage.getBool("mdb_digital", true))
+    var mdblistListsEnabled by mutableStateOf(storage.getBool("mdb_lists", true))
+    val heroSourceRowKeys = mutableStateListOf<String>().apply {
+        val saved = storage.getString("hero_source_keys", "")
+        if (saved.isNotBlank()) {
+            addAll(saved.split(",").map { it.trim() }.filter { it.isNotBlank() }.take(2))
+        }
+    }
+    var cleanRowTitles by mutableStateOf(storage.getBool("clean_row_titles", true))
+    var pillButtons by mutableStateOf(storage.getBool("pill_buttons", true))
+    var showDots by mutableStateOf(storage.getBool("show_dots", true))
+    var showCwRow by mutableStateOf(storage.getBool("show_cw_row", true))
+    var showCwTime by mutableStateOf(storage.getBool("show_cw_time", true))
+    var showCwBar by mutableStateOf(storage.getBool("show_cw_bar", true))
+    var rowStyle by mutableStateOf(savedRowStyle())
+    private fun savedRowStyle() = RowStyle.entries.firstOrNull { it.name == storage.getString("row_style", "") } ?: RowStyle.MIDDLE
+    var posterSize by mutableStateOf(savedPosterSize())
+    // "poster_size", used up to 1.5, was saved as Large together with any other setting, so it says nothing about a choice.
+    private fun savedPosterSize() = PosterSize.entries.firstOrNull { it.name == storage.getString("poster_size_2", "") } ?: PosterSize.COMPACT
+    var cardCorners by mutableStateOf(savedCardCorners())
+    private fun savedCardCorners() = CardCorners.entries.firstOrNull { it.name == storage.getString("card_corners", "") } ?: CardCorners.SHARP
+    /** The rating on each poster. Up to 1.6 this was the name and the year below it. */
+    var showPosterMeta by mutableStateOf(storage.getBool("show_poster_meta", true))
+    var showNavLabels by mutableStateOf(storage.getBool("show_nav_labels", true))
+    var showLiveTv by mutableStateOf(storage.getBool("show_live_tv", true))
+    /** Light vibration on tabs, saving and skipping. */
+    var haptics by mutableStateOf(storage.getBool("haptics", true))
+    var episodeAlerts by mutableStateOf(storage.getBool("episode_alerts", true))
+    // Playback prefs (persisted)
+    var hardwareDecoding by mutableStateOf(storage.getBool("hw_decode", true))
+    var smartDownloads by mutableStateOf(storage.getBool("smart_downloads", false))
+    var autoPlayNext by mutableStateOf(storage.getBool("auto_play_next", true))
+    var skipIntroEnabled by mutableStateOf(storage.getBool("skip_intro", true))
+    var preferredAudioLang by mutableStateOf(storage.getString("pref_audio_lang", "auto"))
+    var subtitleSizeLevel by mutableIntStateOf(storage.getString("sub_size_lvl", "1").toIntOrNull() ?: 1) // 0=S, 1=M, 2=L, 3=XL
+    var subtitleBgMode by mutableIntStateOf(storage.getString("sub_bg_mode", "0").toIntOrNull() ?: 0) // 0=None, 1=Translucent, 2=Solid
+    var subtitleEdgeMode by mutableIntStateOf(storage.getString("sub_edge_mode", "0").toIntOrNull() ?: 0) // 0=Outline, 1=Shadow, 2=None
+    var defaultResizeMode by mutableIntStateOf(storage.getString("def_resize", "0").toIntOrNull() ?: 0) // 0=Fit, 1=Fill, 2=Zoom
+    var defaultSpeedIdx by mutableIntStateOf(storage.getString("def_speed_idx", "1").toIntOrNull() ?: 1) // 1 = 1.0x
+    // In-app updater state (GitHub Releases)
+    var betaAccessEnabled by mutableStateOf(storage.getBool("beta_access", false))
+    // User-customizable Home row visibility & order (persisted locally)
+    val hiddenHomeRowKeys = mutableStateListOf<String>().apply {
+        val raw = storage.getString("hidden_home_rows", "")
+        if (raw.isNotBlank()) addAll(raw.split("\n").filter { it.isNotBlank() })
+    }
+    val homeRowOrder = mutableStateListOf<String>().apply {
+        val raw = storage.getString("home_row_order", "")
+        if (raw.isNotBlank()) addAll(raw.split("\n").filter { it.isNotBlank() })
+    }
+
+    fun isHomeRowVisible(key: String): Boolean = key !in hiddenHomeRowKeys
+
+    fun toggleHomeRowVisible(key: String) {
+        if (key in hiddenHomeRowKeys) hiddenHomeRowKeys.remove(key) else hiddenHomeRowKeys.add(key)
+        storage.saveString("hidden_home_rows", hiddenHomeRowKeys.joinToString("\n"))
+    }
+
+    fun orderedHomeRowKeys(available: List<String>): List<String> {
+        val existing = homeRowOrder.filter { it in available }.distinct()
+        val remaining = available.filter { it !in existing }.distinct()
+        return existing + remaining
+    }
+
+    fun moveHomeRow(key: String, delta: Int, available: List<String>) {
+        val list = orderedHomeRowKeys(available).toMutableList()
+        val idx = list.indexOf(key)
+        val target = idx + delta
+        if (idx < 0 || target !in list.indices) return
+        val tmp = list[idx]
+        list[idx] = list[target]
+        list[target] = tmp
+        homeRowOrder.clear()
+        homeRowOrder.addAll(list)
+        storage.saveString("home_row_order", homeRowOrder.joinToString("\n"))
+    }
+
+    fun persistPrefs() {
+        storage.saveString("look", look.name)
+        storage.saveBool("liquid_glass", glassOn)
+        storage.saveString("effects", effects.name)
+        storage.saveString("glass_strength", glassStrength.toString())
+        val hex = String.format("#%06X", 0xFFFFFF and accentColor.toArgb())
+        storage.saveString("accent_hex", hex)
+        storage.saveString("launch_style", launchStyle.name)
+        storage.saveString("hero_style", heroStyle.name)
+        storage.saveBool("show_hero", showHero)
+        storage.saveBool("hero_cinematic_bg", heroCinematicBg)
+        storage.saveBool("show_hero_rating", showHeroRating)
+        storage.saveString("hero_source_keys", heroSourceRowKeys.joinToString(","))
+        storage.saveBool("clean_row_titles", cleanRowTitles)
+        storage.saveBool("pill_buttons", pillButtons)
+        storage.saveBool("show_dots", showDots)
+        storage.saveBool("show_cw_row", showCwRow)
+        storage.saveBool("show_cw_time", showCwTime)
+        storage.saveBool("show_cw_bar", showCwBar)
+        storage.saveString("row_style", rowStyle.name)
+        storage.saveString("poster_size_2", posterSize.name)
+        storage.saveString("card_corners", cardCorners.name)
+        storage.saveBool("show_poster_meta", showPosterMeta)
+        storage.saveBool("show_nav_labels", showNavLabels)
+        storage.saveBool("show_live_tv", showLiveTv)
+        storage.saveBool("haptics", haptics)
+        storage.saveBool("episode_alerts", episodeAlerts)
+        storage.saveBool("hw_decode", hardwareDecoding)
+        storage.saveBool("auto_play_next", autoPlayNext)
+        storage.saveBool("smart_downloads", smartDownloads)
+        storage.saveBool("skip_intro", skipIntroEnabled)
+        storage.saveString("pref_audio_lang", preferredAudioLang)
+        storage.saveString("sub_size_lvl", subtitleSizeLevel.toString())
+        storage.saveString("sub_bg_mode", subtitleBgMode.toString())
+        storage.saveString("sub_edge_mode", subtitleEdgeMode.toString())
+        storage.saveString("def_resize", defaultResizeMode.toString())
+        storage.saveString("def_speed_idx", defaultSpeedIdx.toString())
+    }
+
+    fun resetLayout() {
+        heroStyle = HeroStyle.WIDE
+        showHero = true
+        heroCinematicBg = true
+        showHeroRating = true
+        heroSourceRowKeys.clear()
+        cleanRowTitles = true
+        pillButtons = true
+        showDots = true
+        showCwRow = true
+        showCwTime = true
+        showCwBar = true
+        rowStyle = RowStyle.MIDDLE
+        posterSize = PosterSize.COMPACT
+        cardCorners = CardCorners.SHARP
+        showPosterMeta = true
+        showNavLabels = true
+        persistPrefs()
+        toastMessage = "Layout is back to how it was"
+    }
+
+    fun saveIntegrationPrefs() {
+        storage.saveBool("tmdb_master_on", tmdbMasterEnabled)
+        storage.saveBool("tmdb_daily_chart", tmdbDailyChartEnabled)
+        storage.saveBool("tmdb_hero_filters_on", tmdbHeroFiltersEnabled)
+        storage.saveBool("tmdb_artwork_on", tmdbArtworkEnabled)
+        storage.saveBool("tmdb_similar_on", tmdbSimilarEnabled)
+        storage.saveBool("tmdb_collections_on", tmdbCollectionsEnabled)
+        storage.saveBool("tmdb_providers_on", tmdbProvidersEnabled)
+        storage.saveBool("tmdb_ep_stills_on", tmdbEpisodeStillsEnabled)
+        storage.saveBool("tmdb_streaming_on", tmdbStreamingEnabled)
+        storage.saveString("watch_country", watchCountry)
+        storage.saveBool("mdb_master_on", mdblistMasterEnabled)
+        storage.saveString("mdblist_api_key", mdblistApiKey)
+        storage.saveBool("mdb_imdb", mdblistImdbEnabled)
+        storage.saveBool("mdb_rt", mdblistRtEnabled)
+        storage.saveBool("mdb_popcorn", mdblistPopcornEnabled)
+        storage.saveBool("mdb_metacritic", mdblistMetacriticEnabled)
+        storage.saveBool("mdb_letterboxd", mdblistLetterboxdEnabled)
+        storage.saveBool("mdb_tmdb", mdblistTmdbEnabled)
+        storage.saveBool("mdb_trakt", mdblistTraktEnabled)
+        storage.saveBool("mdb_avg", mdblistAvgEnabled)
+        storage.saveBool("mdb_digital", mdblistDigitalEnabled)
+        storage.saveBool("mdb_lists", mdblistListsEnabled)
+        storage.saveBool("beta_access", betaAccessEnabled)
+    }
+
+    fun reload() {
+        look = savedLook()
+        glassOn = storage.getBool("liquid_glass", false)
+        effects = savedEffects()
+        glassStrength = savedStrength()
+        accentColor = runCatching { Color(android.graphics.Color.parseColor(storage.getString("accent_hex", "#48B861"))) }.getOrDefault(Color(0xFF48B861))
+        launchStyle = runCatching { LaunchStyle.valueOf(storage.getString("launch_style", LaunchStyle.CINEMA_RIBBON.name)) }.getOrDefault(LaunchStyle.CINEMA_RIBBON)
+        heroStyle = runCatching { HeroStyle.valueOf(storage.getString("hero_style", HeroStyle.WIDE.name)) }.getOrDefault(HeroStyle.WIDE)
+        showHero = storage.getBool("show_hero", true)
+        heroCinematicBg = storage.getBool("hero_cinematic_bg", true)
+        showHeroRating = storage.getBool("show_hero_rating", true)
+        heroTmdbFiltersRaw = storage.getString("hero_tmdb_filters", "")
+        tmdbMasterEnabled = storage.getBool("tmdb_master_on", true)
+        tmdbDailyChartEnabled = storage.getBool("tmdb_daily_chart", true)
+        tmdbHeroFiltersEnabled = storage.getBool("tmdb_hero_filters_on", true)
+        tmdbArtworkEnabled = storage.getBool("tmdb_artwork_on", true)
+        tmdbSimilarEnabled = storage.getBool("tmdb_similar_on", true)
+        tmdbCollectionsEnabled = storage.getBool("tmdb_collections_on", true)
+        tmdbProvidersEnabled = storage.getBool("tmdb_providers_on", true)
+        tmdbEpisodeStillsEnabled = storage.getBool("tmdb_ep_stills_on", true)
+        tmdbStreamingEnabled = storage.getBool("tmdb_streaming_on", true)
+        watchCountry = storage.getString("watch_country", "")
+        mdblistMasterEnabled = storage.getBool("mdb_master_on", true)
+        mdblistApiKey = storage.getString("mdblist_api_key", "")
+        mdblistImdbEnabled = storage.getBool("mdb_imdb", true)
+        mdblistRtEnabled = storage.getBool("mdb_rt", true)
+        mdblistPopcornEnabled = storage.getBool("mdb_popcorn", true)
+        mdblistMetacriticEnabled = storage.getBool("mdb_metacritic", true)
+        mdblistLetterboxdEnabled = storage.getBool("mdb_letterboxd", true)
+        mdblistTmdbEnabled = storage.getBool("mdb_tmdb", false)
+        mdblistTraktEnabled = storage.getBool("mdb_trakt", false)
+        mdblistAvgEnabled = storage.getBool("mdb_avg", true)
+        mdblistDigitalEnabled = storage.getBool("mdb_digital", true)
+        mdblistListsEnabled = storage.getBool("mdb_lists", true)
+        betaAccessEnabled = storage.getBool("beta_access", false)
+        heroSourceRowKeys.clear()
+        val savedHeroKeys = storage.getString("hero_source_keys", "")
+        if (savedHeroKeys.isNotBlank()) heroSourceRowKeys.addAll(savedHeroKeys.split(",").filter { it.isNotBlank() })
+        cleanRowTitles = storage.getBool("clean_row_titles", true)
+        pillButtons = storage.getBool("pill_buttons", true)
+        showDots = storage.getBool("show_dots", true)
+        showCwRow = storage.getBool("show_cw_row", true)
+        showCwTime = storage.getBool("show_cw_time", true)
+        showCwBar = storage.getBool("show_cw_bar", true)
+        rowStyle = savedRowStyle()
+        posterSize = savedPosterSize()
+        cardCorners = savedCardCorners()
+        showPosterMeta = storage.getBool("show_poster_meta", true)
+        showNavLabels = storage.getBool("show_nav_labels", true)
+        showLiveTv = storage.getBool("show_live_tv", true)
+        hardwareDecoding = storage.getBool("hw_decode", true)
+        haptics = storage.getBool("haptics", true)
+        episodeAlerts = storage.getBool("episode_alerts", true)
+        autoPlayNext = storage.getBool("auto_play_next", true)
+        smartDownloads = storage.getBool("smart_downloads", false)
+        skipIntroEnabled = storage.getBool("skip_intro", true)
+        preferredAudioLang = storage.getString("pref_audio_lang", "auto")
+        subtitleSizeLevel = storage.getString("sub_size_lvl", "1").toIntOrNull() ?: 1
+        subtitleBgMode = storage.getString("sub_bg_mode", "0").toIntOrNull() ?: 0
+        subtitleEdgeMode = storage.getString("sub_edge_mode", "0").toIntOrNull() ?: 0
+        defaultResizeMode = storage.getString("def_resize", "0").toIntOrNull() ?: 0
+        defaultSpeedIdx = storage.getString("def_speed_idx", "1").toIntOrNull() ?: 1
+        hiddenHomeRowKeys.clear()
+        val rawHidden = storage.getString("hidden_home_rows", "")
+        if (rawHidden.isNotBlank()) hiddenHomeRowKeys.addAll(rawHidden.split("\n").filter { it.isNotBlank() })
+        homeRowOrder.clear()
+        val rawOrder = storage.getString("home_row_order", "")
+        if (rawOrder.isNotBlank()) homeRowOrder.addAll(rawOrder.split("\n").filter { it.isNotBlank() })
+    }
+}

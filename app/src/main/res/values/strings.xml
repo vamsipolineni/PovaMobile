@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">pova</string>
+    <string name="download_starting">Starting…</string>
+    <string name="download_stop">Pause</string>
+    <string name="alerts_channel">New episodes</string>
+    <string name="alerts_several">%1$d new episodes</string>
+    <string name="shortcut_search">Search</string>
+    <string name="shortcut_downloads">Downloads</string>
+    <string name="widget_name">Continue Watching</string>
+    <string name="widget_description">Resume your last title with one tap</string>
+    <string name="widget_empty">Start watching something and it will be waiting here</string>
+    <string name="widget_resume">Resume</string>
+</resources>
