@@ -12,7 +12,11 @@ The fonts are licensed under the **SIL Open Font License 1.1**:
 - Fraunces: [Fraunces-OFL.txt](app/src/main/assets/licenses/Fraunces-OFL.txt)
 - Plus Jakarta Sans: [PlusJakartaSans-OFL.txt](app/src/main/assets/licenses/PlusJakartaSans-OFL.txt)
 
-These texts are also inside the APK, under `assets/licenses`.
+These texts are also inside the APK, under `assets/licenses`, and in the app under **Settings → Licences**.
 
 Other libraries (AndroidX, Media3, Room, WorkManager, Paging, OkHttp, Coil, MaterialKolor) are used under their
-own licences, mainly Apache-2.0 and MIT.
+own licences: [Apache-2.0](app/src/main/assets/licenses/Apache-2.0.txt), and MIT for [MaterialKolor](app/src/main/assets/licenses/MaterialKolor-MIT.txt) and
+[Colormath](app/src/main/assets/licenses/Colormath-MIT.txt). Casting uses Google Play services, under the Android SDK licence.
+
+Film facts come from TMDB. pova uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.
+Where to watch comes from JustWatch.

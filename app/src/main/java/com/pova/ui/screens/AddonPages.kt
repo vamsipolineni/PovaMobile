@@ -407,7 +407,7 @@ internal fun Extras(state: PovaAppState) = Column(verticalArrangement = Arrangem
         state,
     )
     if (state.mdblistMasterEnabled && state.mdblistListsEnabled && state.mdblistApiKey.isNotBlank()) ListsOnHome(state)
-    SmallNote("Your keys stay on this device. This app uses the TMDB API but is not endorsed or certified by TMDB. Where to watch comes from JustWatch.", Icons.Rounded.Lock)
+    SmallNote("Your keys stay on this device.", Icons.Rounded.Lock)
 }
 
 /** A key, checked before it is kept, and what it switches on. */

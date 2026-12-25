@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Celebration
 import androidx.compose.material.icons.rounded.CloudQueue
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Info
@@ -61,7 +62,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -87,17 +87,14 @@ import com.pova.ui.components.PageTitle
 import com.pova.ui.components.PovaButton
 import com.pova.ui.components.PovaSwitch
 import com.pova.ui.components.ProfileCircle
-import com.pova.ui.components.look
 import com.pova.ui.components.RowLine
 import com.pova.ui.components.ScreenTitle
 import com.pova.ui.components.SerifName
 import com.pova.ui.components.SerifTitle
 import com.pova.ui.components.Text
 import com.pova.ui.components.cardRim
-import com.pova.ui.components.meltDown
 import com.pova.ui.components.pane
 import com.pova.ui.components.pictureCard
-import com.pova.ui.components.softened
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.draw.alpha
@@ -121,6 +118,7 @@ internal fun settingsParent(route: String?): String? = when {
     route == "subtitles" -> "playback"
     route == "hero" -> "layout"
     route == "extras" || route == "live" || route?.startsWith("addon:") == true -> "discovery"
+    route?.startsWith("licence:") == true -> "licences"
     else -> null
 }
 
@@ -251,6 +249,7 @@ private fun SettingsHome(state: PovaAppState) {
                     }
                 },
                 { GlassRow("Backup & Restore", "Settings and library", Icons.Rounded.Backup, open("backup")) },
+                { GlassRow("Licences", "TMDB and open source", Icons.Rounded.Description, open("licences")) },
             )
         }
         item { Maker() }
@@ -285,7 +284,6 @@ private fun ProfileBand(state: PovaAppState) {
     val hours = hoursWatched(state)
     Row(
         Modifier.fillMaxWidth().pictureCard(RoundedCornerShape(24.dp))
-            .background(Brush.horizontalGradient(0f to profile.look.softened(), 0.72f to Color.Transparent))
             .clickable { state.settingsSubRoute = "account" }.padding(PovaSpace.large),
         Arrangement.spacedBy(PovaSpace.roomy), Alignment.CenterVertically,
     ) {
@@ -327,10 +325,13 @@ private fun SettingsPage(route: String, state: PovaAppState) {
     val addon = if (route.startsWith("addon:")) state.installedAddons.firstOrNull { it.manifestUrl == route.removePrefix("addon:") } else null
     // An add-on that was just removed has no page any more.
     if (route.startsWith("addon:") && addon == null) LaunchedEffect(route) { state.settingsSubRoute = "discovery" }
+    val licence = licences.firstOrNull { route == it.route }
+    val licenceText = if (licence != null) licenceText(licence.files.asList()) else emptyList()
     Page {
         item {
             when {
                 addon != null -> PageTitle(addon.name, back)
+                licence != null -> PageTitle(licence.note, back)
                 route == "profiles" -> Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(PovaSpace.small), Alignment.CenterVertically) {
                     PageTitle("Profiles", back, Modifier.weight(1f))
                     com.pova.ui.components.RoundButton(Icons.Rounded.Add, "Add profile", tint = LocalPovaColors.current.accent) { state.showAddProfile = true }
@@ -349,6 +350,7 @@ private fun SettingsPage(route: String, state: PovaAppState) {
                         "trakt" -> "Trakt"
                         "login" -> "Account"
                         "backup" -> "Backup & Restore"
+                        "licences" -> "Licences"
                         else -> "Playback"
                     }, back,
                 )
@@ -356,6 +358,8 @@ private fun SettingsPage(route: String, state: PovaAppState) {
         }
         when {
             addon != null -> addonPage(addon, state)
+            licence != null -> licencePage(licenceText)
+            route == "licences" -> licencesPage(state)
             route == "appearance" -> item { Appearance(state) }
             route == "layout" -> layoutPage(state)
             route == "hero" -> item { HeroChoice(state) }
@@ -539,7 +543,6 @@ private fun ProfilePage(state: PovaAppState) = Column(verticalArrangement = Arra
     val hours = hoursWatched(state)
     var editing by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth().pictureCard(RoundedCornerShape(26.dp))) {
-        Box(Modifier.fillMaxWidth().height(120.dp).meltDown(0.1f).background(profile.look.softened()))
         Column(Modifier.fillMaxWidth().padding(PovaSpace.large), Arrangement.spacedBy(PovaSpace.medium), Alignment.CenterHorizontally) {
             ProfileCircle(profile, 96.dp, Modifier.padding(top = PovaSpace.small))
             SerifName(profile.name, size = 28.sp)

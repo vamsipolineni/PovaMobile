@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.compose.runtime.CompositionLocalProvider
 import com.pova.ui.components.ActionRow
@@ -211,7 +212,8 @@ class ScreenshotTest {
             // Loading and blurring happen on other threads.
             repeat(60) { rule.mainClock.advanceTimeBy(50); Thread.sleep(20); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle() }
             // Pictures fade in by the real clock, from the first time they are drawn.
-            rule.onRoot().captureRoboImage("build/soft_first.png"); Thread.sleep(400)
+            // This one is only for drawing: it is always written, never compared, so a fresh copy of the project passes too.
+            rule.onRoot().captureRoboImage("build/soft_first.png", RoborazziOptions(taskType = RoborazziTaskType.Record)); Thread.sleep(400)
         }) { HomeScreen(it) }
         org.junit.Assert.assertTrue("the backdrop was made small", softened > 0)
     }
@@ -511,6 +513,7 @@ class ScreenshotTest {
 
     @Test fun premiumWho() = screen("premium_who", { settle(it) }) { WhoIsWatchingScreen(it, {}, {}) }
     @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi") fun premiumWhoTv() = tv("premium_who_tv", { settle(it) }, inset = false) { WhoIsWatchingScreen(it, {}, {}) }
+    @Test fun premiumYourProfile() = settingsPage("your_profile", "account")
     @Test fun premiumProfiles() = settingsPage("profiles", "profiles") { it.profiles[2] = it.profiles[2].copy(kids = true) }
     private fun faces(state: PovaAppState) = listOf("astronaut", "fox", "rose").forEachIndexed { n, it ->
         state.profiles[n] = state.profiles[n].copy(picture = it)
@@ -540,6 +543,13 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w390dp-h1100dp-xhdpi") fun premiumAddons() = settingsPage("addons", "discovery")
     @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi") fun premiumAddon() = settingsPage("addon", "addon:https://north.test/manifest.json")
     @Test fun premiumExtras() = settingsPage("extras", "extras")
+    @Test @Config(qualifiers = "w390dp-h1160dp-xhdpi") fun licencesPage() = screen("licences", { it.settingsSubRoute = "licences" }, look = PovaLook.MIDNIGHT, glass = null) { SettingsScreen(it) }
+    @Test fun licenceText() = screen("licence_text", { it.settingsSubRoute = "licence:GPL-3.0.txt" }, look = PovaLook.MIDNIGHT, glass = null, act = until("GNU GENERAL PUBLIC LICENSE")) { SettingsScreen(it) }
+    @Test fun everyLicenceIsInTheApp() = licences.flatMap { it.files.asList() }.forEach {
+        val text = java.io.File("src/main/assets/licenses/$it").readText()
+        org.junit.Assert.assertTrue(it, licencePieces(text).size > 3)
+        assertEquals("a word was lost in $it", text.split(Regex("\\s+")).filter(String::isNotEmpty), licencePieces(text).flatMap { p -> p.split(Regex("\\s+")) }.filter(String::isNotEmpty))
+    }
     @Test fun premiumTrakt() = settingsPage("trakt", "trakt")
     @Test fun premiumTraktCode() = settingsPage("trakt_code", "trakt") { trakt(it, "setCode", com.pova.ui.data.TraktCode("d", "7K2MQ9XA", "https://trakt.tv/activate", 60_000, 600_000)) }
     @Test fun premiumTraktLinked() = settingsPage("trakt_linked", "trakt") { it.storage.saveString("trakt_profile", "p1"); trakt(it, "setLinked", true) }

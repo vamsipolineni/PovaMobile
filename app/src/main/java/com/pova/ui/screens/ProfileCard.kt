@@ -44,7 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -62,7 +61,6 @@ import com.pova.ui.components.LocalIsTv
 import com.pova.ui.components.MainButton
 import com.pova.ui.components.PovaSwitch
 import com.pova.ui.components.ProfileCircle
-import com.pova.ui.components.look
 import com.pova.ui.components.RealPosterImage
 import com.pova.ui.components.RoundButton
 import com.pova.ui.components.RowLine
@@ -70,7 +68,6 @@ import com.pova.ui.components.SerifName
 import com.pova.ui.components.SerifTitle
 import com.pova.ui.components.Text
 import com.pova.ui.components.pane
-import com.pova.ui.components.softened
 import com.pova.ui.model.MainTab
 import com.pova.ui.model.PovaAppState
 import com.pova.ui.theme.LocalPovaColors
@@ -85,14 +82,7 @@ internal fun ProfilePopup(state: PovaAppState, startWithRows: Boolean = false) {
     var editing by remember { mutableStateOf(startWithRows) }
     val close = { state.showQuickProfile = false }
     GlassCard(close, "Profile", onBack = { if (editing && !startWithRows) editing = false else close() }) {
-        Box {
-            Box(
-                Modifier.matchParentSize().background(
-                    Brush.verticalGradient(0f to state.activeProfile.look.softened().copy(alpha = 0.92f), 0.38f to state.activeProfile.look.softened().copy(alpha = 0f)),
-                ),
-            )
-            if (editing) HomeRowsEditor(state, onBack = { if (startWithRows) close() else editing = false }) else Who(state, close) { editing = true }
-        }
+        if (editing) HomeRowsEditor(state, onBack = { if (startWithRows) close() else editing = false }) else Who(state, close) { editing = true }
     }
 }
 
