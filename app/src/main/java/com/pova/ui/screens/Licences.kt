@@ -73,6 +73,7 @@ internal fun licencePieces(text: String): List<String> = text.replace("\r", "").
 @Composable
 internal fun licenceText(files: List<String>): List<String> {
     val context = LocalContext.current
+    @Suppress("ProduceStateDoesNotAssignValue")
     val pieces by produceState(emptyList<String>(), files) {
         value = withContext(Dispatchers.IO) { files.flatMap { file -> runCatching { licencePieces(context.assets.open("licenses/$file").bufferedReader().use { it.readText() }) }.getOrDefault(emptyList()) } }
     }

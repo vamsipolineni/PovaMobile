@@ -168,7 +168,7 @@ class TvRemoteTest {
     }
 
     @Test fun everyTabCanBeReachedAndLeft() {
-        waitFor("Film 1"); pass(1000)
+        waitFor("Film 1"); pass(1500); on("Home")
         press(KeyEvent.KEYCODE_DPAD_DOWN); on("Search"); press(KeyEvent.KEYCODE_DPAD_CENTER); pass(800)
         press(KeyEvent.KEYCODE_DPAD_RIGHT); println("SEARCH ${focused()}"); shot("20"); press(KeyEvent.KEYCODE_DPAD_DOWN, 2); shot("21"); press(KeyEvent.KEYCODE_DPAD_LEFT, 4)
         shot("22"); println("LEFT ${focused()}")
