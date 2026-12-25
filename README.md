@@ -1,9 +1,21 @@
 # pova for Android
 
+![pova banner](docs/screenshots/pova-0-banner.jpg)
+
 A **Kotlin + Jetpack Compose** streaming app with live theming, Stremio-compatible add-ons and **Media3 ExoPlayer** playback.
 
 It is made for Android phones and tablets (`com.pova.ui`). The code for a separate Android TV app is still here
 (`-Ppova.device=tv`), but that app is no longer built or released.
+
+## Screenshots
+
+| Home | Film details | Live TV | TV guide |
+| :---: | :---: | :---: | :---: |
+| ![Home](docs/screenshots/pova-1-home.jpg) | ![Film details](docs/screenshots/pova-2-film.jpg) | ![Live TV](docs/screenshots/pova-3-live-tv.jpg) | ![TV guide](docs/screenshots/pova-4-guide.jpg) |
+
+| Library | Themes | Player |
+| :---: | :---: | :---: |
+| ![Library](docs/screenshots/pova-5-library.jpg) | ![Themes](docs/screenshots/pova-6-themes.jpg) | ![Player](docs/screenshots/pova-7-player.jpg) |
 
 ## Features
 
