@@ -31,7 +31,10 @@ jobs:
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
           printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
             "$RUNNER_TEMP/release.jks" "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > keystore.properties
+      - name: Test
+        run: ./gradlew :app:verifyRoborazziDebug --stacktrace
       # Optional: without these two secrets the app has no accounts.
+      # Created after screenshot tests so Accounts-OFF reference screenshots match.
       - name: Accounts
         env:
           FIREBASE_KEY: ${{ secrets.FIREBASE_KEY }}
@@ -39,9 +42,9 @@ jobs:
           PRIVACY_URL: ${{ secrets.PRIVACY_URL }}
         run: |
           test -z "$FIREBASE_KEY" || printf 'key=%s\nproject=%s\nprivacy=%s\n' "$FIREBASE_KEY" "$FIREBASE_PROJECT" "$PRIVACY_URL" > firebase.properties
-      - name: Test and build
+      - name: Build
         run: |
-          ./gradlew :app:verifyRoborazziDebug :app:assembleRelease --stacktrace
+          ./gradlew :app:assembleRelease --stacktrace
           cp app/build/outputs/apk/release/app-release.apk "pova-android-${GITHUB_REF_NAME#v}.apk"
       - name: Publish
         env:
