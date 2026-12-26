@@ -6,6 +6,8 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.pova.ui.data.db.PovaDatabase
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.Dispatcher
@@ -44,7 +46,7 @@ class OnlineAccountsTest {
     private val tokens = """{"access_token":"A1","refresh_token":"R1","expires_in":604800}"""
     private suspend fun link() {
         reply(200, tokens)
-        assertEquals(TraktAnswer.Linked, trakt.check(TraktCode("D", "U", "", 5_000, 600_000)))
+        assertEquals(LinkAnswer.Linked, trakt.check(LinkCode("D", "U", "", 5_000, 600_000)))
         server.takeRequest()
     }
     private val film = title("tt1")
@@ -58,10 +60,10 @@ class OnlineAccountsTest {
             assertEquals("key" to "2", it.getHeader("trakt-api-key") to it.getHeader("trakt-api-version"))
         }
         reply(400); reply(429); reply(410); reply(200, tokens)
-        assertEquals(TraktAnswer.Waiting, trakt.check(code))
-        assertEquals(TraktAnswer.TooFast, trakt.check(code))
-        assertTrue(trakt.check(code) is TraktAnswer.Refused)
-        assertEquals(TraktAnswer.Linked, trakt.check(code))
+        assertEquals(LinkAnswer.Waiting, trakt.check(code))
+        assertEquals(LinkAnswer.TooFast, trakt.check(code))
+        assertTrue(trakt.check(code) is LinkAnswer.Refused)
+        assertEquals(LinkAnswer.Linked, trakt.check(code))
         assertTrue(trakt.isLinked)
         val backup = storage.exportBackupJson()
         listOf("hidden", "A1", "R1").forEach { assertFalse(it, "\"$it\"" in backup) }
@@ -76,7 +78,53 @@ class OnlineAccountsTest {
         assertEquals("Bearer A2", server.takeRequest().getHeader("Authorization"))
     }
 
-    @Test fun changesWaitUntilTraktAnswers() = runBlocking {
+    @Test fun worksWithAnAppThatHasNoSecret() = runBlocking {
+        trakt.saveKey(" new ", "")
+        assertTrue(trakt.hasKey)
+        reply(503); reply(200, tokens)
+        val code = LinkCode("D", "U", "", 5_000, 600_000)
+        assertEquals("busy for a moment", LinkAnswer.Waiting, trakt.check(code))
+        assertEquals(LinkAnswer.Linked, trakt.check(code))
+        server.takeRequest()
+        assertEquals("""{"client_id":"new","code":"D"}""", JSONObject(server.takeRequest().body.readUtf8()).toString())
+        // Their app has another redirect address than ours.
+        reply(401); reply(400, """{"error":"invalid_request"}"""); reply(200, """{"access_token":"A2","refresh_token":"R2","expires_in":604800}"""); reply(200, "[]")
+        assertEquals(emptyList<CatalogItem>(), trakt.watchlist())
+        server.takeRequest()
+        val (first, second) = List(2) { server.takeRequest().let { r -> r.path to JSONObject(r.body.readUtf8()) } }
+        assertEquals("/oauth/token" to "/oauth/token", first.first to second.first)
+        assertTrue(first.second.has("redirect_uri") && !second.second.has("redirect_uri"))
+        assertFalse(first.second.has("client_secret") || second.second.has("client_secret"))
+        assertEquals("Bearer A2", server.takeRequest().getHeader("Authorization"))
+    }
+
+    @Test fun keepsWhatWasNotSentWhenTheLoginEnds() = runBlocking {
+        link()
+        reply(401); reply(400, """{"error":"invalid_grant"}""")
+        assertFalse(trakt.push("sync/history", listBody(listOf(film))!!))
+        assertFalse(trakt.isLinked)
+        repeat(2) { server.takeRequest() }
+        link()
+        reply(201)
+        assertTrue(trakt.flush())
+        assertEquals("/sync/history", server.takeRequest().path)
+    }
+
+    @Test fun oneRenewalIsEnoughForAll() = runBlocking {
+        link()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) = when {
+                request.path == "/oauth/token" -> MockResponse().setBody("""{"access_token":"A2","refresh_token":"R2","expires_in":604800}""")
+                request.getHeader("Authorization") == "Bearer A2" -> MockResponse().setBody("[]")
+                else -> MockResponse().setResponseCode(401)
+            }
+        }
+        val before = server.requestCount
+        List(4) { async(Dispatchers.IO) { trakt.watchlist() } }.awaitAll()
+        assertEquals("the renewing code works only once", 1, List(server.requestCount - before) { server.takeRequest().path }.count { it == "/oauth/token" })
+    }
+
+    @Test fun changesWaitUntilLinkAnswers() = runBlocking {
         link()
         reply(503)
         assertFalse(trakt.push("sync/watchlist", listBody(listOf(film))!!))

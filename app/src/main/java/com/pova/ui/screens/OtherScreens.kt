@@ -178,11 +178,7 @@ fun SearchScreen(state: PovaAppState) {
     }
     if (!state.hasEnabledAddons) {
         Box(Modifier.fillMaxSize().statusBarsPadding().padding(20.dp), contentAlignment = Alignment.Center) {
-            EmptyMessageCard(
-                title = "No Sources Available",
-                message = "No addons are added yet. Add a source in Sources & Catalogs to start browsing movies and shows.",
-                iconText = "!",
-            )
+            NoSources(state)
         }
         return
     }
@@ -233,7 +229,14 @@ fun SearchScreen(state: PovaAppState) {
     val rows = state.catalogRows.toList()
     val remote = state.searchResults.toList()
     // Hundreds of titles are compared and sorted here, so it happens beside the drawing.
-    val found = state.search.found.of(q, rows, remote, filter, selectedGenre, sortBy) { findTitles(q, rows, remote, filter, selectedGenre, sortBy) }
+    val found = state.search.found.of(q, rows, remote, filter, selectedGenre, sortBy, state.kinds.version) { findTitles(q, rows, remote, filter, selectedGenre, sortBy, state.kinds::isShow) }
+    val unsure = found?.unsure.orEmpty()
+    // Only while a filter is on, and it stops as soon as the page is left.
+    LaunchedEffect(filter, q, rows, remote) {
+        if (filter == "All") return@LaunchedEffect
+        delay(400)
+        androidx.compose.runtime.snapshotFlow { state.search.found.value }.collect { now -> if (now != null) state.discover.sortOut(now.unsure) }
+    }
     val filtered = found?.titles.orEmpty()
     val availableGenres = remember(found, selectedGenre) { (listOf("All Genres") + found?.genres.orEmpty() + selectedGenre).distinct() }
 
@@ -268,6 +271,9 @@ fun SearchScreen(state: PovaAppState) {
                     ) {
                         Icon(Icons.Rounded.Close, "Clear", tint = c.accent, modifier = Modifier.size(14.dp))
                     }
+                } else SpeakButton({ state.toastMessage = "This phone could not listen. Type it instead." }) { words ->
+                    state.searchQuery = words
+                    recordSearch(words)
                 }
             },
             singleLine = true,
@@ -282,7 +288,7 @@ fun SearchScreen(state: PovaAppState) {
             item { SearchDropdown("Genre", selectedGenre, availableGenres) { state.searchGenre = it } }
             item { SearchDropdown("Sort", sortBy, sortOptions) { state.searchSort = it } }
         }
-        if (found == null || state.isSearching && filtered.isEmpty()) {
+        if (found == null || (state.isSearching || state.discover.isSorting && unsure.isNotEmpty()) && filtered.isEmpty()) {
             Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
                 PovaInfinityLoader()
             }
@@ -290,7 +296,7 @@ fun SearchScreen(state: PovaAppState) {
             Box(Modifier.fillMaxWidth().padding(vertical = 36.dp), contentAlignment = Alignment.Center) {
                 EmptyMessageCard(
                     title = "No matching titles",
-                    message = "Try a different search term or reset your active filters.",
+                    message = if (unsure.isNotEmpty()) "Some titles are only under All, because their add-on does not say if they are films or series." else "Try a different search term or reset your active filters.",
                     iconText = "!",
                     actionLabel = "Clear Filters",
                     onAction = {
@@ -393,15 +399,24 @@ fun SearchScreen(state: PovaAppState) {
                 items(filtered, key = { "${it.type}:${it.id}" }) { item ->
                     PosterTile(state, item)
                 }
+                if (unsure.isNotEmpty()) item(key = "unsure", span = { GridItemSpan(maxLineSpan) }) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = PovaSpace.medium), Arrangement.spacedBy(PovaSpace.small), Alignment.CenterHorizontally) {
+                        if (state.discover.isSorting) PovaInfinityLoader()
+                        Text(
+                            if (state.discover.isSorting) "Sorting more titles…" else "Some titles are only under All, because their add-on does not say if they are films or series.",
+                            color = Color.White.copy(alpha = 0.62f), fontSize = PovaTextSize.small, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                    }
+                }
             }
         }
     }
 }
 
 /** What Search shows, and the genres one can choose from. */
-class FoundTitles(val titles: List<CatalogItem>, val genres: List<String>)
+class FoundTitles(val titles: List<CatalogItem>, val genres: List<String>, /** Neither film nor show for sure, so only under All. */ val unsure: List<CatalogItem> = emptyList())
 
-internal fun findTitles(q: String, rows: List<CatalogRow>, remote: List<CatalogItem>, filter: String, genre: String, sortBy: String): FoundTitles {
+internal fun findTitles(q: String, rows: List<CatalogRow>, remote: List<CatalogItem>, filter: String, genre: String, sortBy: String, known: (CatalogItem) -> Boolean? = { null }): FoundTitles {
     val local = rows.flatMap { it.items }
     val matches = if (q.isEmpty()) local else {
         val match = com.pova.ui.data.SearchMatch(q)
@@ -414,7 +429,8 @@ internal fun findTitles(q: String, rows: List<CatalogRow>, remote: List<CatalogI
     val all = com.pova.ui.data.mergeTitles(matches)
     val genres = (local + all).flatMap { it.genres }.map { it.trim() }.filter { it.isNotBlank() }
         .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(12).map { it.key }
-    val shelves = com.pova.ui.data.Shelves(local + remote)
+    val shelves = com.pova.ui.data.Shelves(local + remote, known)
+    val unsure = if (filter == "All") emptyList() else all.filter { shelves.of(it) == com.pova.ui.data.Shelf.UNSURE }
     val wanted = all.filter { item ->
         val typeOk = when (filter) {
             "Movies" -> shelves.of(item) == com.pova.ui.data.Shelf.MOVIE
@@ -432,7 +448,7 @@ internal fun findTitles(q: String, rows: List<CatalogRow>, remote: List<CatalogI
             "Newest" -> wanted.sortedWith(compareByDescending<CatalogItem> { it in fits }.thenByDescending { it.year.take(4).toIntOrNull() ?: 0 })
             "Top Rated" -> wanted.sortedWith(compareByDescending<CatalogItem> { it in fits }.thenByDescending { it.rating.toFloatOrNull() ?: 0f })
             else -> wanted
-        }, genres,
+        }, genres, unsure,
     )
 }
 
@@ -490,7 +506,7 @@ fun LibraryScreen(state: PovaAppState) {
         }
 
         SegmentTrack(
-            listOf("Saved", "Lists", "Upcoming", "Downloads"), subTab, byWords = true,
+            listOf("Saved", "Lists", "Upcoming", "Downloads"), subTab, byWords = true, onPass = { state.session.tap() },
             label = { if (it == "Saved" && state.savedItems.isNotEmpty()) "$it · ${state.savedItems.size}" else it },
         ) { state.librarySubTab = it }
 
@@ -555,3 +571,16 @@ internal fun Modifier.posterActions(state: PovaAppState, item: CatalogItem, spot
 @Composable
 internal fun gridPoster(phoneHeight: Dp): Modifier = if (isWide) Modifier.aspectRatio(.69f) else Modifier.height(phoneHeight)
 
+/** Said when no add-on can give anything: none was added, or all of them are switched off. */
+@Composable
+internal fun NoSources(state: PovaAppState) {
+    if (state.installedAddons.isEmpty()) EmptyMessageCard(
+        title = "No add-ons yet",
+        message = "Add one in Settings, under Sources, to see films and series here.",
+        iconText = "!",
+    ) else EmptyMessageCard(
+        title = "Your add-ons are switched off",
+        message = "Switch one on in Settings, under Sources, and its films come back.",
+        iconText = "!",
+    )
+}

@@ -20,6 +20,8 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
     var look by mutableStateOf(savedLook())
     // "glass_on", used up to 1.4, was saved as on together with any other setting, so it says nothing about a choice.
     var glassOn by mutableStateOf(storage.getBool("liquid_glass", false))
+    /** Lights and snow over any theme, in the days of Christmas. */
+    var christmas by mutableStateOf(storage.getBool("christmas", false))
     var effects by mutableStateOf(savedEffects())
     /** From clear (0) to tinted (1). */
     var glassStrength by mutableStateOf(savedStrength())
@@ -118,6 +120,7 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
     var smartDownloads by mutableStateOf(storage.getBool("smart_downloads", false))
     var autoPlayNext by mutableStateOf(storage.getBool("auto_play_next", true))
     var skipIntroEnabled by mutableStateOf(storage.getBool("skip_intro", true))
+    var moreIntros by mutableStateOf(storage.getBool("more_intros", true))
     var preferredAudioLang by mutableStateOf(storage.getString("pref_audio_lang", "auto"))
     var subtitleSizeLevel by mutableIntStateOf(storage.getString("sub_size_lvl", "1").toIntOrNull() ?: 1) // 0=S, 1=M, 2=L, 3=XL
     var subtitleBgMode by mutableIntStateOf(storage.getString("sub_bg_mode", "0").toIntOrNull() ?: 0) // 0=None, 1=Translucent, 2=Solid
@@ -166,6 +169,7 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
         storage.saveString("top_ten_look", topTenLook.name)
         storage.saveString("look", look.name)
         storage.saveBool("liquid_glass", glassOn)
+        storage.saveBool("christmas", christmas)
         storage.saveString("effects", effects.name)
         storage.saveString("glass_strength", glassStrength.toString())
         val hex = String.format("#%06X", 0xFFFFFF and accentColor.toArgb())
@@ -194,6 +198,7 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
         storage.saveBool("auto_play_next", autoPlayNext)
         storage.saveBool("smart_downloads", smartDownloads)
         storage.saveBool("skip_intro", skipIntroEnabled)
+        storage.saveBool("more_intros", moreIntros)
         storage.saveString("pref_audio_lang", preferredAudioLang)
         storage.saveString("sub_size_lvl", subtitleSizeLevel.toString())
         storage.saveString("sub_bg_mode", subtitleBgMode.toString())
@@ -257,6 +262,7 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
     fun reload() {
         look = savedLook()
         glassOn = storage.getBool("liquid_glass", false)
+        christmas = storage.getBool("christmas", false)
         effects = savedEffects()
         glassStrength = savedStrength()
         accentColor = runCatching { Color(android.graphics.Color.parseColor(storage.getString("accent_hex", "#48B861"))) }.getOrDefault(Color(0xFF48B861))
@@ -315,6 +321,7 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
         autoPlayNext = storage.getBool("auto_play_next", true)
         smartDownloads = storage.getBool("smart_downloads", false)
         skipIntroEnabled = storage.getBool("skip_intro", true)
+        moreIntros = storage.getBool("more_intros", true)
         preferredAudioLang = storage.getString("pref_audio_lang", "auto")
         subtitleSizeLevel = storage.getString("sub_size_lvl", "1").toIntOrNull() ?: 1
         subtitleBgMode = storage.getString("sub_bg_mode", "0").toIntOrNull() ?: 0

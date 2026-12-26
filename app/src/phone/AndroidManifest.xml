@@ -14,6 +14,13 @@
     <!-- Phones, tablets and Chromebooks. Televisions have their own app: src/tv. -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
+    <!-- Lets pova see whether the phone has a speech window of its own. No microphone permission is needed. -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+    </queries>
+
     <application
         android:name=".PovaApp"
         android:allowBackup="true"

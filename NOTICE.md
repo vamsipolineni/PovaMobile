@@ -14,9 +14,14 @@ The fonts are licensed under the **SIL Open Font License 1.1**:
 
 These texts are also inside the APK, under `assets/licenses`, and in the app under **Settings → Licences**.
 
-Other libraries (AndroidX, Media3, Room, WorkManager, Paging, OkHttp, Coil, MaterialKolor) are used under their
+OkHttp and Guava contain data from the [Public Suffix List](https://publicsuffix.org/list/public_suffix_list.dat), under the **Mozilla Public
+License 2.0**. pova does not change it. Full text: [MPL-2.0.txt](app/src/main/assets/licenses/MPL-2.0.txt).
+
+Other libraries (AndroidX, Media3, Room, WorkManager, Paging, OkHttp, Okio, Coil, Guava, Accompanist, Poko, Kotlin, MaterialKolor) are used under their
 own licences: [Apache-2.0](app/src/main/assets/licenses/Apache-2.0.txt), and MIT for [MaterialKolor](app/src/main/assets/licenses/MaterialKolor-MIT.txt) and
 [Colormath](app/src/main/assets/licenses/Colormath-MIT.txt). Casting uses Google Play services, under the Android SDK licence.
 
 Film facts come from TMDB. pova uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.
 Where to watch comes from JustWatch.
+Openings to skip come from TheIntroDB and AniSkip, and the numbers of anime from arm.haglund.dev. Subtitles come from OpenSubtitles.
+pova can connect to Trakt, SIMKL and AniList. It is not made, endorsed or approved by any of them.

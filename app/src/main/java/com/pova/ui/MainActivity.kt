@@ -151,7 +151,7 @@ class MainActivity : ComponentActivity() {
                 if (state.showSplash) {
                     state.isOffline = !PovaStorage.isNetworkAvailable(applicationContext)
                     state.showAuth = state.account.shouldAsk && !state.isOffline
-                    state.showWhoWatching = !state.showAuth && state.profiles.size >= 2
+                    if (!state.showAuth) state.askWhoIsWatching()
                 }
                 reveal.animateTo(1f, androidx.compose.animation.core.tween(230))
                 if (!state.showSplash) return@LaunchedEffect
@@ -163,11 +163,16 @@ class MainActivity : ComponentActivity() {
                 if (state.hasEnabledAddons) state.refreshHomeCatalogs()
                 if (!state.isOffline) {
                     state.account.syncQuietly()
-                    state.trakt.syncIfDue()
                     state.checkForUpdates(AppUpdater.getCurrentVersion(applicationContext), manual = false)
                 }
             }
             FollowNetwork(state)
+            // Every profile has its own accounts. Home goes first.
+            LaunchedEffect(state, state.activeProfile.id) {
+                androidx.compose.runtime.snapshotFlow { !state.showSplash && !state.showAuth && !state.showWhoWatching }.first { it }
+                kotlinx.coroutines.delay(5_000)
+                if (!state.isOffline) state.sync.syncIfDue()
+            }
             androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { PovaApp.scope.launch(kotlinx.coroutines.Dispatchers.Main) { state.account.quietly() } }
             FeelTaps(state)
             AskAfterSavingASeries(state)
@@ -180,7 +185,8 @@ class MainActivity : ComponentActivity() {
             val artwork = if (state.look == com.pova.ui.theme.PovaLook.ARTWORK) com.pova.ui.screens.contentAccent(state) else null
             val seed = artwork?.settled ?: state.accentColor
             val isTv = remember { com.pova.ui.components.isTelevision(applicationContext) }
-            PovaTheme(seed, state.look, state.glass, com.pova.ui.components.rememberLightEffects(state.effects), ahead = artwork?.now ?: seed) { com.pova.ui.components.TvSupport(isTv) { androidx.compose.runtime.CompositionLocalProvider(com.pova.ui.theme.LocalCardCorners provides state.cardCorners) {
+            val christmas = com.pova.ui.components.Christmas(com.pova.ui.components.Christmas.isHere(java.time.LocalDate.now()), state.christmas)
+            PovaTheme(seed, state.look, state.glass, com.pova.ui.components.rememberLightEffects(state.effects), ahead = artwork?.now ?: seed) { com.pova.ui.components.TvSupport(isTv) { androidx.compose.runtime.CompositionLocalProvider(com.pova.ui.theme.LocalCardCorners provides state.cardCorners, com.pova.ui.components.LocalChristmas provides christmas) {
                 Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
                     Box(Modifier.fillMaxSize().graphicsLayer { alpha = reveal.value }) { PovaRoot(state) }
                 }
@@ -352,6 +358,11 @@ private fun PovaRoot(state: PovaAppState) {
                 // Home runs on behind the side bar. As a group it would not be to the right of it, and a remote could not get in.
                 .then(if (screenKey == "tab:HOME") Modifier else Modifier.focusGroup()),
         )
+        com.pova.ui.components.FallingSnow(
+            screenKey == "tab:HOME" && !state.showSplash && !state.showAuth && !state.showWhoWatching && state.activePlayer == null && !state.showQuickProfile &&
+                state.cwPopupItem == null && state.posterPopupItem == null && state.showHero && state.catalogRows.isNotEmpty(),
+            state.homeListState,
+        )
         com.pova.ui.components.PosterFlightLayer(
             state.posterFlight, state.selectedDetails?.let { it.type + ":" + it.id }, com.pova.ui.screens.pageArtHeight(state.selectedDetails?.isSeries == true),
         )
@@ -486,24 +497,16 @@ private fun PovaRoot(state: PovaAppState) {
             // From Settings it goes back to Settings; at the start, on to who is watching.
             com.pova.ui.components.HoldsRemote { AccountScreen(state) {
                 state.showAuth = false
-                if (state.settingsSubRoute == null && state.profiles.size >= 2) state.showWhoWatching = true
+                if (state.settingsSubRoute == null) state.askWhoIsWatching()
             } }
         }
 
-        // Who's Watching? (only shown automatically when user has 2+ profiles)
+        // Who's Watching? (shown at the start with 2+ profiles, or when somebody has a PIN)
         if (state.showWhoWatching) {
             WhoIsWatchingScreen(
                 state = state,
                 onSelect = { state.showWhoWatching = false },
-                onManage = {
-                    val go = {
-                        state.activeProfile = state.profiles.first { !it.kids }
-                        state.showWhoWatching = false
-                        state.currentTab = MainTab.SETTINGS
-                        state.settingsSubRoute = "profiles"
-                    }
-                    if (state.pin.isSet && state.profiles.any { it.kids }) state.shell.pinAction = go else go()
-                },
+                onManage = state::manageProfiles,
             )
         }
 

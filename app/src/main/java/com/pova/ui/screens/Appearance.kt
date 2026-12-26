@@ -1,5 +1,7 @@
 package com.pova.ui.screens
 
+import com.pova.ui.components.christmasSnow
+import com.pova.ui.components.LocalChristmas
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -69,6 +71,7 @@ internal fun Appearance(state: PovaAppState) = Column(verticalArrangement = Arra
     AnimatedVisibility(state.look == PovaLook.CUSTOM) {
         Box(Modifier.fillMaxWidth().pictureCard(RoundedCornerShape(24.dp)).padding(PovaSpace.large)) { ColourPicker(state) }
     }
+    if (LocalChristmas.current.isHere) ChristmasCard(state)
     GlassSwitchCard(state)
     Column(Modifier.fillMaxWidth().pictureCard(RoundedCornerShape(24.dp)).padding(PovaSpace.large), Arrangement.spacedBy(PovaSpace.medium)) {
         SerifTitle("Language", size = 18.sp)
@@ -117,6 +120,20 @@ private fun LookPreview(look: PovaLook, state: PovaAppState, modifier: Modifier)
         }
         Text(look.label, color = Color.White.copy(alpha = if (chosen) 1f else 0.76f), fontSize = PovaTextSize.small, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
+}
+
+/** Only there from 1 December to 6 January. */
+@Composable
+private fun ChristmasCard(state: PovaAppState) = Row(
+    Modifier.fillMaxWidth().pictureCard(RoundedCornerShape(24.dp)).christmasSnow(24.dp)
+        .toggleable(state.christmas, role = Role.Switch) { state.christmas = it; state.persistPrefs() }.padding(horizontal = 18.dp, vertical = 22.dp),
+    Arrangement.spacedBy(PovaSpace.medium), Alignment.CenterVertically,
+) {
+    Column(Modifier.weight(1f), Arrangement.spacedBy(PovaSpace.micro)) {
+        SerifTitle("Christmas")
+        Text("Lights and snow on any theme, until 6 January", color = Color.White.copy(alpha = 0.66f), fontSize = PovaTextSize.small)
+    }
+    PovaSwitch(state.christmas, { state.christmas = it; state.persistPrefs() }, Modifier.clearAndSetSemantics {}.focusProperties { canFocus = false })
 }
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)

@@ -1,6 +1,5 @@
 package com.pova.ui.screens
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,9 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PageSize
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -56,8 +51,37 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.coerceAtMost
+import androidx.compose.ui.unit.Dp
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.runtime.State
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.toArgb
+import com.pova.ui.components.look
+import com.pova.ui.theme.PovaLook
+import com.pova.ui.theme.pageTones
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import com.pova.ui.components.Icon
+import com.pova.ui.components.PovaButton
 import androidx.compose.ui.unit.sp
 import com.pova.ui.R
 import com.pova.ui.components.GlassDialog
@@ -78,7 +102,6 @@ import com.pova.ui.components.PictureKind
 import com.pova.ui.components.ProfileCircle
 import com.pova.ui.components.ProfilePhoto
 import com.pova.ui.components.ProfilePicture
-import com.pova.ui.components.look
 import com.pova.ui.components.SerifName
 import com.pova.ui.components.SerifTitle
 import com.pova.ui.components.Text
@@ -92,97 +115,142 @@ import com.pova.ui.theme.LocalPovaColors
 import com.pova.ui.theme.PovaSpace
 import com.pova.ui.theme.PovaTextSize
 import kotlinx.coroutines.launch
-import kotlin.math.absoluteValue
 
 internal val profileColours = listOf(0xFFF59E0B, 0xFFE8604C, 0xFFE0559A, 0xFFA855F7, 0xFF5B6CF0, 0xFF3B82F6, 0xFF14B8A6, 0xFF48B861).map { Color(it) }
 
-/** One person at a time, in the light of their colour. */
+/** How long the last one has before they go in by themselves. */
+private const val WAIT_NS = 10_000_000_000L
+
+/** The colours of the first screen. With the Artwork theme they come from the picture of [person], in the other themes from the theme. */
+@Composable
+internal fun whoColour(person: UserProfile): State<Color> {
+    val c = LocalPovaColors.current
+    return animateColorAsState(if (c.look == PovaLook.ARTWORK) person.look.softened() else c.accent, tween(420), label = "whose colour")
+}
+
+/** Strong enough for a line or a dot on a dark page. */
+internal fun Color.asLine(): Color {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(toArgb(), hsv)
+    hsv[1] = hsv[1].coerceAtMost(0.62f)
+    hsv[2] = hsv[2].coerceAtLeast(0.86f)
+    return Color(android.graphics.Color.HSVToColor(hsv))
+}
+
+/** The background of the first screen. [colour] is read while drawing, so that a fade builds nothing again. */
+@Composable
+internal fun Modifier.whoLight(colour: State<Color>): Modifier {
+    val c = LocalPovaColors.current
+    val byArtwork = c.look == PovaLook.ARTWORK
+    return drawBehind {
+        drawRect(if (byArtwork) pageTones(c.look, colour.value).second else c.background)
+        drawRect(Brush.radialGradient(0f to (if (byArtwork) colour.value.copy(alpha = 0.72f) else colour.value.softened().copy(alpha = 0.40f)), 1f to Color.Transparent, center = Offset(size.width / 2, size.height * 0.12f), radius = maxOf(size.width * 0.9f, size.height * 0.6f)))
+    }
+}
+
+/** A face, with a small lock when it takes a PIN. */
+@Composable
+internal fun LockedCircle(person: UserProfile, size: Dp, locked: Boolean, line: Color = LocalPovaColors.current.accent) = Box {
+    ProfileCircle(person, size)
+    if (locked) Box(
+        Modifier.align(Alignment.BottomEnd).offset(size * 0.06f, size * 0.03f).size(size * 0.36f).clip(CircleShape).background(Color(0xFF101114))
+            .border(1.5.dp, line, CircleShape),
+        Alignment.Center,
+    ) { Icon(Icons.Rounded.Lock, "Takes a PIN", tint = Color.White, modifier = Modifier.size(size * 0.18f)) }
+}
+
+/** Everybody at once. At the start the one who watched last goes in by themselves after ten seconds, unless somebody touches the screen. */
 @Composable
 fun WhoIsWatchingScreen(state: PovaAppState, onSelect: () -> Unit, onManage: () -> Unit) {
-    val c = LocalPovaColors.current
     val isTv = LocalIsTv.current
-    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val people = state.profiles
-    val pager = rememberPagerState(people.indexOfFirst { it.id == state.activeProfile.id }.coerceAtLeast(0)) { people.size }
-    val person = people.getOrNull(pager.currentPage) ?: people.first()
+    val last = remember { people.firstOrNull { it.id == state.activeProfile.id } ?: people.first() }
     var chosen by remember { mutableStateOf<UserProfile?>(null) }
+    // A remote shows who would be chosen.
+    var pointed by remember { mutableStateOf<UserProfile?>(null) }
+    val colour = whoColour(chosen ?: pointed ?: last)
     val shown = remember { Animatable(1f) }
     val start = remember { FocusRequester() }
+    var counts by remember {
+        // Ten seconds are not enough for somebody who has the names read out.
+        val listens = context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+        mutableStateOf(state.shell.whoOpensItself && state.profilesModel.opensItself && people.size > 1 && !listens && state.opensFreely(last))
+    }
+    val waited = remember { mutableLongStateOf(0L) }
+    val seconds by remember { derivedStateOf { ((WAIT_NS - waited.longValue + 999_999_999L) / 1_000_000_000L).coerceIn(1L, 10L) } }
+    fun choose(person: UserProfile) {
+        counts = false
+        if (chosen == null) state.switchTo(person) { chosen = person }
+    }
     LaunchedEffect(chosen) {
         if (chosen == null) return@LaunchedEffect
         shown.animateTo(0f, tween(260))
         onSelect()
     }
     if (isTv) LaunchedEffect(Unit) { runCatching { start.requestFocus() } }
-    val light by animateColorAsState(person.look.softened(), tween(380), label = "their colour")
-    fun turn(by: Int): Boolean {
-        val to = pager.currentPage + by
-        if (to in people.indices) scope.launch { pager.animateScrollToPage(to) }
-        return true
+    val lifecycle = LocalLifecycleOwner.current
+    if (counts) LaunchedEffect(lifecycle) {
+        // Counted by hand: it waits while pova is in the background, and phones without animations have ten seconds too.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var before = withFrameNanos { it }
+            while (waited.longValue < WAIT_NS) withFrameNanos { waited.longValue += (it - before).coerceIn(0L, 200_000_000L); before = it }
+            choose(last)
+        }
     }
     BoxWithConstraints(
-        Modifier.fillMaxSize().graphicsLayer { alpha = shown.value }.background(c.background).drawBehind {
-            drawRect(Brush.radialGradient(0f to light.copy(alpha = 0.62f), 1f to Color.Transparent, center = Offset(size.width / 2, size.height * 0.42f), radius = maxOf(size.width * 0.9f, size.height * 0.5f)))
-        }.clickable(enabled = false) {},
-        Alignment.Center,
+        Modifier.fillMaxSize().graphicsLayer { alpha = shown.value }.whoLight(colour).clickable(enabled = false) {}
+            // Any touch or button means that somebody is choosing.
+            .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); counts = false } }
+            .onPreviewKeyEvent { if (it.type == KeyEventType.KeyDown) counts = false; false },
     ) {
-        // Low, wide screens such as a TV have less height for the circle.
-        val circle = (maxHeight * 0.32f).coerceAtMost(220.dp).coerceAtMost(maxWidth * 0.56f)
-        val side = (maxWidth - circle) / 2
+        val isLow = maxHeight < 600.dp
         Column(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(vertical = if (maxHeight < 600.dp) 18.dp else 48.dp),
-            Arrangement.SpaceEvenly, Alignment.CenterHorizontally,
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).statusBarsPadding().navigationBarsPadding().padding(vertical = if (isLow) 18.dp else 40.dp),
+            Arrangement.spacedBy(if (isLow) PovaSpace.large else 44.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
                 Image(painterResource(R.drawable.pova_logo), "POVA", Modifier.size(48.dp))
                 SerifTitle("Who's watching?", size = 32.sp)
             }
-            HorizontalPager(
-                pager, Modifier.fillMaxWidth().height(circle + 16.dp), contentPadding = PaddingValues(horizontal = side), pageSize = PageSize.Fixed(circle),
-                pageSpacing = 0.dp, beyondViewportPageCount = 1, userScrollEnabled = people.size > 1,
-            ) { page ->
-                val offset = { (pager.currentPage - page) + pager.currentPageOffsetFraction }
-                val away = { offset().absoluteValue.coerceAtMost(1f) }
-                // The neighbours come in from the side until half of them shows.
-                val pull = (circle - circle / 2 - side).coerceAtLeast(0.dp)
-                Box(
-                    Modifier.fillMaxSize().graphicsLayer {
-                        val size = 1f - away() * 0.42f
-                        scaleX = size
-                        scaleY = size
-                        alpha = 1f - away() * 0.45f
-                        translationX = offset().coerceIn(-1f, 1f) * pull.toPx()
-                    }.clip(CircleShape).then(if (isTv) Modifier else Modifier.clickable(onClickLabel = people[page].name) { scope.launch { pager.animateScrollToPage(page) } }),
-                    Alignment.Center,
-                ) { ProfileCircle(people[page], circle) }
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PovaSpace.hair)) {
-                SerifName(person.name, Modifier.padding(horizontal = PovaSpace.page), size = 38.sp, align = TextAlign.Center)
-                Text(
-                    listOfNotNull("Kids".takeIf { person.kids }, (if (isTv) "Left or right to change" else "Swipe to change").takeIf { people.size > 1 }).joinToString(" · "),
-                    color = Color.White.copy(alpha = 0.70f), fontSize = PovaTextSize.body,
-                )
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (isLow) PovaSpace.medium else 26.dp)) {
+                people.chunked(if (this@BoxWithConstraints.maxWidth > 560.dp) 4 else 2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(PovaSpace.small)) {
+                        row.forEach { person ->
+                            WhoFace(person, state.isLocked(person), { if (counts && person.id == last.id) waited.longValue / WAIT_NS.toFloat() else -1f }, { colour.value.asLine() }, (if (person.id == last.id) Modifier.focusRequester(start) else Modifier).onFocusChanged { if (isTv && it.isFocused) pointed = person }) { choose(person) }
+                        }
+                    }
+                }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PovaSpace.large)) {
-                MainButton(
-                    "Start watching",
-                    Modifier.width(250.dp).focusRequester(start).then(
-                        if (!isTv) Modifier else Modifier.onPreviewKeyEvent {
-                            val key = it.nativeKeyEvent
-                            val by = when (key.keyCode) {
-                                android.view.KeyEvent.KEYCODE_DPAD_LEFT -> -1
-                                android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> 1
-                                else -> 0
-                            }
-                            if (by != 0 && key.action == android.view.KeyEvent.ACTION_DOWN) turn(by)
-                            by != 0
-                        },
-                    ),
-                    height = 52.dp,
-                ) { if (chosen == null) state.switchTo(person) { chosen = person } }
-                GlassPill("Manage profiles", Icons.Rounded.Edit, onClick = onManage)
+                Text(if (counts) "${last.name} opens in $seconds s" else if (isTv) "Choose a face to start" else "Tap a face to start", color = Color.White.copy(alpha = 0.70f), fontSize = PovaTextSize.body)
+                GlassPill("Manage profiles", Icons.Rounded.Edit) { counts = false; onManage() }
             }
         }
+    }
+}
+
+/** [progress] is read while drawing, so that the line moves without building anything again. Below zero there is no line. */
+@Composable
+private fun WhoFace(person: UserProfile, locked: Boolean, progress: () -> Float, line: () -> Color, modifier: Modifier, onClick: () -> Unit) {
+    val own = LocalPovaColors.current.run { if (look == PovaLook.ARTWORK) person.look.softened().asLine() else accent }
+    Column(
+        modifier.width(124.dp).clip(RoundedCornerShape(24.dp)).clickable(onClick = onClick).padding(vertical = PovaSpace.small),
+        Arrangement.spacedBy(PovaSpace.small), Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.size(96.dp).drawBehind {
+                val part = progress()
+                if (part < 0f) return@drawBehind
+                val wide = Stroke(3.dp.toPx(), cap = StrokeCap.Round)
+                val edge = wide.width / 2
+                val room = Size(size.width - wide.width, size.height - wide.width)
+                drawCircle(Color.White.copy(alpha = 0.22f), room.width / 2, style = wide)
+                drawArc(line(), -90f, 360f * part.coerceAtMost(1f), false, Offset(edge, edge), room, style = wide)
+            },
+            Alignment.Center,
+        ) { LockedCircle(person, 80.dp, locked, own) }
+        SerifName(person.name, Modifier.padding(horizontal = PovaSpace.tight), size = 18.sp, align = TextAlign.Center)
     }
 }
 
@@ -198,7 +266,7 @@ internal fun ProfilesPage(state: PovaAppState) = Column(verticalArrangement = Ar
                     .padding(horizontal = PovaSpace.roomy, vertical = PovaSpace.medium),
                 Arrangement.spacedBy(PovaSpace.roomy), Alignment.CenterVertically,
             ) {
-                ProfileCircle(person, 52.dp)
+                LockedCircle(person, 52.dp, state.isLocked(person))
                 Column(Modifier.weight(1f), Arrangement.spacedBy(PovaSpace.micro)) {
                     SerifName(person.name, size = 18.sp)
                     Text(
@@ -206,12 +274,14 @@ internal fun ProfilesPage(state: PovaAppState) = Column(verticalArrangement = Ar
                         color = Color.White.copy(alpha = 0.66f), fontSize = PovaTextSize.small,
                     )
                 }
-                PictureButton(Icons.Rounded.Edit, "Edit ${person.name}") { editing = person }
+                PictureButton(Icons.Rounded.Edit, "Edit ${person.name}") { if (now) editing = person else state.afterPinOf(person) { editing = person } }
             }
         }
     }.toTypedArray())
     GlassGroup({
-        GlassRow("PIN for grown-ups", if (state.pin.isSet) "A PIN is set · Change it" else "Without one, kids can leave their profile", Icons.Rounded.Lock, { state.shell.choosingPin = true })
+        GlassRow("PIN for grown-ups", if (state.pin.isSet) "A PIN is set · Change it" else "Without one, kids can leave their profile", Icons.Rounded.Lock, state::chooseGrownUpsPin)
+    }, {
+        SwitchRow("Open the last profile by itself", "Ten seconds after pova starts. Never one with a PIN", state.profilesModel.opensItself, Icons.Rounded.Timer) { state.profilesModel.opensItself = it }
     })
     Column(Modifier.fillMaxWidth().pictureCard(RoundedCornerShape(24.dp)).padding(PovaSpace.large), Arrangement.spacedBy(PovaSpace.tight)) {
         SerifTitle("Kids profiles", size = 18.sp)
@@ -285,11 +355,19 @@ internal fun ProfileEditor(state: PovaAppState, profile: UserProfile?, onClose: 
                 GlassRow("Your own photo", "Stays on this device", Icons.Rounded.PhotoCamera, { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
             }
             Box(Modifier.fillMaxWidth().pictureCard(RoundedCornerShape(20.dp))) { SwitchRow("Kids profile", "Only titles for children", kids) { kids = it } }
+            if (profile != null) Box(Modifier.fillMaxWidth().pictureCard(RoundedCornerShape(20.dp))) {
+                val locked = state.isLocked(profile)
+                GlassRow(
+                    "Own PIN", if (locked) "Change it" else "Off · Everybody can open it", Icons.Rounded.Lock,
+                    { state.afterPinOf(profile) { state.shell.choosingPinOf = profile } },
+                    if (!locked) null else ({ PovaButton("Remove", main = false) { state.afterPinOf(profile) { state.profilesModel.lock(profile, null); state.toastMessage = "PIN removed" } } }),
+                )
+            }
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(PovaSpace.small), Alignment.CenterVertically) {
                 MainButton(if (profile == null) "Create profile" else "Save", Modifier.weight(1f), icon = null) {
                     if (state.profilesModel.save(profile, name, colour, kids, picture, photo.takeIf { ProfilePhoto.isPhoto(picture) })) {
                         // A kids profile is made by a grown-up, who still has to choose the PIN.
-                        if (kids && !state.pin.isSet) state.shell.choosingPin = true
+                        if (kids && !state.pin.isSet) state.chooseGrownUpsPin()
                         onClose()
                     }
                 }

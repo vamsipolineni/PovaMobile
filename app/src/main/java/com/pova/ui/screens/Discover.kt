@@ -108,6 +108,15 @@ internal fun PickSheet(state: PovaAppState) {
     val pick = state.discover.pick ?: return
     val item = pick.item
     val c = LocalPovaColors.current
+    val context = LocalContext.current.applicationContext
+    // Many rows give only a name and a poster. What is missing comes while the poster is there already.
+    var found by remember { mutableStateOf<Pair<CatalogItem, CatalogItem>?>(null) }
+    LaunchedEffect(item) {
+        val more = try { state.catalog.about(context, item) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { item }
+        found = item to more
+    }
+    val looking = found?.first != item
+    val about = found?.takeIf { it.first == item }?.second ?: item
     val artHeight = (LocalConfiguration.current.screenHeightDp * 0.34f).coerceIn(150f, 300f).dp
     fun open(play: Boolean) {
         state.discover.showPick = false
@@ -122,16 +131,26 @@ internal fun PickSheet(state: PovaAppState) {
             Arrangement.spacedBy(PovaSpace.medium),
         ) {
             Box(Modifier.fillMaxWidth().height(artHeight).clip(PovaShape.card)) {
-                RealPosterImage(item.backgroundUrl ?: item.posterUrl, item.title, Modifier.fillMaxSize())
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.86f))))
+                // The poster is on the phone already. The wide picture comes over it.
+                RealPosterImage(item.posterUrl ?: item.backgroundUrl, item.title, Modifier.fillMaxSize())
+                val wide = about.backgroundUrl?.takeIf { it.isNotBlank() && !item.posterUrl.isNullOrBlank() && it != item.posterUrl }
+                if (wide != null) coil3.compose.AsyncImage(wide, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.22f to Color.Transparent, 0.52f to Color.Black.copy(alpha = 0.58f), 1f to Color.Black.copy(alpha = 0.88f))))
                 Column(Modifier.align(Alignment.BottomStart).padding(PovaSpace.roomy), Arrangement.spacedBy(PovaSpace.hair)) {
                     Text(pick.reason, color = c.accent, fontSize = PovaTextSize.small, fontWeight = FontWeight.Bold)
-                    NameText(item.title, color = Color.White, fontSize = PovaTextSize.heading, fontFamily = PovaDisplayFont, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (item.metaLine.isNotBlank()) Text(item.metaLine, color = Color.White.copy(alpha = 0.78f), fontSize = PovaTextSize.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // The logo of the title, or else its whole name over several lines.
+                    com.pova.ui.components.TitleLogo(
+                        item.title, state.catalog.logosOf(about), Modifier.padding(vertical = PovaSpace.hair), height = 72.dp, width = 0.80f,
+                        size = if (item.title.length > 40) PovaTextSize.title else PovaTextSize.heading, lines = 3, whiteWhenDark = true, waiting = looking,
+                    )
+                    if (about.metaLine.isNotBlank()) Text(about.metaLine, color = Color.White.copy(alpha = 0.78f), fontSize = PovaTextSize.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            if (item.description.isNotBlank()) {
-                NameText(item.description, color = Color.White.copy(alpha = 0.80f), fontSize = PovaTextSize.body, lineHeight = PovaTextSize.heading, maxLines = 4, overflow = TextOverflow.Ellipsis)
+            if (about.description.isBlank()) Box(Modifier.fillMaxWidth().height(56.dp), Alignment.CenterStart) {
+                if (looking) PovaInfinityLoader()
+                else Text("Nobody has a description for this one.", color = Color.White.copy(alpha = 0.56f), fontSize = PovaTextSize.body)
+            } else {
+                NameText(about.description, color = Color.White.copy(alpha = 0.80f), fontSize = PovaTextSize.body, lineHeight = PovaTextSize.heading, maxLines = 4, overflow = TextOverflow.Ellipsis)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(PovaSpace.small)) {
                 SheetButton(Icons.Rounded.PlayArrow, if (item.isSeries) "Episodes" else "Watch this", true) { open(play = true) }

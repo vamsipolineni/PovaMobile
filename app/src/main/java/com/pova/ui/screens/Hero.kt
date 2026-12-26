@@ -1,5 +1,6 @@
 package com.pova.ui.screens
 
+import com.pova.ui.components.christmasSnow
 import androidx.compose.foundation.layout.wrapContentHeight
 import com.pova.ui.components.takesLong
 import com.pova.ui.components.GonePictures
@@ -107,8 +108,10 @@ import kotlin.math.floor
 
 private val glide = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 private val settle = spring<Float>(dampingRatio = 0.94f, stiffness = 210f)
-private val heroShape = RoundedCornerShape(26.dp)
-private val smallHeroShape = RoundedCornerShape(22.dp)
+private val heroCorner = 26.dp
+private val smallHeroCorner = 22.dp
+private val heroShape = RoundedCornerShape(heroCorner)
+private val smallHeroShape = RoundedCornerShape(smallHeroCorner)
 
 /** The large film cards at the top of Home. [onBusy] holds the timer: a finger or the remote is at work. */
 @Composable
@@ -163,7 +166,7 @@ private fun WideHero(state: PovaAppState, ambient: Color, onBusy: (Boolean) -> U
     var onCard by remember { mutableStateOf(false) }
     var wide by remember { mutableIntStateOf(1) }
     BoxWithConstraints(
-        Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(wideHeight()).clip(heroShape).border(1.dp, cardRim, heroShape)
+        Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(wideHeight()).clip(heroShape).christmasSnow(heroCorner).border(1.dp, cardRim, heroShape)
             .onSizeChanged { wide = it.width.coerceAtLeast(1) }
             .draggable(
                 rememberDraggableState { by -> place.floatValue = (place.floatValue - by / wide).coerceIn(page - 1f, page + 1f) },
@@ -284,7 +287,7 @@ private fun ThreeHero(state: PovaAppState, ambient: Color, onBusy: (Boolean) -> 
                             alpha = seen.value
                             if (isLarge) translationX = pull.value * 0.4f
                         }
-                        .clip(if (isLarge) heroShape else smallHeroShape).border(1.dp, cardRim, if (isLarge) heroShape else smallHeroShape)
+                        .clip(if (isLarge) heroShape else smallHeroShape).christmasSnow(if (isLarge) heroCorner else smallHeroCorner).border(1.dp, cardRim, if (isLarge) heroShape else smallHeroShape)
                         .then(
                             when {
                                 !shown -> Modifier.clearAndSetSemantics {}
@@ -433,7 +436,7 @@ private fun TopDeckHero(state: PovaAppState, ambient: Color, onBusy: (Boolean) -
                             alpha = (animAlpha.value + alphaBy).coerceIn(0f, 1f)
                             transformOrigin = TransformOrigin(0.5f, 0f)
                         }
-                        .clip(heroShape).border(1.dp, cardRim, heroShape)
+                        .clip(heroShape).christmasSnow(heroCorner).border(1.dp, cardRim, heroShape)
                         // Only the card in front may be touched: an unseen one lies over the profile picture.
                         .then(
                             if (rel != 0) Modifier.clearAndSetSemantics {}
@@ -523,7 +526,7 @@ private fun play(state: PovaAppState, item: CatalogItem) {
 @Composable
 private fun HeroWords(state: PovaAppState, item: CatalogItem, accent: Color, size: TextUnit, logoHeight: Dp, story: Boolean, centred: Boolean = false) {
     val started = state.started(item)
-    val logos = remember(item) { item.heroArt("logo") }
+    val logos = state.catalog.logosOf(item)
     var logoIndex by remember(item.id, logos) { mutableIntStateOf(GonePictures.next(logos)) }
     var loaded by remember(item.id) { mutableStateOf<String?>(null) }
     val logo = logos.getOrNull(logoIndex)

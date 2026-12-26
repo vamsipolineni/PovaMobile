@@ -15,6 +15,8 @@ import com.pova.ui.data.CatalogRow
 import com.pova.ui.data.CinemetaEnricher
 import com.pova.ui.data.InstalledAddon
 import com.pova.ui.data.PovaStorage
+import com.pova.ui.data.Tmdb
+import com.pova.ui.screens.heroArt
 import com.pova.ui.data.catalogRowTitle
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -92,6 +94,8 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
     }
     private var catalogJob: kotlinx.coroutines.Job? = null
     private val rowCache = mutableMapOf<Pair<String, String>, CatalogRow>()
+    /** Add-ons whose rows have to be fetched even when there are some already. They stay here until that was done. */
+    private val askAnew = mutableSetOf<String>()
 
     fun syncCatalogs() {
         catalogJob?.cancel()
@@ -117,18 +121,10 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
         val idx = installedAddons.indexOfFirst { it.manifestUrl == addon.manifestUrl }
         if (idx >= 0) {
             val nowEnabled = !installedAddons[idx].enabled
-            installedAddons[idx] = addon.copy(enabled = nowEnabled)
+            installedAddons[idx] = installedAddons[idx].copy(enabled = nowEnabled)
             storage.saveAddons(installedAddons)
-            if (!nowEnabled) {
-                purgeAddonContent(addon.baseUrl)
-            }
-            rowCache.clear()
-            catalogRows.clear()
-            if (heroTmdbFiltersRaw.isBlank()) {
-                heroItems.clear()
-                enrichedHeroKeys.clear()
-                heroIndex = 0
-            }
+            // What it showed before is there at once, and it is asked for news. The others stay as they are.
+            if (nowEnabled) askAnew.add(addon.baseUrl) else purgeAddonContent(addon.baseUrl)
             syncCatalogs()
         }
     }
@@ -166,8 +162,7 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
             if (!nowOn) {
                 searchResults.removeAll { it.addonBaseUrl.equals(cur.baseUrl, true) }
                 catalogRows.removeAll { row -> row.items.any { x -> x.addonBaseUrl.equals(cur.baseUrl, true) } }
-            }
-            rowCache.clear()
+            } else askAnew.add(cur.baseUrl)
             syncCatalogs()
         }
     }
@@ -181,7 +176,6 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
         if (disabled == cur.disabledCatalogKeys) return
         installedAddons[idx] = cur.copy(disabledCatalogKeys = disabled)
         storage.saveAddons(installedAddons)
-        rowCache.clear()
         syncCatalogs()
     }
     val hasSelectedHomeCatalogs: Boolean get() = installedAddons.any {
@@ -203,6 +197,8 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
         if (active.isEmpty()) {
             catalogRows.clear()
             heroItems.clear()
+            // The TMDB choice for the large cards has to come back too.
+            loadedTmdbHeroFilterKey = ""
             searchResults.clear()
             addonError = null
             isLoadingHome = false
@@ -210,6 +206,8 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
         }
         isLoadingHome = true
         addonError = null
+        if (force) askAnew.addAll(active.map { it.baseUrl })
+        val anew = askAnew.toSet()
         val configWarnings = mutableListOf<String>()
         val jobs = buildList {
             for (addon in active) {
@@ -224,7 +222,7 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
             }
         }
         val keys = jobs.map { (addon, cat) -> addon.baseUrl to addon.rowKey(cat) }
-        val tmdbHeroActive = tmdbMasterEnabled &&
+        val tmdbHeroActive = tmdbMasterEnabled && settings.tmdbHeroFiltersEnabled &&
             storage.getString("daily_token", "").isNotBlank() &&
             heroTmdbFiltersRaw.isNotBlank()
         var lastPublishMs = 0L
@@ -258,15 +256,16 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
         publish(forceFlush = true)
         val semaphore = Semaphore(4)
         val failedMessages = mutableListOf<String>()
+        val silent = mutableSetOf<String>()
         try {
             coroutineScope {
                 jobs.forEachIndexed { i, (addon, cat) ->
                     val key = keys[i]
-                    if (!force && key in rowCache) return@forEachIndexed
+                    if (key.first !in anew && key in rowCache) return@forEachIndexed
                     launch {
                         semaphore.withPermit {
                             try {
-                                val titles = AddonRepository.fetchCatalog(addon, cat)
+                                val titles = askTwice(knownBefore = key in rowCache) { AddonRepository.fetchCatalog(addon, cat) }
                                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                                 if (titles.isEmpty()) rowCache.remove(key)
                                 else {
@@ -281,11 +280,13 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
                                 throw e
                             } catch (e: Exception) {
                                 failedMessages.add("${addon.name}: ${e.message ?: "Request failed"}")
+                                silent.add(addon.name)
                             }
                         }
                     }
                 }
             }
+            askAnew.removeAll(anew)
             snapshotFlow { homeMoving }.first { !it }
         } finally {
             if (kotlinx.coroutines.currentCoroutineContext().isActive) {
@@ -294,6 +295,9 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
             }
         }
         val newRows = catalogRows
+        // With rows of other add-ons on Home nobody would see that one is missing.
+        val missing = active.firstOrNull { it.name in silent && keys.none { key -> key.first == it.baseUrl && key in rowCache } }
+        if (newRows.isNotEmpty() && missing != null) toastMessage = "${missing.name} does not answer. Try again later."
         if (newRows.isEmpty() && configWarnings.isNotEmpty()) {
             addonError = configWarnings.distinct().joinToString("\n")
         } else if (newRows.isEmpty() && failedMessages.isNotEmpty()) {
@@ -310,6 +314,20 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
             addonError = configWarnings.distinct().joinToString(" ")
         }
         isLoadingHome = false
+    }
+
+    /** Servers stumble. A quick no is asked once more after a moment; one that was slow already is not, and neither is one whose rows are there from before. */
+    private suspend fun <T> askTwice(knownBefore: Boolean, ask: suspend () -> T): T {
+        val from = android.os.SystemClock.elapsedRealtime()
+        return try {
+            ask()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (knownBefore || android.os.SystemClock.elapsedRealtime() - from > 5_000L) throw e
+            kotlinx.coroutines.delay(1_200)
+            ask()
+        }
     }
 
     suspend fun enrichHeroItems(context: android.content.Context) {
@@ -340,6 +358,7 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
                 }
             }
         }
+        findLogos(heroItems.filter { item -> waiting.any { key(it) == key(item) } }, activeTmdbToken)
         // Some lists give only a name, and several films can have it. The add-on's own page has the year, so those are looked up once more.
         val names = waiting.mapTo(HashSet()) { key(it) }
         val (nowUnclear, laterUnclear) = heroItems.toList().filter { key(it) in names && unclear(it) }.partition { first != null && key(it) == key(first) }
@@ -356,14 +375,36 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
                     if (place >= 0 && clear != heroItems[place]) heroItems[place] = clear
                 }
             }
+            findLogos(found.map { it.second }, activeTmdbToken)
         }
     }
+
+    /** Logos TMDB has for the large films, in English or their own language. */
+    private val moreLogos = androidx.compose.runtime.mutableStateMapOf<String, List<String>>()
+    private fun logoKey(item: CatalogItem) = "${item.addonBaseUrl}:${item.type}:${item.id}"
+
+    /** MetaHub has an address for every number, but not always a logo there. So TMDB is asked as well, before anybody sees the film. */
+    private suspend fun findLogos(items: List<CatalogItem>, token: String) {
+        if (token.isBlank() || !tmdbArtworkEnabled) return
+        val permits = Semaphore(2)
+        coroutineScope {
+            items.filter { logoKey(it) !in moreLogos && (it.logoUrl.isNullOrBlank() || "images.metahub.space" in it.logoUrl) }.forEach { item ->
+                launch {
+                    val logos = permits.withPermit { kotlinx.coroutines.withTimeoutOrNull(6_000L) { Tmdb(token).art(item) } }?.logos.orEmpty()
+                    if (logos.isNotEmpty()) moreLogos[logoKey(item)] = logos
+                }
+            }
+        }
+    }
+
+    /** All logos known for a film in the hero, best first. */
+    fun logosOf(item: CatalogItem): List<String> = (item.heroArt("logo") + moreLogos[logoKey(item)].orEmpty()).distinct()
 
     /** Only a name is known, and its add-on can say more. */
     private fun unclear(item: CatalogItem) = !item.isLive && item.year.isBlank() && item.imdbKey == null && !item.id.startsWith("tt") && !item.id.startsWith("tmdb:") &&
         installedAddons.any { it.enabled && it.baseUrl == item.addonBaseUrl && it.supportsResource("meta") }
 
-    private suspend fun askAddon(context: android.content.Context, item: CatalogItem, tmdbToken: String, mdbKey: String): CatalogItem {
+    private suspend fun askAddon(context: android.content.Context, item: CatalogItem, tmdbToken: String, mdbKey: String, now: Boolean = false): CatalogItem {
         val own = installedAddons.filter { it.enabled && it.baseUrl == item.addonBaseUrl }
         val told = try {
             kotlinx.coroutines.withTimeoutOrNull(9_000L) { AddonRepository.fetchMeta(own, item) }?.item
@@ -377,9 +418,25 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
             posterUrl = item.posterUrl ?: told.posterUrl, backgroundUrl = good(item.backgroundUrl) ?: good(told.backgroundUrl), logoUrl = good(item.logoUrl) ?: good(told.logoUrl),
             year = told.year, rating = item.rating.ifBlank { told.rating }, genres = item.genres.ifEmpty { told.genres }, description = item.description.ifBlank { told.description },
         )
-        val more = if (unclear(known)) known else CinemetaEnricher.enrichHero(context, known, tmdbToken, mdbKey, tmdbArtworkEnabled)
+        val more = if (unclear(known)) known else CinemetaEnricher.enrichHero(context, known, tmdbToken, mdbKey, tmdbArtworkEnabled, now = now)
         // It stays the same title of the same add-on, so that playing it still works.
         return more.copy(id = item.id, type = item.type, title = item.title, addonBaseUrl = item.addonBaseUrl, imdbKey = more.imdbKey ?: told.id.takeIf { it.matches(Regex("tt[0-9]+")) })
+    }
+
+    /** The story, the facts and the logo of one title that somebody looks at, when its row did not have them. */
+    suspend fun about(context: android.content.Context, item: CatalogItem): CatalogItem {
+        if (isOffline || item.isLive) return item
+        val token = if (tmdbMasterEnabled) storage.getString("daily_token", "") else ""
+        val asks = item.description.isBlank() && installedAddons.any { it.enabled && it.baseUrl == item.addonBaseUrl && it.supportsResource("meta") }
+        val told = when {
+            item.description.isNotBlank() && !item.logoUrl.isNullOrBlank() -> item
+            asks -> askAddon(context, item, token, "", now = true)
+            unclear(item) -> item
+            else -> kotlinx.coroutines.withTimeoutOrNull(6_000L) { CinemetaEnricher.enrichHero(context, item, token, "", tmdbArtworkEnabled, now = true) }
+                ?.let { it.copy(id = item.id, type = item.type, title = item.title, addonBaseUrl = item.addonBaseUrl) } ?: item
+        }
+        findLogos(listOf(told), token)
+        return told
     }
 
     /** A finger is moving the large cards. */

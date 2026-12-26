@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.ViewModel
 import com.pova.ui.components.ProfilePhoto
+import com.pova.ui.data.PinLock
 import com.pova.ui.data.PovaStorage
 
 /** The people using this app. */
@@ -27,7 +28,8 @@ class ProfilesViewModel(private val storage: PovaStorage, session: AppSession) :
             add(UserProfile("p1", "Profile 1", "P", Color(0xFF1A6ED8)))
         }
     }
-    private var active by mutableStateOf(profiles.first())
+    /** Who used pova last, or the first one. */
+    private var active by mutableStateOf(profiles.firstOrNull { it.id == storage.lastPerson } ?: profiles.first())
     var activeProfile: UserProfile
         get() = active
         set(value) {
@@ -36,10 +38,36 @@ class ProfilesViewModel(private val storage: PovaStorage, session: AppSession) :
             storage.lastPerson = value.id
             if (other) onSwitch()
         }
+    /** Those who have their own PIN. It stays on this device. */
+    private val locked = mutableStateListOf<String>().apply { addAll(lockedIds()) }
+    private fun lockedIds() = profiles.map { it.id }.filter { PinLock(storage, it).isSet }
+    fun isLocked(profile: UserProfile) = profile.id in locked
+    /** With null the profile opens for everybody again. */
+    fun lock(profile: UserProfile, pin: String?) {
+        PinLock(storage, profile.id).run { if (pin == null) remove() else set(pin) }
+        relock()
+    }
+    private fun relock() {
+        locked.clear()
+        locked.addAll(lockedIds())
+    }
+    /** Somebody with a PIN would be watching although nobody entered it. */
+    var onLocked: () -> Unit = {}
+    private fun arriveAt(profile: UserProfile) {
+        activeProfile = profile
+        if (isLocked(profile)) onLocked()
+    }
+
+    /** Whether the last one goes in by itself when pova starts. */
+    private var opens by mutableStateOf(storage.getBool(OPENS, true))
+    var opensItself: Boolean
+        get() = opens
+        set(value) { opens = value; storage.saveBool(OPENS, value) }
+
     /** Somebody else is watching now. */
     var onSwitch: () -> Unit = {}
 
-    private fun grownUp() = profiles.firstOrNull { !it.kids } ?: profiles.first()
+    private fun grownUp() = profiles.firstOrNull { !it.kids && !isLocked(it) } ?: profiles.firstOrNull { !it.kids } ?: profiles.first()
 
     init {
         settleOwner()
@@ -72,7 +100,10 @@ class ProfilesViewModel(private val storage: PovaStorage, session: AppSession) :
         val removed = profiles.removeAll { it.id == profile.id }
         if (!removed) return
         storage.forgetLibrary(profile.id, next = grownUp().id)
-        if (activeProfile.id == profile.id) activeProfile = grownUp()
+        PinLock(storage, profile.id).remove()
+        com.pova.ui.data.SyncKeys.forget(storage, profile.id)
+        relock()
+        if (activeProfile.id == profile.id) arriveAt(grownUp())
         ProfilePhoto.delete(storage.photoFolder, profile.id)
         persistProfiles()
         toastMessage = "Deleted ${profile.name}"
@@ -120,12 +151,14 @@ class ProfilesViewModel(private val storage: PovaStorage, session: AppSession) :
         const val KIDS = "kids_profiles"
         const val PICTURES = "profile_pictures"
         const val ALLOWED = "kids_allowed"
+        const val OPENS = "open_last_profile"
     }
 
     /** The people as somebody's account has them. */
     fun replace(people: List<UserProfile>, owner: String?) {
         val gone = profiles.filter { old -> people.none { it.id == old.id } }
-        gone.forEach { ProfilePhoto.delete(storage.photoFolder, it.id) }
+        gone.forEach { ProfilePhoto.delete(storage.photoFolder, it.id); PinLock(storage, it.id).remove() }
+        relock()
         val active = activeProfile.id
         profiles.clear()
         profiles.addAll(people)
@@ -133,7 +166,7 @@ class ProfilesViewModel(private val storage: PovaStorage, session: AppSession) :
         // The account says whose library has the plain names. What is in them comes from the account as well.
         val next = owner?.takeIf { id -> people.any { it.id == id } } ?: storage.owner.takeIf { id -> people.any { it.id == id } } ?: grownUp().id
         if (next != storage.owner) storage.passNames(next)
-        activeProfile = people.firstOrNull { it.id == active } ?: people.first { !it.kids }
+        people.firstOrNull { it.id == active }?.let { activeProfile = it } ?: arriveAt(grownUp())
         persistProfiles()
     }
 
@@ -148,7 +181,9 @@ class ProfilesViewModel(private val storage: PovaStorage, session: AppSession) :
                 profiles.add(UserProfile(id, nameColor.first, nameColor.first.firstOrNull()?.uppercase() ?: "U", Color(nameColor.second.toInt()), id in kids, pictures[id].orEmpty()))
             }
             settleOwner()
-            activeProfile = profiles.first()
+            relock()
+            opens = storage.getBool(OPENS, true)
+            arriveAt(grownUp())
         }
     }
 }

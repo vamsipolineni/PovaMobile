@@ -37,7 +37,7 @@ class PovaAppState(
     val details: DetailsViewModel,
     val playback: PlaybackViewModel,
     val discover: DiscoverViewModel,
-    val trakt: TraktViewModel,
+    val sync: SyncViewModel,
     val account: AccountViewModel,
     val live: LiveViewModel,
 ) {
@@ -46,6 +46,11 @@ class PovaAppState(
 
     /** Live TV is in the menu once there is a playlist, unless it is switched off in Sources. Nobody can say which channels are fit for children, so kids do not have it. */
     val hasLive: Boolean get() = !isKids && showLiveTv && live.playlists.isNotEmpty()
+
+    val intros = com.pova.ui.data.Intros()
+
+    /** Subtitles from OpenSubtitles, with the person's own key. */
+    val subtitles by lazy { com.pova.ui.data.OpenSubtitles(storage) }
 
     // Kids: everything screens show passes through here
     val isKids: Boolean get() = activeProfile.kids
@@ -65,10 +70,51 @@ class PovaAppState(
 
     /** Runs [action] at once, or after the PIN when a kids profile is active. */
     fun afterPin(action: () -> Unit) {
-        if (isKids && pin.isSet) shell.pinAction = action else action()
+        if (isKids && pin.isSet) shell.pinAsked = PinAsked(null, action) else action()
     }
 
-    /** Leaving a kids profile, or starting with a grown-up one while there are kids, takes the PIN. */
+    fun isLocked(profile: UserProfile) = profilesModel.isLocked(profile)
+
+    /** Runs [action] after the PIN of [person], or at once when they have none. */
+    fun afterPinOf(person: UserProfile, action: () -> Unit) {
+        if (isLocked(person)) shell.pinAsked = PinAsked(person, action) else action()
+    }
+
+    /** The PIN for grown-ups opens every profile. So changing it takes the old one, and the first one takes the PINs of all who have their own. */
+    fun chooseGrownUpsPin() {
+        if (pin.isSet) {
+            shell.pinAsked = PinAsked(null) { shell.choosingPin = true }
+            return
+        }
+        var ask = { shell.choosingPin = true }
+        profiles.filter(::isLocked).forEach { person ->
+            val next = ask
+            ask = { afterPinOf(person, next) }
+        }
+        ask()
+    }
+
+    /** At the start, also for somebody alone who has a PIN. */
+    fun askWhoIsWatching() {
+        shell.whoOpensItself = true
+        showWhoWatching = profiles.size >= 2 || profiles.any(::isLocked)
+    }
+
+    /** Whether [profile] opens without a question. */
+    fun opensFreely(profile: UserProfile) = !isLocked(profile) && !needsGrownUp(profile)
+    private fun needsGrownUp(profile: UserProfile) = !profile.kids && pin.isSet && (isKids || showWhoWatching && profiles.any { it.kids })
+
+    /** From the first screen to the page with everybody, as a grown-up. */
+    fun manageProfiles() {
+        val grownUps = (listOf(activeProfile) + profiles).filter { !it.kids }
+        switchTo(grownUps.firstOrNull { !isLocked(it) } ?: grownUps.first()) {
+            showWhoWatching = false
+            currentTab = MainTab.SETTINGS
+            settingsSubRoute = "profiles"
+        }
+    }
+
+    /** Somebody with a PIN is asked for it. Leaving a kids profile, or starting with a grown-up one while there are kids, takes the one for grown-ups. */
     fun switchTo(profile: UserProfile, then: () -> Unit) {
         val go = {
             activeProfile = profile
@@ -76,8 +122,11 @@ class PovaAppState(
             leavePages()
             then()
         }
-        val fromStart = showWhoWatching && profiles.any { it.kids }
-        if (!profile.kids && pin.isSet && (isKids || fromStart)) shell.pinAction = go else go()
+        when {
+            isLocked(profile) -> shell.pinAsked = PinAsked(profile, go)
+            needsGrownUp(profile) -> shell.pinAsked = PinAsked(null, go)
+            else -> go()
+        }
     }
 
     /** Back to the tabs, with nothing open. */
@@ -131,6 +180,7 @@ class PovaAppState(
     // Settings
     var look by settings::look
     var glassOn by settings::glassOn
+    var christmas by settings::christmas
     var effects by settings::effects
     var glassStrength by settings::glassStrength
     val glass get() = settings.glass
@@ -183,6 +233,7 @@ class PovaAppState(
     var smartDownloads by settings::smartDownloads
     var autoPlayNext by settings::autoPlayNext
     var skipIntroEnabled by settings::skipIntroEnabled
+    var moreIntros by settings::moreIntros
     var preferredAudioLang by settings::preferredAudioLang
     var subtitleSizeLevel by settings::subtitleSizeLevel
     var subtitleBgMode by settings::subtitleBgMode
@@ -283,16 +334,17 @@ class PovaAppState(
     val savedItems: List<CatalogItem> get() = if (isKids) suited(library.savedItems) else library.savedItems
     val watchedKeys get() = library.watchedKeys
     val continueWatching: List<CatalogItem> get() = if (isKids) suited(library.continueWatching) else library.continueWatching
+    val kinds get() = session.kinds
     fun toggleSaved(item: CatalogItem) {
         library.toggleSaved(item)
-        trakt.onSaved(item, library.isSaved(item))
+        sync.onSaved(item, library.isSaved(item))
     }
     fun itemsOf(list: OwnList) = suited(library.itemsOf(list))
     fun isSaved(item: CatalogItem) = library.isSaved(item)
     fun isWatched(item: CatalogItem) = library.isWatched(item)
     fun toggleWatched(item: CatalogItem) {
         library.toggleWatched(item)
-        trakt.onWatched(item, library.isWatched(item))
+        sync.onWatched(item, library.isWatched(item))
     }
     fun viewingHistory() = library.viewingHistory()
     fun updateContinueWatching(item: CatalogItem, episodeId: String?, episodeLabel: String?, posMs: Long, durMs: Long) = library.updateContinueWatching(item, episodeId, episodeLabel, posMs, durMs)
@@ -329,8 +381,17 @@ class PovaAppState(
     fun rebuildHeroFromCurrentRows() = catalog.rebuildHeroFromCurrentRows()
     fun setHeroSources(keys: List<String>) = catalog.setHeroSources(keys)
 
+    init {
+        profilesModel.onLocked = {
+            leavePages()
+            shell.whoOpensItself = false
+            showWhoWatching = true
+        }
+    }
+
     /** After a backup was restored. */
     fun reloadFromStorage() {
+        subtitles.reload()
         settings.reload()
         profilesModel.reload()
         library.reload()
@@ -362,11 +423,14 @@ fun rememberPovaAppState(storage: PovaStorage): PovaAppState {
     val details = model { DetailsViewModel(storage, settings, session) }
     val playback = model { PlaybackViewModel(storage, details, catalog, search, session) }
     val discover = model { DiscoverViewModel(storage, session) }
-    val trakt = model { TraktViewModel(storage, library, profiles, session) }
+    val sync = model { SyncViewModel(storage, library, profiles, session, find = { item ->
+        val token = if (settings.tmdbMasterEnabled) storage.getString("daily_token", "") else ""
+        com.pova.ui.data.TitleFinder(com.pova.ui.PovaApp.ready(), session.installedAddons.toList(), token).find(item)
+    }) }
     val account = model { AccountViewModel(storage, library, profiles, session) }
     val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val live = model { LiveViewModel(context, storage, profiles, playback, session) }
     return remember(settings) {
-        PovaAppState(storage, session, settings, shell, profiles, search, updates, library, catalog, details, playback, discover, trakt, account, live)
+        PovaAppState(storage, session, settings, shell, profiles, search, updates, library, catalog, details, playback, discover, sync, account, live)
     }
 }

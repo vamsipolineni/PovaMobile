@@ -1,5 +1,9 @@
 package com.pova.ui.screens
 
+import com.pova.ui.components.christmasSnow
+import com.pova.ui.components.christmasLights
+import com.pova.ui.components.christmasHat
+import com.pova.ui.components.LocalChristmas
 import androidx.compose.runtime.mutableFloatStateOf
 import kotlinx.coroutines.flow.first
 import coil3.request.transformations
@@ -187,8 +191,11 @@ internal fun CatalogItem.heroArt(layer: String): List<String> {
 }
 
 /** The pictures for the page of a title, best first. Those at the front have no name printed on them; the poster is not among them. */
-internal fun CatalogItem.pagePictures(art: com.pova.ui.data.TitleArt?): List<String> =
-    (listOfNotNull(art?.wide) + heroArt("background") + listOfNotNull(backgroundUrl?.takeIf { it.isNotBlank() && it != posterUrl })).distinct()
+internal fun CatalogItem.pagePictures(art: com.pova.ui.data.TitleArt?, upright: Boolean = false): List<String> =
+    (listOfNotNull(art?.wide, art?.tall?.takeIf { upright }) + heroArt("background") + listOfNotNull(backgroundUrl?.takeIf { it.isNotBlank() && it != posterUrl })).distinct()
+
+/** An add-on's picture may have the name printed on it. Those of MetaHub, and those TMDB marks, have none. */
+internal fun mayHaveLetters(url: String, art: com.pova.ui.data.TitleArt?) = "images.metahub.space" !in url && art?.isClean(url) != true
 
 /** The logos for the page of a title: the add-on's own, then TMDB's, then the one MetaHub has for its number. */
 internal fun CatalogItem.pageLogos(art: com.pova.ui.data.TitleArt?): List<String> {
@@ -210,8 +217,8 @@ private fun HeroLoader(state: PovaAppState) {
     }
     val heroFiltersRaw = state.heroTmdbFiltersRaw
     val desiredTmdbKey = "$tmdbToken|$heroFiltersRaw|${state.tmdbMasterEnabled && state.tmdbHeroFiltersEnabled}"
-    LaunchedEffect(desiredTmdbKey, state.isOffline) {
-        if (state.isOffline || !state.tmdbMasterEnabled || !state.tmdbHeroFiltersEnabled || tmdbToken.isBlank() || heroFiltersRaw.isBlank()) return@LaunchedEffect
+    LaunchedEffect(desiredTmdbKey, state.isOffline, state.hasEnabledAddons) {
+        if (!state.hasEnabledAddons || state.isOffline || !state.tmdbMasterEnabled || !state.tmdbHeroFiltersEnabled || tmdbToken.isBlank() || heroFiltersRaw.isBlank()) return@LaunchedEffect
         if (state.loadedTmdbHeroFilterKey == desiredTmdbKey && state.heroItems.isNotEmpty()) return@LaunchedEffect
         val keys = heroFiltersRaw.split(",").filter { it.isNotBlank() }
         val tmdbItems = fetchTmdbHeroFeed(tmdbToken, keys, country)
@@ -404,7 +411,7 @@ fun HomeScreen(state: PovaAppState) {
         ) {
         item(key="halo_header") {
             Row(
-                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp),
+                Modifier.fillMaxWidth().statusBarsPadding().christmasLights().padding(start = 18.dp, end = 18.dp, top = if (LocalChristmas.current.isOn) 22.dp else 10.dp, bottom = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -416,7 +423,7 @@ fun HomeScreen(state: PovaAppState) {
                     Text("POVA.", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp, letterSpacing = 3.5.sp, maxLines = 1)
                 }
                 Box(
-                    Modifier.size(42.dp).clip(CircleShape).clickable(onClickLabel = "Profile") { state.showQuickProfile = true },
+                    Modifier.size(42.dp).christmasHat().clip(CircleShape).clickable(onClickLabel = "Profile") { state.showQuickProfile = true },
                     contentAlignment = Alignment.Center,
                 ) { com.pova.ui.components.ProfileCircle(state.activeProfile, 40.dp) }
             }
@@ -445,11 +452,7 @@ fun HomeScreen(state: PovaAppState) {
         if (!state.hasEnabledAddons) {
             item {
                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 48.dp)) {
-                    EmptyMessageCard(
-                        title = "No Sources Available",
-                        message = "No addons are added yet. Add a source in Sources & Catalogs to start browsing movies and shows.",
-                        iconText = "!",
-                    )
+                    NoSources(state)
                 }
             }
             return@LazyColumn
@@ -574,6 +577,7 @@ private fun WatchingCard(state: PovaAppState, item: CatalogItem, width: androidx
             .width(width)
             .tvPoster({ "watching:" + item.type + item.id }) { state.cwPopupItem = item }
             .pictureCard(RoundedCornerShape(com.pova.ui.theme.CardCorner.large))
+            .christmasSnow(com.pova.ui.theme.CardCorner.large)
             .combinedClickable(
                 onClick = { if (isTv) resume() else state.openDetails(item, spot, picture) },
                 onLongClick = { state.cwPopupItem = item },

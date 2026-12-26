@@ -14,5 +14,9 @@ class AppSession(storage: PovaStorage) {
     /** Moments worth a light vibration. The activity performs it, if it is switched on. */
     val taps = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     fun tap() { taps.tryEmit(Unit) }
+    /** Which titles turned out to be shows or films. */
+    val kinds = com.pova.ui.data.Kinds(storage)
+    /** Logos and pictures of titles that were open before. */
+    val knownArt = com.pova.ui.data.KnownArt(storage.cacheFolder)
     val installedAddons = mutableStateListOf<InstalledAddon>().apply { addAll(storage.loadAddons()) }
 }

@@ -197,9 +197,9 @@ internal object GonePictures {
 
 /** True once something has taken long enough for an empty place to be noticed. */
 @Composable
-internal fun takesLong(key: Any?): Boolean {
+internal fun takesLong(key: Any?, ms: Long = 350): Boolean {
     var long by remember(key) { mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(key) { kotlinx.coroutines.delay(350); long = true }
+    androidx.compose.runtime.LaunchedEffect(key) { kotlinx.coroutines.delay(ms); long = true }
     return long
 }
 
@@ -222,20 +222,26 @@ fun TitleLogo(
     whiteWhenDark: Boolean = false,
     /** More logos are on their way, so an empty list is not the last word. */
     waiting: Boolean = false,
+    /** Whether the name may stand in for a logo by now. Null decides after a moment. */
+    standIn: Boolean? = null,
 ) {
     // By address: the list grows while a logo from it is on the screen already.
     var loaded by remember { mutableStateOf<String?>(null) }
     var dark by remember { mutableStateOf<String?>(null) }
-    var place by remember(logos) { mutableIntStateOf(GonePictures.next(logos)) }
+    // A logo that is seen already is not changed for another one.
+    var place by remember(logos) { mutableIntStateOf(logos.indexOf(loaded).takeIf { it >= 0 } ?: GonePictures.next(logos)) }
     val logo = logos.getOrNull(place)
     val words = @Composable { place: Modifier -> SerifName(name, place, size = size, lines = lines, align = if (centred) TextAlign.Center else null) }
     if (logo == null) {
-        if (!waiting || takesLong(name)) words(modifier)
+        if (!waiting || (standIn ?: takesLong(name))) words(modifier)
         return
     }
     Box(modifier.fillMaxWidth(width).height(height), alignment) {
         // The name stands in for a logo that takes its time.
-        if (loaded != logo && takesLong(logo)) words(Modifier.wrapContentHeight(if (centred && alignment == Alignment.Center) Alignment.CenterVertically else Alignment.Bottom, unbounded = true))
+        val stands = loaded != logo && (standIn ?: takesLong(logo))
+        // It makes room softly, while the logo fades in.
+        val seen by androidx.compose.animation.core.animateFloatAsState(if (stands) 1f else 0f, androidx.compose.animation.core.tween(180), label = "name_seen")
+        if (stands || seen > 0f) words(Modifier.graphicsLayer { alpha = if (stands) 1f else seen }.wrapContentHeight(if (centred && alignment == Alignment.Center) Alignment.CenterVertically else Alignment.Bottom, unbounded = true))
         AsyncImage(
             model = logo, contentDescription = name, contentScale = ContentScale.Fit,
             alignment = alignment, colorFilter = if (dark == logo) androidx.compose.ui.graphics.ColorFilter.tint(Color.White) else null,

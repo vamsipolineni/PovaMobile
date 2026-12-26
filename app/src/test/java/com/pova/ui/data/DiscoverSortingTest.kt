@@ -30,7 +30,7 @@ class DiscoverSortingTest {
     private fun shown(filter: String, genre: String = "All Genres", sort: String = "Default") = findTitles("", rows, emptyList(), filter, genre, sort).titles.map { it.id }.toSet()
 
     @Test fun everyFilterShowsOnlyItsOwn() {
-        assertEquals(setOf("tt1", "x10", "tt11", "tt12"), shown("Movies"))
+        assertEquals("\"other\" is not a film", setOf("tt1", "tt11", "tt12"), shown("Movies"))
         assertEquals(setOf("tt2", "tt14", "k3", "x7", "x8", "x9"), shown("Series"))
         assertEquals(setOf("tt4", "tt5"), shown("TV Shows"))
         assertEquals(all.map { it.id }.toSet(), shown("All"))
@@ -39,8 +39,17 @@ class DiscoverSortingTest {
     @Test fun filtersWorkTogether() {
         assertEquals(setOf("tt4"), shown("TV Shows", "Comedy"))
         assertEquals(setOf("x7"), shown("Series", "comedy"))
-        assertEquals(listOf("x10", "tt1", "tt11").toSet(), shown("Movies") - "tt12")
-        assertEquals(listOf("tt12", "x10", "tt1", "tt11"), findTitles("", rows, emptyList(), "Movies", "All Genres", "Newest").titles.map { it.id })
+        assertEquals(setOf("tt1", "tt11"), shown("Movies") - "tt12")
+        assertEquals(listOf("tt12", "tt1", "tt11"), findTitles("", rows, emptyList(), "Movies", "All Genres", "Newest").titles.map { it.id })
+    }
+
+    /** Seen on a phone: One Piece and Panchayat among the films, because their add-on calls everything "other". */
+    @Test fun titlesCalledOtherGoWhereTheyBelong() {
+        fun found(filter: String, known: (CatalogItem) -> Boolean?) = findTitles("", rows, emptyList(), filter, "All Genres", "Default", known)
+        assertEquals("asked about", listOf("x10"), found("Movies") { null }.unsure.map { it.id })
+        fun ids(filter: String, show: Boolean) = found(filter) { if (it.id == "x10") show else null }.titles.map { it.id }
+        assertTrue("x10" in ids("Movies", false) && "x10" !in ids("Series", false))
+        assertTrue("x10" in ids("Series", true) && "x10" !in ids("Movies", true))
     }
 
     private fun search(q: String, remote: List<CatalogItem>, local: List<CatalogItem> = emptyList(), filter: String = "All") =

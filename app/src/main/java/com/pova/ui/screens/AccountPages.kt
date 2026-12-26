@@ -1,5 +1,7 @@
 package com.pova.ui.screens
 
+import com.pova.ui.model.MainTab
+import androidx.compose.material.icons.rounded.Download
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -245,7 +247,7 @@ private fun Modifier.leavesWithRemote(hasEye: Boolean): Modifier {
 
 /** An icon, a small name and what was typed. */
 @Composable
-private fun EntryField(label: String, value: String, icon: ImageVector, type: KeyboardType, last: Boolean, onGo: () -> Unit, onChange: (String) -> Unit) {
+internal fun EntryField(label: String, value: String, icon: ImageVector, type: KeyboardType, last: Boolean, onGo: () -> Unit, onChange: (String) -> Unit) {
     val c = LocalPovaColors.current
     val isSecret = type == KeyboardType.Password
     var open by remember { mutableStateOf(false) }
@@ -298,15 +300,18 @@ internal fun AccountPage(state: PovaAppState) = Column(verticalArrangement = Arr
             MainButton(if (account.isBusy) "Syncing…" else "Sync now", Modifier.fillMaxWidth(), Icons.Rounded.Sync) { account.syncNow() }
         }
     }
+    val library = { shelf: String -> { state.settingsSubRoute = null; state.librarySubTab = shelf; state.currentTab = MainTab.LIBRARY } }
+    val people = { state.settingsSubRoute = "profiles" }
     GroupTitle("What it keeps")
     GlassGroup(
-        { GlassRow("Profiles", "Names, colours and drawn pictures", Icons.Rounded.Group) },
-        { GlassRow("Your library", "Saved, watched, your lists and your place in each title", Icons.Rounded.BookmarkBorder) },
+        { GlassRow("Profiles", "Names, colours and drawn pictures", Icons.Rounded.Group, people) },
+        { GlassRow("Your library", "Saved, watched, your lists and your place in each title", Icons.Rounded.BookmarkBorder, library("Saved")) },
     )
     GroupTitle("What stays on this device")
     GlassGroup(
-        { GlassRow("Sources", "Add them once on each device", Icons.Rounded.Extension) },
-        { GlassRow("Private things", "Your own photos, your PIN and your downloads", Icons.Rounded.Lock) },
+        { GlassRow("Sources", "Add them once on each device", Icons.Rounded.Extension, { state.settingsSubRoute = "discovery" }) },
+        { GlassRow("Photos and PINs", "Your own photos and the PIN of each profile", Icons.Rounded.Lock, people) },
+        { GlassRow("Downloads", "Offline films and episodes", Icons.Rounded.Download, library("Downloads")) },
         if (BuildConfig.PRIVACY_URL.isBlank()) null else ({ GlassRow("What pova keeps about you", BuildConfig.PRIVACY_URL.removePrefix("https://"), Icons.Rounded.PrivacyTip, openPrivacy(state)) }),
     )
     if (email != null) {

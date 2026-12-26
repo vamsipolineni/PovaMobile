@@ -19,6 +19,10 @@ if (keystorePropsFile.exists()) {
 val traktProps = Properties()
 rootProject.file("trakt.properties").takeIf { it.exists() }?.inputStream()?.use { traktProps.load(it) }
 
+// Optional: a file "sync.properties" with simkl= and anilist= (the numbers of pova's own free apps there) builds them in. Never commit it.
+val syncProps = Properties()
+rootProject.file("sync.properties").takeIf { it.exists() }?.inputStream()?.use { syncProps.load(it) }
+
 // Optional: a file "firebase.properties" with key= and project= turns accounts on, and privacy= is the page about them. See README.md.
 val firebaseProps = Properties()
 rootProject.file("firebase.properties").takeIf { it.exists() }?.inputStream()?.use { firebaseProps.load(it) }
@@ -37,14 +41,16 @@ android {
         minSdk = 26
         targetSdk = 35
         // Always higher than the one before, also when the name starts again: Android refuses to install an older number over a newer one.
-        versionCode = 29
-        versionName = "1.0.1"
+        versionCode = 30
+        versionName = "1.0.2"
         buildConfigField("boolean", "IS_TV", "$isTv")
         buildConfigField("String", "FIREBASE_KEY", "\"${firebaseProps.getProperty("key", "").trim()}\"")
         buildConfigField("String", "FIREBASE_PROJECT", "\"${firebaseProps.getProperty("project", "").trim()}\"")
         buildConfigField("String", "PRIVACY_URL", "\"${firebaseProps.getProperty("privacy", "").trim()}\"")
         buildConfigField("String", "TRAKT_ID", "\"${traktProps.getProperty("id", "").trim()}\"")
         buildConfigField("String", "TRAKT_SECRET", "\"${traktProps.getProperty("secret", "").trim()}\"")
+        buildConfigField("String", "SIMKL_ID", "\"${syncProps.getProperty("simkl", "").trim()}\"")
+        buildConfigField("String", "ANILIST_ID", "\"${syncProps.getProperty("anilist", "").trim()}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["appLabel"] = "@string/app_name"
     }

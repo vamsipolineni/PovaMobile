@@ -54,9 +54,12 @@ fun pickOne(
     val seen = watchedKeys + history.map(::key) + skip
     val likes = history.flatMap { it.genres }.groupingBy { it }.eachCount()
     val most = (likes.values.maxOrNull() ?: 1).toFloat()
-    val options = (saved + candidates).distinctBy(::key).filter { key(it) !in seen }
+    val all = (saved + candidates).distinctBy(::key).filter { key(it) !in seen }
         // Many add-ons call their films "other", so what a title is counts and not only its label.
+        .filter { it.hasName || key(it) in savedKeys }
         .let { all -> val shelves = Shelves(all); all.filter { shelves.of(it) !in setOf(Shelf.LIVE, Shelf.OTHER) } }
+    // An empty card is no good idea, unless the add-ons have no pictures at all.
+    val options = all.filter { !it.posterUrl.isNullOrBlank() || !it.backgroundUrl.isNullOrBlank() || key(it) in savedKeys }.ifEmpty { all }
     if (options.isEmpty()) return null
     fun liked(item: CatalogItem) = item.genres.maxByOrNull { likes[it] ?: 0 }?.takeIf { (likes[it] ?: 0) > 0 }
     val weights = options.map { item ->

@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 class DetailsViewModel(private val storage: PovaStorage, private val settings: SettingsViewModel, session: AppSession) : ViewModel() {
     private val isOffline by session::isOffline
     private val installedAddons = session.installedAddons
+    private val kinds = session.kinds
     private val tmdbMasterEnabled by settings::tmdbMasterEnabled
     private val tmdbArtworkEnabled by settings::tmdbArtworkEnabled
     private val mdblistMasterEnabled by settings::mdblistMasterEnabled
@@ -47,12 +48,25 @@ class DetailsViewModel(private val storage: PovaStorage, private val settings: S
     /** Whether [art] can come at all. */
     val usesArt: Boolean get() = !isOffline && settings.tmdbMasterEnabled && settings.tmdbArtworkEnabled && storage.getString("daily_token", "").isNotBlank()
 
+    /** True until TMDB was asked everything that the page knows. A logo may still come. */
+    var isLookingForArt by mutableStateOf(false)
+        private set
+    private val knownArt = session.knownArt
+    init { com.pova.ui.PovaApp.scope.launch { knownArt.warm() } }
+
     /** Not waited for long: the page shows what the add-on has, and changes to this with a soft fade. */
-    private suspend fun loadArt(item: CatalogItem, opened: CatalogItem) {
+    private suspend fun loadArt(item: CatalogItem, opened: CatalogItem, context: android.content.Context) {
         val found = kotlinx.coroutines.withTimeoutOrNull(6_000L) { tmdb().art(item) } ?: TitleArt()
+        // What is on the page already stays there. What was found now only adds to it.
+        val before = art.takeIf { selectedDetails == opened } ?: TitleArt()
+        val both = TitleArt(before.wide ?: found.wide, (before.logos + found.logos).distinct(), before.tall ?: found.tall)
+        // The logo is fetched while the page still moves, so that it is there when it is wanted.
+        if (before.logos.isEmpty()) both.logos.firstOrNull()?.let { logo ->
+            runCatching { coil3.SingletonImageLoader.get(context).enqueue(coil3.request.ImageRequest.Builder(context).data(logo).build()) }
+        }
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { knownArt.keep(opened, if (found == TitleArt()) both else found) }
         standsStill()
-        // A later search with more facts does not take away what an earlier one found.
-        if (selectedDetails == opened && (art == null || found != TitleArt())) art = found
+        if (selectedDetails == opened) art = both
     }
     private fun surelyNamed(item: CatalogItem) = item.id.startsWith("tt") || item.id.startsWith("tmdb:") || item.imdbKey != null || item.year.isNotBlank()
 
@@ -87,20 +101,23 @@ class DetailsViewModel(private val storage: PovaStorage, private val settings: S
     }
 
     /** Pages that were open a while ago are there at once. */
-    private class Known(val meta: FullMeta, val at: Long)
+    private class Known(val meta: FullMeta, val at: Long, val from: Any)
+    /** Another add-on that is on can know more. */
+    private fun sources() = installedAddons.filter { it.enabled }.map { it.baseUrl to it.disabledResources }
     private val known = android.util.LruCache<String, Known>(30)
     private fun keyOf(item: CatalogItem) = "${item.addonBaseUrl}:${item.type}:${item.id}"
     private fun FullMeta.saysSomething() = item.description.isNotBlank() || episodes.isNotEmpty()
-    private fun knownMeta(item: CatalogItem) = known.get(keyOf(item))?.takeIf { android.os.SystemClock.elapsedRealtime() - it.at < KNOWN_MS }?.meta
+    private fun knownMeta(item: CatalogItem) = known.get(keyOf(item))?.takeIf { android.os.SystemClock.elapsedRealtime() - it.at < KNOWN_MS && it.from == sources() }?.meta
         // How far somebody watched is not a fact about the title: that always comes from now.
         ?.let { it.copy(item = it.item.copy(positionMs = item.positionMs, durationMs = item.durationMs, lastEpisodeId = item.lastEpisodeId, lastEpisodeLabel = item.lastEpisodeLabel)) }
 
     /** After the cache was cleared, pages are asked for anew too. */
-    fun forgetPages() = known.evictAll()
+    fun forgetPages() { known.evictAll(); knownArt.forget() }
 
     fun openDetails(item: CatalogItem) {
         extras = TitleExtras()
-        art = null
+        art = if (usesArt) knownArt.of(item) else null
+        isLookingForArt = usesArt
         stills.clear()
         openedAt = android.os.SystemClock.uptimeMillis()
         selectedDetails = item
@@ -114,15 +131,20 @@ class DetailsViewModel(private val storage: PovaStorage, private val settings: S
         if (before != null) {
             detailsMeta = before
             isLoadingDetails = false
-            if (usesArt) loadArt(if (surelyNamed(opened)) withImdb(opened) else before.item, opened) else art = TitleArt()
+            if (!usesArt) art = TitleArt() else {
+                if (surelyNamed(opened)) loadArt(withImdb(opened), opened, context)
+                if (art == null || art == TitleArt()) loadArt(before.item, opened, context)
+            }
+            if (selectedDetails == opened) isLookingForArt = false
             return
         }
         isLoadingDetails = true
+        val asked = sources()
         try {
             val item = if (isOffline) opened else withImdb(opened)
             var metaResolved = false
             kotlinx.coroutines.coroutineScope {
-                if (usesArt) launch { loadArt(item, opened) } else art = TitleArt()
+                val looking = if (usesArt) launch { loadArt(item, opened, context) } else { art = TitleArt(); null }
                 // Fast parallel Cinemeta header metadata so year/runtime/status/rating/genres appear immediately
                 if (!isOffline) {
                     launch {
@@ -143,9 +165,40 @@ class DetailsViewModel(private val storage: PovaStorage, private val settings: S
                         }
                     }
                 }
+                // What the lists and the quick look knew stays where the add-on says nothing.
+                fun joined(raw: FullMeta): FullMeta {
+                    val prior = detailsMeta?.item
+                    return raw.copy(
+                        item = raw.item.copy(
+                            backgroundUrl = item.backgroundUrl?.takeIf { it.startsWith("http") && it != item.posterUrl }
+                                ?: prior?.backgroundUrl?.takeIf { it.startsWith("http") && it != item.posterUrl }
+                                ?: raw.item.backgroundUrl,
+                            logoUrl = item.logoUrl?.takeIf { it.startsWith("http") && it != item.posterUrl }
+                                ?: prior?.logoUrl?.takeIf { it.startsWith("http") && it != item.posterUrl }
+                                ?: raw.item.logoUrl,
+                            description = raw.item.description.ifBlank { item.description.ifBlank { prior?.description.orEmpty() } },
+                            rating = raw.item.rating.ifBlank { item.rating.ifBlank { prior?.rating.orEmpty() } },
+                            addonName = when {
+                                raw.item.rating.isNotBlank() -> raw.item.addonName
+                                item.rating.isNotBlank() -> item.addonName
+                                !prior?.rating.isNullOrBlank() -> prior!!.addonName
+                                else -> raw.item.addonName
+                            },
+                            status = raw.item.status.ifBlank { item.status.ifBlank { prior?.status.orEmpty() } },
+                            runtime = raw.item.runtime.ifBlank { item.runtime.ifBlank { prior?.runtime.orEmpty() } },
+                            certification = raw.item.certification.ifBlank { item.certification.ifBlank { prior?.certification.orEmpty() } },
+                            year = raw.item.year.ifBlank { item.year.ifBlank { prior?.year.orEmpty() } },
+                            genres = raw.item.genres.ifEmpty { item.genres.ifEmpty { prior?.genres.orEmpty() } },
+                        ),
+                    )
+                }
                 val raw = try {
                     kotlinx.coroutines.withTimeoutOrNull(9000L) {
-                        AddonRepository.fetchMeta(installedAddons, item)
+                        AddonRepository.fetchMeta(installedAddons, item) { own ->
+                            // The page does not wait for the other add-ons.
+                            standsStill()
+                            if (selectedDetails == opened) { metaResolved = true; detailsMeta = joined(own) }
+                        }
                     }
                 } catch (cancel: kotlinx.coroutines.CancellationException) {
                     throw cancel
@@ -156,29 +209,8 @@ class DetailsViewModel(private val storage: PovaStorage, private val settings: S
                 metaResolved = true
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 if (selectedDetails != opened) return@coroutineScope
-                val prior = detailsMeta?.item
-                val fetched = raw.copy(
-                    item = raw.item.copy(
-                        backgroundUrl = item.backgroundUrl?.takeIf { it.startsWith("http") && it != item.posterUrl }
-                            ?: prior?.backgroundUrl?.takeIf { it.startsWith("http") && it != item.posterUrl }
-                            ?: raw.item.backgroundUrl,
-                        logoUrl = item.logoUrl?.takeIf { it.startsWith("http") && it != item.posterUrl }
-                            ?: prior?.logoUrl?.takeIf { it.startsWith("http") && it != item.posterUrl }
-                            ?: raw.item.logoUrl,
-                        rating = raw.item.rating.ifBlank { item.rating.ifBlank { prior?.rating.orEmpty() } },
-                        addonName = when {
-                            raw.item.rating.isNotBlank() -> raw.item.addonName
-                            item.rating.isNotBlank() -> item.addonName
-                            !prior?.rating.isNullOrBlank() -> prior!!.addonName
-                            else -> raw.item.addonName
-                        },
-                        status = raw.item.status.ifBlank { item.status.ifBlank { prior?.status.orEmpty() } },
-                        runtime = raw.item.runtime.ifBlank { item.runtime.ifBlank { prior?.runtime.orEmpty() } },
-                        certification = raw.item.certification.ifBlank { item.certification.ifBlank { prior?.certification.orEmpty() } },
-                        year = raw.item.year.ifBlank { item.year.ifBlank { prior?.year.orEmpty() } },
-                        genres = raw.item.genres.ifEmpty { item.genres.ifEmpty { prior?.genres.orEmpty() } },
-                    ),
-                )
+                val fetched = joined(raw)
+                kinds.learnFromPage(opened, raw)
                 detailsMeta = fetched
                 if (!isOffline && (fetched.episodes.isEmpty() || fetched.item.description.isBlank() ||
                         fetched.castMembers.isEmpty() || fetched.trailers.isEmpty() || fetched.item.logoUrl.isNullOrBlank())) {
@@ -204,9 +236,13 @@ class DetailsViewModel(private val storage: PovaStorage, private val settings: S
                     }
                 }
                 val full = detailsMeta?.takeIf { selectedDetails == opened }
-                // The add-on gave the year, so the title can now be told from others with its name.
-                if (full != null && !surelyNamed(item) && surelyNamed(full.item)) {
-                    if (usesArt) launch { loadArt(full.item, opened) }
+                // The page tells more than the list: the year, the number, the full name. Now the title may be found that was not before.
+                if (full != null && surelyNamed(full.item)) {
+                    if (usesArt) launch {
+                        // Only what came with nothing is asked again.
+                        if (surelyNamed(item)) looking?.join()
+                        if (art == null || art == TitleArt()) loadArt(full.item, opened, context)
+                    }
                     if (tmdbMasterEnabled && (full.item.description.isBlank() || full.item.genres.isEmpty())) {
                         val more = kotlinx.coroutines.withTimeoutOrNull(4_000L) { CinemetaEnricher.enrichHero(context, full.item, storage.getString("daily_token", ""), "", tmdbArtworkEnabled, now = true) }
                         if (more != null && selectedDetails == opened) detailsMeta = full.copy(item = more.copy(type = full.item.type))
@@ -215,9 +251,10 @@ class DetailsViewModel(private val storage: PovaStorage, private val settings: S
                 // Pictures may still come. They do not keep the page loading.
                 if (selectedDetails == opened) isLoadingDetails = false
             }
-            detailsMeta?.takeIf { selectedDetails == opened && !isOffline && it.saysSomething() }?.let { known.put(keyOf(opened), Known(it, android.os.SystemClock.elapsedRealtime())) }
+            if (selectedDetails == opened) isLookingForArt = false
+            detailsMeta?.takeIf { selectedDetails == opened && !isOffline && it.saysSomething() }?.let { known.put(keyOf(opened), Known(it, android.os.SystemClock.elapsedRealtime(), asked)) }
         } finally {
-            if (selectedDetails == opened) isLoadingDetails = false
+            if (selectedDetails == opened) { isLoadingDetails = false; isLookingForArt = false }
         }
     }
 

@@ -4,7 +4,10 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,7 +30,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -165,10 +174,11 @@ fun Modifier.panel(): Modifier = pane(PovaShape.card)
 
 /**
  * One choice out of a few, in the dock's track. All parts are equally wide, or, with [byWords], as wide as their word
- * with the same space on both sides of each.
+ * with the same space on both sides of each. With [onPass] a finger can slide along it as along the dock: the choice follows
+ * the finger, [onPass] is called at every part it comes to, and only letting go chooses.
  */
 @Composable
-fun <T> SegmentTrack(options: List<T>, selected: T, label: (T) -> String, modifier: Modifier = Modifier, textSize: androidx.compose.ui.unit.TextUnit = PovaTextSize.body, byWords: Boolean = false, onSelect: (T) -> Unit) {
+fun <T> SegmentTrack(options: List<T>, selected: T, label: (T) -> String, modifier: Modifier = Modifier, textSize: androidx.compose.ui.unit.TextUnit = PovaTextSize.body, byWords: Boolean = false, onPass: (() -> Unit)? = null, onSelect: (T) -> Unit) {
     val track = modifier
         .fillMaxWidth()
         .clip(CircleShape)
@@ -194,19 +204,69 @@ fun <T> SegmentTrack(options: List<T>, selected: T, label: (T) -> String, modifi
             size to found
         }
         val air = (room - widths.sum()) / options.size
+        if (onPass != null) {
+            SlidingTrack(options, selected, label, size.sp, widths.map { (it + air).coerceAtLeast(1f) }, onPass, onSelect)
+            return@BoxWithConstraints
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(PovaSpace.hair)) {
             options.forEachIndexed { i, it -> Segment(label(it), it == selected, size.sp, Modifier.weight((widths[i] + air).coerceAtLeast(1f))) { onSelect(it) } }
         }
     }
 }
 
+/** The parts of a track with one pill that glides between them. */
 @Composable
-private fun Segment(word: String, active: Boolean, textSize: androidx.compose.ui.unit.TextUnit, modifier: Modifier, onSelect: () -> Unit) {
+private fun <T> androidx.compose.foundation.layout.BoxScope.SlidingTrack(
+    options: List<T>, selected: T, label: (T) -> String, textSize: androidx.compose.ui.unit.TextUnit, widths: List<Float>, onPass: () -> Unit, onSelect: (T) -> Unit,
+) {
+    val gap = with(androidx.compose.ui.platform.LocalDensity.current) { PovaSpace.hair.toPx() }
+    val starts = remember(widths, gap) { widths.runningFold(0f) { at, wide -> at + wide + gap } }
+    // While a finger slides along, the part below it. The page opens when it lets go.
+    var held by remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
+    val chosen = options.indexOf(selected).coerceAtLeast(0)
+    val shown = (held ?: chosen).coerceIn(options.indices)
+    val glide = spring<Float>(dampingRatio = 0.78f, stiffness = 340f)
+    val x = animateFloatAsState(starts[shown], glide, label = "track_x")
+    val wide = animateFloatAsState(widths[shown], glide, label = "track_w")
+    val grown = animateFloatAsState(if (held != null) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 420f), label = "track_held")
+    val now by rememberUpdatedState(chosen)
+    val passed by rememberUpdatedState(onPass)
+    val choose by rememberUpdatedState(onSelect)
+    // The moving values are read only while placing and drawing, so no part is built anew for a step of the way.
+    Box(
+        Modifier.matchParentSize().layout { measurable, limits ->
+            val pill = measurable.measure(limits.copy(minWidth = wide.value.toInt().coerceAtLeast(0), maxWidth = wide.value.toInt().coerceAtLeast(0)))
+            layout(limits.maxWidth, pill.height) { pill.place(x.value.toInt(), 0) }
+        }.graphicsLayer { scaleX = 1f + 0.03f * grown.value; scaleY = 1f + 0.06f * grown.value }.clip(CircleShape).accentFill(),
+    )
+    Row(
+        Modifier.pointerInput(options, starts) {
+            val slack = 44.dp.toPx()
+            detectDragGestures(
+                onDragCancel = { held = null },
+                onDragEnd = { val part = held; held = null; if (part != null && part != now) choose(options[part]) },
+            ) { change, _ ->
+                change.consume()
+                val at = change.position
+                // Off the track means never mind.
+                val part = if (at.y < -slack || at.y > this.size.height + slack) null else (options.lastIndex downTo 0).firstOrNull { at.x >= starts[it] } ?: 0
+                if (part != null && part != (held ?: now)) passed()
+                held = part
+            }
+        },
+        Arrangement.spacedBy(PovaSpace.hair),
+    ) {
+        options.forEachIndexed { i, it -> Segment(label(it), i == shown, textSize, Modifier.weight(widths[i]), filled = false) { onSelect(it) } }
+    }
+}
+
+@Composable
+private fun Segment(word: String, active: Boolean, textSize: androidx.compose.ui.unit.TextUnit, modifier: Modifier, filled: Boolean = true, onSelect: () -> Unit) {
     val c = LocalPovaColors.current
     Box(
         modifier
             .clip(CircleShape)
-            .then(if (active) Modifier.accentFill() else Modifier)
+            .then(if (active && filled) Modifier.accentFill() else Modifier)
             .selectable(active, role = Role.Tab, onClick = onSelect)
             .padding(vertical = PovaSpace.snug),
         contentAlignment = Alignment.Center,

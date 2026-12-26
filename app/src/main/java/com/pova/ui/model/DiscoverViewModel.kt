@@ -23,10 +23,12 @@ import com.pova.ui.data.Work
 import com.pova.ui.data.decodeUpcoming
 import com.pova.ui.data.encodeUpcoming
 import com.pova.ui.data.episodesOf
+import com.pova.ui.data.hasName
 import com.pova.ui.data.isShow
 import com.pova.ui.data.loadUpcoming
 import com.pova.ui.data.pickOne
 import com.pova.ui.data.runtimeMinutes
+import com.pova.ui.data.tellsShow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -83,8 +85,8 @@ class DiscoverViewModel(private val storage: PovaStorage, private val session: A
     /** Films nobody finished yet. Many add-ons call theirs "other", so the label alone does not decide. A film that several add-ons have is there once. */
     private fun films(candidates: List<CatalogItem>, watched: Set<String>): List<CatalogItem> {
         val all = candidates.distinctBy(::key)
-        val shelves = Shelves(all)
-        return com.pova.ui.data.mergeTitles(all.filter { shelves.of(it) == Shelf.MOVIE }).filter { film -> (listOf(film) + film.alternatives).none { key(it) in watched } }
+        val shelves = Shelves(all, session.kinds::isShow)
+        return com.pova.ui.data.mergeTitles(all.filter { shelves.of(it) in setOf(Shelf.MOVIE, Shelf.UNSURE) }).filter { film -> (listOf(film) + film.alternatives).none { key(it) in watched } }
     }
     private fun withGenres(item: CatalogItem) = if (item.genres.isNotEmpty()) item else item.copy(genres = genres[key(item)].orEmpty())
 
@@ -185,6 +187,48 @@ class DiscoverViewModel(private val storage: PovaStorage, private val session: A
         }
     }
 
+    // Films or shows
+    var isSorting by mutableStateOf(false)
+        private set
+
+    /** Asks about titles whose add-on says neither film nor show: first the add-on's own page, then the name. Ends when the caller does. */
+    suspend fun sortOut(unsure: List<CatalogItem>) {
+        val open = unsure.filterNot(session.kinds::wasAsked).take(MOST_SORTED)
+        if (open.isEmpty() || session.isOffline) return
+        val token = if (storage.getBool("tmdb_master_on", true)) storage.getString("daily_token", "") else ""
+        val fresh = java.util.concurrent.atomic.AtomicInteger()
+        isSorting = true
+        try {
+            withContext(Work.heavy) {
+                coroutineScope {
+                    val telling = launch { while (true) { kotlinx.coroutines.delay(SORTED_MS); if (fresh.getAndSet(0) > 0) session.kinds.tell() } }
+                    val permits = Semaphore(4)
+                    coroutineScope {
+                        open.forEach { item -> launch { permits.withPermit {
+                            val show = try { withTimeoutOrNull(9_000L) { kindOf(item, token) } } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+                            session.kinds.learn(item, show)
+                            fresh.incrementAndGet()
+                        } } }
+                    }
+                    telling.cancel()
+                }
+            }
+        } finally {
+            if (fresh.get() > 0) session.kinds.tell()
+            isSorting = false
+        }
+    }
+
+    private suspend fun kindOf(item: CatalogItem, token: String): Boolean? {
+        val own = session.installedAddons.filter { it.enabled && it.baseUrl == item.addonBaseUrl && it.supportsResource("meta") }
+        val page = if (own.isEmpty()) null else AddonRepository.fetchMeta(own, item)
+        page?.tellsShow()?.let { return it }
+        val told = page?.item?.let { item.copy(title = it.title, year = it.year.ifBlank { item.year }, imdbKey = it.imdbKey ?: item.imdbKey) } ?: item
+        if (told.hasName) CinemetaEnricher.isShowByName(told, token)?.let { return it }
+        // The add-on knows the title and has no episodes for it.
+        return if (page != null && page.item.description.isNotBlank() && page.episodes.size <= 1) false else null
+    }
+
     // Coming soon
     val upcoming = mutableStateListOf<ComingUp>().apply { addAll(decodeUpcoming(storage.getString(UPCOMING, ""))) }
     var isLoadingUpcoming by mutableStateOf(false)
@@ -222,6 +266,8 @@ class DiscoverViewModel(private val storage: PovaStorage, private val session: A
 
     private companion object {
         const val BATCH_MS = 700L
+        const val SORTED_MS = 1_500L
+        const val MOST_SORTED = 200
         const val LENGTHS = "film_lengths"
         const val GENRES = "film_genres"
         const val UPCOMING = "upcoming_json"

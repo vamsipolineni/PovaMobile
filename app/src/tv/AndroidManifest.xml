@@ -15,6 +15,13 @@
     <uses-feature android:name="android.software.leanback" android:required="true" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
+    <!-- Lets pova see whether the phone has a speech window of its own. No microphone permission is needed. -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+    </queries>
+
     <application
         android:banner="@drawable/tv_banner"
         android:name=".PovaApp"

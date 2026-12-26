@@ -53,6 +53,12 @@ class OnlineRowsTest {
         assertTrue(art.wide!!.endsWith("/plain.jpg"))
         assertEquals(listOf("en.png", "te.png"), art.logos.map { it.substringAfterLast('/') })
         assertEquals("Without a key nothing is asked", TitleArt(), Tmdb("", base).art(film))
+        // A new title often has only a drawn logo, and a clean poster but no clean wide picture.
+        answers["movie/20?"] = """{"id":20,"original_language":"hi","images":{"backdrops":[{"file_path":"/named.jpg","iso_639_1":"hi"}],
+            "posters":[{"file_path":"/printed.jpg","iso_639_1":"hi","vote_average":9.0},{"file_path":"/tall.jpg","iso_639_1":null}],"logos":[{"file_path":"/hi.svg","iso_639_1":"hi"}]}}"""
+        val fresh = Tmdb("other", base).art(film)
+        assertEquals(TitleArt(null, listOf("https://image.tmdb.org/t/p/w500/hi.png"), "https://image.tmdb.org/t/p/w780/tall.jpg"), fresh)
+        assertTrue(fresh.isClean("https://image.tmdb.org/t/p/original/tall.jpg") && !fresh.isClean("https://image.tmdb.org/t/p/w1280/named.jpg"))
         assertEquals("A channel is no film", TitleArt(), tmdb.art(film.copy(type = "tv")))
     }
 

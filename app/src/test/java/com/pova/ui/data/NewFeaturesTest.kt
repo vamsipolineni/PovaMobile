@@ -85,6 +85,13 @@ class NewFeaturesTest {
         assertNull(pickOne(listOf(seen), emptyList(), emptyList(), setOf("movie:seen")))
     }
 
+    /** Some add-ons send titles without a name that can be seen, or without a picture. */
+    @Test fun aPickHasANameAndAPicture() {
+        val good = film("good").copy(posterUrl = "https://p.test/a.jpg")
+        val nameless = film("none").copy(title = "\u200b ", posterUrl = "https://p.test/b.jpg")
+        repeat(20) { assertEquals("good", pickOne(listOf(nameless, film("bare").copy(posterUrl = null, backgroundUrl = null), good), emptyList(), emptyList(), emptySet(), random = Random(it))?.item?.id) }
+    }
+
     /** Many add-ons call their films "other". Channels and podcasts are still nothing for tonight. */
     @Test fun aFilmCalledOtherCanBePicked() {
         val other = film("king").copy(type = "other")

@@ -248,6 +248,40 @@ object CinemetaEnricher {
         }
     }
 
+    /** Whether a title is a show, by its name. Null when both a film and a show, or nothing, have that name. */
+    suspend fun isShowByName(item: CatalogItem, token: String): Boolean? = withContext(Dispatchers.IO) {
+        atTmdb(item, token)?.let { return@withContext it.first == "tv" }
+        val name = cleanTitleAndYear(item.title).first
+        val plain = normalize(name)
+        val year = yearOf(item)
+        // One word alone is the name of many titles, and this catalog does not know them all.
+        if (plain.length < 2 || (year == null && ' ' !in plain)) return@withContext null
+        val encoded = URLEncoder.encode(name, "UTF-8").replace("+", "%20")
+        val kinds = listOf("movie", "series").filter { type ->
+            val metas = getJson("$base/catalog/$type/top/search=$encoded.json")?.optJSONArray("metas") ?: return@withContext null
+            (0 until metas.length()).mapNotNull { metas.optJSONObject(it) }.any { found ->
+                val came = found.optString("releaseInfo", found.optString("year", "")).take(4).toIntOrNull()
+                normalize(found.optString("name")) == plain && (year == null || came == null || kotlin.math.abs(came - year) <= 1 || (type == "series" && came <= year))
+            }
+        }
+        kinds.singleOrNull()?.let { it == "series" }
+    }
+
+    /** The IMDb number of a title whose add-on does not give one. With its type. Null unless it is sure which title is meant. */
+    suspend fun sureNumber(context: Context, item: CatalogItem): Pair<String, String?>? {
+        if (item.isLive) return null
+        enrichItem(context, item, now = true)
+        return withContext(Dispatchers.IO) { readCache(context, cacheKey(item))?.let { found -> found.imdbId?.let { it to found.type } } }
+    }
+
+    /** Whether a number belongs to a show, and its genres. Null when that is not sure. */
+    suspend fun factsOf(number: String): Pair<Boolean, List<String>>? = withContext(Dispatchers.IO) {
+        listOf("movie", "series").mapNotNull { type ->
+            meta(type, number)?.takeIf { it.optString("name").isNotBlank() && it.optString("type", type) == type }
+                ?.let { (type == "series") to it.optJSONArray("genres").toStringList().ifEmpty { it.optJSONArray("genre").toStringList() } }
+        }.singleOrNull()
+    }
+
     private val heroCache = android.util.LruCache<String, JSONObject>(32)
 
     private val tmdbGenres = mapOf(
@@ -326,7 +360,7 @@ object CinemetaEnricher {
         if (tmdbId > 0L && (needImages || needDetails)) {
             val detKey = "$mediaType/$tmdbId"
             val det = tmdbDetailCache.get(detKey) ?: run {
-                Online.json("$tmdbBase/$mediaType/$tmdbId?append_to_response=images&include_image_language=en,null", token)
+                Online.json("$tmdbBase/$mediaType/$tmdbId?append_to_response=images&include_image_language=${Tmdb.ART_LANGUAGES}", token)
                     ?.also { tmdbDetailCache.put(detKey, it) }
             }
             if (det != null) {
@@ -337,22 +371,11 @@ object CinemetaEnricher {
                 statusText = det.optString("status", "").trim().takeIf { it != "null" }.orEmpty()
                 val imgRoot = det.optJSONObject("images")
                 if (imgRoot != null) {
-                    // Prefer top-rated English (or null-lang) transparent PNG logo
-                    val logos = imgRoot.optJSONArray("logos")
-                    if (logos != null) {
-                        var bestLogoScore = -1.0
-                        for (i in 0 until logos.length()) {
-                            val l = logos.optJSONObject(i) ?: continue
-                            val path = l.optString("file_path")
-                            if (!path.startsWith("/") || path.endsWith(".svg", true)) continue
-                            val lang = l.optString("iso_639_1", "")
-                            val score = l.optDouble("vote_average", 0.0) + if (lang == "en") 5.0 else 0.0
-                            if (score > bestLogoScore) {
-                                bestLogoScore = score
-                                logoUrl = "https://image.tmdb.org/t/p/w500$path"
-                            }
-                        }
-                    }
+                    // English first, then the title's own language, then one without a language.
+                    val own = det.optString("original_language")
+                    fun language(picture: JSONObject) = if (picture.isNull("iso_639_1")) "" else picture.optString("iso_639_1")
+                    val drawn = imgRoot.optJSONArray("logos").objects().sortedByDescending { it.optDouble("vote_average", 0.0) }
+                    logoUrl = listOf("en", own, "").distinct().firstNotNullOfOrNull { wanted -> Tmdb.logoPath(drawn.filter { language(it) == wanted }) }?.let { "https://image.tmdb.org/t/p/w500$it" }
                     // Prefer top-rated textless backdrop (iso_639_1 == null)
                     val backs = imgRoot.optJSONArray("backdrops")
                     if (backs != null) {
@@ -360,7 +383,7 @@ object CinemetaEnricher {
                         for (i in 0 until backs.length()) {
                             val b = backs.optJSONObject(i) ?: continue
                             val path = b.optString("file_path")
-                            if (!path.startsWith("/")) continue
+                            if (!path.startsWith("/") || language(b) !in listOf("en", own, "")) continue
                             val isTextless = b.isNull("iso_639_1") || b.optString("iso_639_1", "").isBlank() || b.optString("iso_639_1") == "null"
                             val score = b.optDouble("vote_average", 0.0) + if (isTextless) 10.0 else 0.0
                             if (score > bestBackScore) {

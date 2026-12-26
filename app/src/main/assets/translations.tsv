@@ -137,11 +137,6 @@ Default	डिफ़ॉल्ट	డిఫాల్ట్
 Saved	सहेजे गए	సేవ్ చేసినవి
 Lists	सूचियाँ	జాబితాలు
 Upcoming	आने वाले	రాబోయేవి
-Trakt is connected	Trakt जुड़ गया	Trakt కనెక్ట్ అయింది
-Couldn't reach Trakt. Check the key and your connection.	Trakt से संपर्क नहीं हुआ। कुंजी और कनेक्शन जाँचें।	Traktను చేరుకోలేకపోయాం. కీ, కనెక్షన్ సరిచూడండి.
-Trakt is disconnected	Trakt हटा दिया गया	Trakt డిస్‌కనెక్ట్ అయింది
-Trakt is up to date	Trakt अप टू डेट है	Trakt అప్‌డేట్‌గా ఉంది
-Couldn't sync with Trakt. Try again later.	Trakt से सिंक नहीं हुआ। बाद में कोशिश करें।	Traktతో సింక్ కాలేదు. తర్వాత ప్రయత్నించండి.
 You're offline	आप ऑफ़लाइन हैं	మీరు ఆఫ్‌లైన్‌లో ఉన్నారు
 No newer stable or beta release (v{0})	कोई नया वर्शन नहीं है (v{0})	కొత్త వెర్షన్ లేదు (v{0})
 You're on the latest version (v{0})	आपके पास सबसे नया वर्शन है (v{0})	మీ వద్ద తాజా వెర్షన్ ఉంది (v{0})
@@ -198,8 +193,6 @@ Off	बंद	ఆఫ్
 On	चालू	ఆన్
 Import VTT / SRT	VTT / SRT जोड़ें	VTT / SRT దిగుమతి చేయండి
 Searching…	खोज रहे हैं…	వెతుకుతోంది…
-Search online subtitles	ऑनलाइन सबटाइटल खोजें	ఆన్‌లైన్ సబ్‌టైటిల్స్ వెతకండి
-No HTTPS subtitles found from enabled providers.	चालू ऐड-ऑन से कोई सबटाइटल नहीं मिला।	ఆన్‌లో ఉన్న యాడ్-ఆన్‌ల నుండి సబ్‌టైటిల్స్ దొరకలేదు.
 Online	ऑनलाइन	ఆన్‌లైన్
 Colour	रंग	రంగు
 White	सफ़ेद	తెలుపు
@@ -287,8 +280,10 @@ Nothing fits yet	अभी कुछ नहीं मिला	ఇంకా ఏ�
 Try another mood or more time. Films come from the rows on Home and from your saved titles.	दूसरा मूड या ज़्यादा समय चुनें। फ़िल्में होम की पंक्तियों और आपके सहेजे टाइटल से आती हैं।	మరో మూడ్ లేదా ఎక్కువ సమయం ఎంచుకోండి. సినిమాలు హోమ్ వరుసల నుండి, మీరు సేవ్ చేసినవాటి నుండి వస్తాయి.
 Couldn't load Home content. Check your Wi-Fi or mobile data and try again.	होम लोड नहीं हुआ। Wi-Fi या मोबाइल डेटा जाँचकर फिर कोशिश करें।	హోమ్ లోడ్ కాలేదు. Wi-Fi లేదా మొబైల్ డేటా సరిచూసి మళ్లీ ప్రయత్నించండి.
 Retry Connection	फिर से जोड़ें	మళ్లీ కనెక్ట్ చేయండి
-No Sources Available	कोई स्रोत नहीं है	సోర్స్‌లు లేవు
-No addons are added yet. Add a source in Sources & Catalogs to start browsing movies and shows.	अभी कोई ऐड-ऑन नहीं है। फ़िल्में और सीरीज़ देखने के लिए 'स्रोत और कैटलॉग' में स्रोत जोड़ें।	ఇంకా యాడ్-ఆన్‌లు లేవు. సినిమాలు, సిరీస్‌లు చూడటానికి 'సోర్స్‌లు, కేటలాగ్‌లు'లో సోర్స్ జోడించండి.
+No add-ons yet	अभी कोई ऐड-ऑन नहीं है	ఇంకా యాడ్-ఆన్‌లు లేవు
+Add one in Settings, under Sources, to see films and series here.	यहाँ फ़िल्में और सीरीज़ देखने के लिए सेटिंग में, स्रोत के अंदर, एक ऐड-ऑन जोड़ें।	ఇక్కడ సినిమాలు, సిరీస్‌లు చూడటానికి సెట్టింగ్‌లలో, సోర్స్‌ల కింద, ఒక యాడ్-ఆన్ జోడించండి.
+Your add-ons are switched off	आपके ऐड-ऑन बंद हैं	మీ యాడ్-ఆన్‌లు ఆఫ్‌లో ఉన్నాయి
+Switch one on in Settings, under Sources, and its films come back.	सेटिंग में, स्रोत के अंदर, कोई एक चालू करें, और उसकी फ़िल्में वापस आ जाएँगी।	సెట్టింగ్‌లలో, సోర్స్‌ల కింద, ఒకదాన్ని ఆన్ చేయండి, దాని సినిమాలు తిరిగి వస్తాయి.
 No Content Returned	कोई सामग्री नहीं मिली	కంటెంట్ రాలేదు
 No Home catalogs selected	होम के लिए कोई कैटलॉग नहीं चुना	హోమ్ కోసం కేటలాగ్‌లు ఎంచుకోలేదు
 Enable Catalog and choose rows in Settings → Sources & Catalogs.	सेटिंग → स्रोत और कैटलॉग में कैटलॉग चालू करके पंक्तियाँ चुनें।	సెట్టింగ్‌లు → సోర్స్‌లు, కేటలాగ్‌లలో కేటలాగ్ ఆన్ చేసి వరుసలు ఎంచుకోండి.
@@ -458,13 +453,11 @@ Syncing…	सिंक हो रहा है…	సింక్ అవుత�
 Sync now	अभी सिंक करें	ఇప్పుడే సింక్ చేయండి
 Disconnect	हटाएँ	డిస్‌కనెక్ట్ చేయండి
 Code copied	कोड कॉपी हुआ	కోడ్ కాపీ అయింది
-Open Trakt	Trakt खोलें	Trakt తెరవండి
 No browser found	कोई ब्राउज़र नहीं मिला	బ్రౌజర్ దొరకలేదు
 Connecting…	जोड़ रहे हैं…	కనెక్ట్ అవుతోంది…
-Connect Trakt	Trakt जोड़ें	Trakt కనెక్ట్ చేయండి
 A key is saved. Enter a new one to replace it.	कुंजी सहेजी हुई है। बदलने के लिए नई डालें।	కీ సేవ్ అయి ఉంది. మార్చడానికి కొత్తది ఇవ్వండి.
 Client ID	क्लाइंट ID	క్లయింట్ ID
-Client secret	क्लाइंट सीक्रेट	క్లయింట్ సీక్రెట్
+Client secret (older apps only)	क्लाइंट सीक्रेट (सिर्फ़ पुराने ऐप)	క్లయింట్ సీక్రెట్ (పాత యాప్‌లకు మాత్రమే)
 Save key	कुंजी सहेजें	కీ సేవ్ చేయండి
 Nothing to look back on yet	अभी दिखाने को कुछ नहीं है	చూపడానికి ఇంకా ఏమీ లేదు
 Watch something, and your hours, genres and favourites will collect here.	कुछ देखें, आपके घंटे, शैलियाँ और पसंदीदा यहाँ जुड़ते जाएँगे।	ఏదైనా చూడండి, మీ గంటలు, జానర్‌లు, ఇష్టమైనవి ఇక్కడ చేరతాయి.
@@ -599,12 +592,9 @@ PIN is set	PIN सेट है	PIN సెట్ అయింది
 Change it	बदलें	మార్చండి
 Colour {0}	रंग {0}	రంగు {0}
 Edit {0}	{0} बदलें	{0} మార్చండి
-Left or right to change	बदलने के लिए बाएँ या दाएँ	మార్చడానికి ఎడమ లేదా కుడి
 Name	नाम	పేరు
 only titles for children	सिर्फ़ बच्चों के शीर्षक	పిల్లల టైటిల్స్ మాత్రమే
 PIN for grown-ups	बड़ों के लिए PIN	పెద్దల కోసం PIN
-Start watching	देखना शुरू करें	చూడటం మొదలుపెట్టండి
-Swipe to change	बदलने के लिए स्वाइप करें	మార్చడానికి స్వైప్ చేయండి
 They only show titles made for children. Leaving one needs your PIN. Hold a poster in your own profile to allow a title for kids.	इनमें सिर्फ़ बच्चों के लिए बने शीर्षक दिखते हैं। बाहर आने के लिए आपका PIN चाहिए। किसी शीर्षक की बच्चों को अनुमति देने के लिए अपनी प्रोफ़ाइल में पोस्टर दबाए रखें।	వీటిలో పిల్లల కోసం తీసిన టైటిల్స్ మాత్రమే కనిపిస్తాయి. బయటకు రావడానికి మీ PIN కావాలి. ఒక టైటిల్‌ను పిల్లలకు అనుమతించడానికి మీ ప్రొఫైల్‌లో పోస్టర్‌ను నొక్కి పట్టుకోండి.
 Watching now	अभी देख रहे हैं	ఇప్పుడు చూస్తున్నారు
 1 add-on on	1 ऐड-ऑन चालू	1 యాడ్-ఆన్ ఆన్
@@ -692,17 +682,13 @@ All your watching in one place	आपका देखा हुआ सब कु
 Copy code	कोड कॉपी करें	కోడ్ కాపీ చేయండి
 First, your free key	पहले, आपकी मुफ़्त की	ముందు, మీ ఉచిత కీ
 Your key	आपकी की	మీ కీ
-Kept the same as your watchlist	आपकी वॉचलिस्ट जैसा रखा जाता है	మీ వాచ్‌లిస్ట్‌తో సమానంగా ఉంటుంది
-Make a free app at trakt.tv/oauth/applications, with urn:ietf:wg:oauth:2.0:oob as its redirect address, then copy its two codes here.	trakt.tv/oauth/applications पर मुफ़्त ऐप बनाएँ, रीडायरेक्ट पता urn:ietf:wg:oauth:2.0:oob रखें, फिर उसके दोनों कोड यहाँ कॉपी करें।	trakt.tv/oauth/applicationsలో ఉచిత యాప్ చేయండి, రీడైరెక్ట్ చిరునామాగా urn:ietf:wg:oauth:2.0:oob ఇవ్వండి, తర్వాత దాని రెండు కోడ్‌లను ఇక్కడ కాపీ చేయండి.
+Make a free app at app.trakt.tv/settings/apps/api, with urn:ietf:wg:oauth:2.0:oob as its redirect address, then copy its Client ID here. New apps have no secret.	app.trakt.tv/settings/apps/api पर मुफ़्त ऐप बनाएँ, रीडायरेक्ट पता urn:ietf:wg:oauth:2.0:oob रखें, फिर उसका Client ID यहाँ कॉपी करें। नए ऐप में सीक्रेट नहीं होता।	app.trakt.tv/settings/apps/apiలో ఉచిత యాప్ చేయండి, రీడైరెక్ట్ చిరునామాగా urn:ietf:wg:oauth:2.0:oob ఇవ్వండి, తర్వాత దాని Client IDని ఇక్కడ కాపీ చేయండి. కొత్త యాప్‌లకు సీక్రెట్ ఉండదు.
 On any device, open	किसी भी डिवाइस पर खोलें	ఏ పరికరంలోనైనా తెరవండి
 and type this code	और यह कोड लिखें	ఈ కోడ్ టైప్ చేయండి
-Only titles with an IMDb number can be matched.	सिर्फ़ IMDb नंबर वाले शीर्षक मिलाए जा सकते हैं।	IMDb నంబర్ ఉన్న టైటిల్స్ మాత్రమే సరిపోల్చగలం.
-Other profiles are not sent	दूसरी प्रोफ़ाइलें नहीं भेजी जातीं	ఇతర ప్రొఫైల్‌లు పంపబడవు
-Sent when you finish a title	शीर्षक पूरा देखने पर भेजा जाता है	టైటిల్ పూర్తి చేసినప్పుడు పంపబడుతుంది
+Titles are matched by their IMDb number. If an add-on gives none, pova looks it up.	शीर्षक उनके IMDb नंबर से मिलाए जाते हैं। ऐड-ऑन नंबर न दे, तो pova उसे खोजता है।	టైటిల్స్ వాటి IMDb నంబర్‌తో సరిపోల్చబడతాయి. యాడ్-ఆన్ ఇవ్వకపోతే, pova దాన్ని వెతుకుతుంది.
 The key stays on this device.	की इसी डिवाइस पर रहती है।	కీ ఈ పరికరంలోనే ఉంటుంది.
 This page notices by itself when you are done.	आपका काम पूरा होते ही यह पेज खुद जान लेता है।	మీరు పూర్తి చేయగానే ఈ పేజీకి తెలుస్తుంది.
 Trakt is a free website that remembers what you watched. pova sends what you finish and keeps Saved the same as your watchlist.	Trakt एक मुफ़्त वेबसाइट है जो याद रखती है कि आपने क्या देखा। pova पूरा देखा हुआ भेजता है और सहेजे गए को आपकी वॉचलिस्ट जैसा रखता है।	Trakt మీరు చూసినవి గుర్తుంచుకునే ఉచిత వెబ్‌సైట్. మీరు పూర్తి చేసినవి pova పంపుతుంది, సేవ్ చేసినవాటిని మీ వాచ్‌లిస్ట్‌తో సమానంగా ఉంచుతుంది.
-Used by {0}	{0} इस्तेमाल कर रहे हैं	{0} వాడుతున్నారు
 Counted on this device since this feature was added. Nothing leaves it unless you share the card.	यह सुविधा जुड़ने के बाद से इसी डिवाइस पर गिना गया। कार्ड साझा किए बिना कुछ भी बाहर नहीं जाता।	ఈ ఫీచర్ వచ్చినప్పటి నుంచి ఈ పరికరంలోనే లెక్కించబడింది. మీరు కార్డు పంచుకుంటే తప్ప ఏదీ బయటకు వెళ్లదు.
 Share your year	अपना साल साझा करें	మీ సంవత్సరాన్ని పంచుకోండి
 Paste its https:// or stremio:// address	इसका https:// या stremio:// पता यहाँ पेस्ट करें	దీని https:// లేదా stremio:// చిరునామాను ఇక్కడ పేస్ట్ చేయండి
@@ -771,8 +757,6 @@ Your library	आपकी लाइब्रेरी	మీ లైబ్రర�
 Saved, watched, your lists and your place in each title	सेव किए, देखे हुए, आपकी सूचियाँ और हर शीर्षक में आपकी जगह	సేవ్ చేసినవి, చూసినవి, మీ జాబితాలు, ప్రతి దానిలో మీరు ఆపిన చోటు
 What stays on this device	इस डिवाइस पर क्या रहता है	ఈ పరికరంలోనే ఉండేవి
 Add them once on each device	हर डिवाइस पर इन्हें एक बार जोड़ें	ప్రతి పరికరంలో ఒకసారి జోడించండి
-Private things	निजी चीज़ें	వ్యక్తిగత విషయాలు
-Your own photos, your PIN and your downloads	आपकी अपनी फ़ोटो, आपका PIN और आपके डाउनलोड	మీ సొంత ఫోటోలు, మీ PIN, మీ డౌన్‌లోడ్‌లు
 Delete account	खाता मिटाएँ	ఖాతా తొలగించండి
 Delete for good	हमेशा के लिए मिटाएँ	శాశ్వతంగా తొలగించండి
 Keep it	रहने दें	ఉంచండి
@@ -922,7 +906,6 @@ Pictures and logos	तस्वीरें और लोगो	చిత్ర�
 Using {0} MB	{0} MB इस्तेमाल हो रहा है	{0} MB వాడుతోంది
 Finding films…	फ़िल्में ढूँढ रहे हैं…	సినిమాలు వెతుకుతోంది…
 This removes the profile with its saved titles, lists and progress.	इससे प्रोफ़ाइल और उसके सहेजे गए टाइटल, सूचियाँ और प्रगति हट जाएँगी।	ఇది ప్రొఫైల్‌ను, దాని సేవ్ చేసిన టైటిల్స్, జాబితాలు మరియు ప్రోగ్రెస్‌తో సహా తొలగిస్తుంది.
-Switch to {0} to sync with Trakt	Trakt से सिंक करने के लिए {0} पर जाएँ	Traktతో సింక్ చేయడానికి {0}కి మారండి
 No service has it right now	अभी यह किसी सेवा पर नहीं है	ప్రస్తుతం ఇది ఏ సేవలోనూ లేదు
 Big numbers	बड़े नंबर	పెద్ద నంబర్లు
 Wide cards	चौड़े कार्ड	వెడల్పు కార్డులు
@@ -940,3 +923,108 @@ From other countries	दूसरे देशों से	ఇతర దేశ�
 Popular there today	वहाँ आज लोकप्रिय	అక్కడ నేడు ప్రజాదరణ
 What is popular in {0}	{0} में क्या लोकप्रिय है	{0}లో ఏది ప్రజాదరణ పొందింది
 This row comes to Home when it is on in Extras.	यह पंक्ति होम पर तब आती है जब यह एक्स्ट्रा में चालू हो।	ఇది ఎక్స్‌ట్రాలులో ఆన్‌లో ఉన్నప్పుడు ఈ వరుస హోమ్‌లో కనిపిస్తుంది.
+{0} opens in {1} s	{0} {1} सेकंड में खुलेगी	{0} {1} సెకన్లలో తెరుచుకుంటుంది
+Tap a face to start	शुरू करने के लिए किसी चेहरे पर टैप करें	మొదలుపెట్టడానికి ఒక ముఖాన్ని నొక్కండి
+Choose a face to start	शुरू करने के लिए कोई चेहरा चुनें	మొదలుపెట్టడానికి ఒక ముఖాన్ని ఎంచుకోండి
+Takes a PIN	PIN चाहिए	PIN అవసరం
+Enter the PIN	PIN डालें	PIN ఇవ్వండి
+PIN for {0}	{0} के लिए PIN	{0} కోసం PIN
+Own PIN	अपना PIN	సొంత PIN
+Everybody can open it	कोई भी इसे खोल सकता है	ఎవరైనా దీన్ని తెరవవచ్చు
+PIN removed	PIN हटाया गया	PIN తీసివేయబడింది
+Four digits, asked every time. If they are forgotten, the PIN for grown-ups opens the profile too.	चार अंक, जो हर बार पूछे जाते हैं। भूल जाने पर बड़ों वाला PIN भी यह प्रोफ़ाइल खोलता है।	నాలుగు అంకెలు, ప్రతిసారీ అడుగుతుంది. మర్చిపోతే, పెద్దల PIN కూడా ఈ ప్రొఫైల్‌ను తెరుస్తుంది.
+Four digits, asked every time. Remember them: nobody can look them up.	चार अंक, जो हर बार पूछे जाते हैं। इन्हें याद रखें, इन्हें कोई देख नहीं सकता।	నాలుగు అంకెలు, ప్రతిసారీ అడుగుతుంది. గుర్తుంచుకోండి: వీటిని ఎవరూ చూడలేరు.
+Open the last profile by itself	पिछली प्रोफ़ाइल अपने आप खोलें	చివరి ప్రొఫైల్‌ను దానంతటదే తెరవండి
+Ten seconds after pova starts. Never one with a PIN	pova शुरू होने के दस सेकंड बाद। PIN वाली कभी नहीं	pova మొదలైన పది సెకన్ల తర్వాత. PIN ఉన్నది ఎప్పుడూ కాదు
+{0} does not answer. Try again later.	{0} जवाब नहीं दे रहा। बाद में फिर कोशिश करें।	{0} స్పందించడం లేదు. తర్వాత మళ్లీ ప్రయత్నించండి.
+Search by voice	बोलकर खोजें	మాట్లాడి వెతకండి
+Say the name of a film or series	फ़िल्म या सीरीज़ का नाम बोलें	సినిమా లేదా సిరీస్ పేరు చెప్పండి
+This phone could not listen. Type it instead.	यह फ़ोन सुन नहीं सका। इसे लिखकर खोजें।	ఈ ఫోన్ వినలేకపోయింది. బదులుగా టైప్ చేయండి.
+Photos and PINs	फ़ोटो और PIN	ఫోటోలు, PINలు
+Your own photos and the PIN of each profile	आपकी अपनी फ़ोटो और हर प्रोफ़ाइल का PIN	మీ సొంత ఫోటోలు, ప్రతి ప్రొఫైల్ PIN
+Find subtitles	सबटाइटल खोजें	సబ్‌టైటిల్స్ వెతకండి
+No subtitles found in your languages.	आपकी भाषाओं में कोई सबटाइटल नहीं मिला।	మీ భాషల్లో సబ్‌టైటిల్స్ దొరకలేదు.
+No subtitles found. Add an OpenSubtitles key in Settings, under Sources, to find more.	कोई सबटाइटल नहीं मिला। और पाने के लिए सेटिंग में, स्रोत के अंदर, OpenSubtitles की key जोड़ें।	సబ్‌టైటిల్స్ దొరకలేదు. మరిన్ని కోసం సెట్టింగ్‌లలో, సోర్స్‌ల కింద, OpenSubtitles కీ జోడించండి.
+With sound notes	आवाज़ों के विवरण के साथ	శబ్దాల వివరణతో
+More of them, in the player	प्लेयर में और भी	ప్లేయర్‌లో మరిన్ని
+Needs a free OpenSubtitles key	OpenSubtitles की मुफ़्त key चाहिए	ఉచిత OpenSubtitles కీ కావాలి
+From OpenSubtitles, in the player	OpenSubtitles से, प्लेयर में	OpenSubtitles నుండి, ప్లేయర్‌లో
+OpenSubtitles API key	OpenSubtitles API key	OpenSubtitles API కీ
+Languages	भाषाएँ	భాషలు
+Your OpenSubtitles account	आपका OpenSubtitles खाता	మీ OpenSubtitles ఖాతా
+OpenSubtitles account	OpenSubtitles खाता	OpenSubtitles ఖాతా
+Log in for more subtitles a day	रोज़ ज़्यादा सबटाइटल के लिए लॉग इन करें	రోజుకు మరిన్ని సబ్‌టైటిల్స్ కోసం లాగిన్ అవ్వండి
+Your user name at OpenSubtitles.com, not your email address.	OpenSubtitles.com पर आपका यूज़र नेम, ईमेल पता नहीं।	OpenSubtitles.comలో మీ యూజర్ నేమ్, ఈమెయిల్ కాదు.
+User name	यूज़र नेम	యూజర్ నేమ్
+OpenSubtitles refused the key. Check it in Settings, under Sources.	OpenSubtitles ने key को नहीं माना। सेटिंग में, स्रोत के अंदर, इसे जाँचें।	OpenSubtitles ఈ కీని అంగీకరించలేదు. సెట్టింగ్‌లలో, సోర్స్‌ల కింద, సరిచూడండి.
+No more subtitles today without an account. Add yours in Settings, under Sources.	बिना खाते के आज और सबटाइटल नहीं। सेटिंग में, स्रोत के अंदर, अपना खाता जोड़ें।	ఖాతా లేకుండా ఈ రోజు ఇక సబ్‌టైటిల్స్ లేవు. సెట్టింగ్‌లలో, సోర్స్‌ల కింద, మీ ఖాతా జోడించండి.
+You have used all your OpenSubtitles downloads for today.	आज के आपके सारे OpenSubtitles डाउनलोड पूरे हो गए।	ఈ రోజు మీ OpenSubtitles డౌన్‌లోడ్‌లు అన్నీ అయిపోయాయి.
+OpenSubtitles wants an account for this. Add yours in Settings, under Sources.	इसके लिए OpenSubtitles का खाता चाहिए। सेटिंग में, स्रोत के अंदर, अपना खाता जोड़ें।	దీనికి OpenSubtitles ఖాతా కావాలి. సెట్టింగ్‌లలో, సోర్స్‌ల కింద, మీ ఖాతా జోడించండి.
+The name or the password is not right.	नाम या पासवर्ड सही नहीं है।	పేరు లేదా పాస్‌వర్డ్ సరైనది కాదు.
+OpenSubtitles does not answer. Try again later.	OpenSubtitles जवाब नहीं दे रहा। बाद में कोशिश करें।	OpenSubtitles స్పందించడం లేదు. తర్వాత ప్రయత్నించండి.
+Bengali	बंगाली	బెంగాలీ
+Urdu	उर्दू	ఉర్దూ
+Arabic	अरबी	అరబిక్
+Chinese	चीनी	చైనీస్
+French	फ़्रेंच	ఫ్రెంచ్
+German	जर्मन	జర్మన్
+Indonesian	इंडोनेशियाई	ఇండోనేషియన్
+Italian	इतालवी	ఇటాలియన్
+Portuguese	पुर्तगाली	పోర్చుగీస్
+Russian	रूसी	రష్యన్
+Spanish	स्पेनिश	స్పానిష్
+Turkish	तुर्की	టర్కిష్
+Find more intros	और शुरुआतें ढूँढें	మరిన్ని ఇంట్రోలు కనుగొనండి
+Asks lists that viewers fill in, for series and anime	दर्शकों की बनाई सूचियों से पूछता है, सीरीज़ और एनिमे के लिए	ప్రేక్షకులు నింపే జాబితాలను అడుగుతుంది, సిరీస్‌లు, అనిమే కోసం
+Keep in sync	सिंक रखें	సింక్‌లో ఉంచండి
+Trakt, SIMKL and AniList	Trakt, SIMKL और AniList	Trakt, SIMKL, AniList
+Movies and series	फ़िल्में और सीरीज़	సినిమాలు, సిరీస్‌లు
+Movies, series and anime	फ़िल्में, सीरीज़ और एनीमे	సినిమాలు, సిరీస్‌లు, యానిమే
+What is sent	क्या भेजा जाता है	ఏమి పంపబడుతుంది
+Watched titles	देखे हुए शीर्षक	చూసిన టైటిల్స్
+When you finish a film or an episode	जब आप फ़िल्म या एपिसोड पूरा करते हैं	మీరు సినిమా లేదా ఎపిసోడ్ పూర్తి చేసినప్పుడు
+Saved titles	सहेजे गए शीर्षक	సేవ్ చేసిన టైటిల్స్
+Your watchlist there is kept the same	वहाँ की आपकी वॉचलिस्ट वैसी ही रखी जाती है	అక్కడి మీ వాచ్‌లిస్ట్ సమానంగా ఉంటుంది
+Only for {0}	केवल {0} के लिए	{0} కోసం మాత్రమే
+Every profile connects its own accounts	हर प्रोफ़ाइल अपने खाते जोड़ती है	ప్రతి ప్రొఫైల్ తన సొంత ఖాతాలను కనెక్ట్ చేస్తుంది
+Connect	जोड़ें	కనెక్ట్ చేయండి
+Connect again	फिर से जोड़ें	మళ్లీ కనెక్ట్ చేయండి
+Connect {0}	{0} जोड़ें	{0} కనెక్ట్ చేయండి
+Open {0}	{0} खोलें	{0} తెరవండి
+{0} is connected	{0} जुड़ गया	{0} కనెక్ట్ అయింది
+{0} is disconnected	{0} हटा दिया गया	{0} డిస్‌కనెక్ట్ అయింది
+{0} is up to date	{0} अप टू डेट है	{0} అప్‌డేట్‌గా ఉంది
+Couldn't sync with {0}. Try again later.	{0} से सिंक नहीं हुआ। बाद में कोशिश करें।	{0}తో సింక్ కాలేదు. తర్వాత ప్రయత్నించండి.
+Couldn't reach {0}. Check your connection.	{0} से संपर्क नहीं हुआ। कनेक्शन जाँचें।	{0}ను చేరుకోలేకపోయాం. కనెక్షన్ సరిచూడండి.
+{0} is busy right now. Try again later.	{0} अभी व्यस्त है। बाद में कोशिश करें।	{0} ఇప్పుడు బిజీగా ఉంది. తర్వాత ప్రయత్నించండి.
+{0} did not accept the key. Check that you copied the right one.	{0} ने कुंजी स्वीकार नहीं की। जाँचें कि सही कुंजी कॉपी की है।	{0} కీని అంగీకరించలేదు. సరైనదే కాపీ చేశారో చూడండి.
+SIMKL says the request was declined.	SIMKL के अनुसार अनुरोध अस्वीकार किया गया।	అభ్యర్థన తిరస్కరించబడిందని SIMKL చెబుతోంది.
+This SIMKL app needs a secret. Make one of the type TV, devices & command line.	इस SIMKL ऐप को सीक्रेट चाहिए। "TV, devices & command line" प्रकार का ऐप बनाएँ।	ఈ SIMKL యాప్‌కు సీక్రెట్ కావాలి. "TV, devices & command line" రకం యాప్ చేయండి.
+SIMKL did not accept the key. Check the ID.	SIMKL ने कुंजी स्वीकार नहीं की। ID जाँचें।	SIMKL కీని అంగీకరించలేదు. ID సరిచూడండి.
+This is not the code from AniList. Copy all of it.	यह AniList का कोड नहीं है। पूरा कोड कॉपी करें।	ఇది AniList కోడ్ కాదు. మొత్తం కాపీ చేయండి.
+AniList did not accept this code. Get a new one.	AniList ने यह कोड स्वीकार नहीं किया। नया कोड लें।	AniList ఈ కోడ్‌ను అంగీకరించలేదు. కొత్తది తీసుకోండి.
+SIMKL is a free website for films, series and anime. pova sends what you finish and keeps Saved the same as your Plan to Watch list.	SIMKL फ़िल्मों, सीरीज़ और एनीमे की मुफ़्त वेबसाइट है। pova पूरा देखा हुआ भेजता है और सहेजे गए को आपकी Plan to Watch सूची जैसा रखता है।	SIMKL సినిమాలు, సిరీస్‌లు, యానిమే కోసం ఉచిత వెబ్‌సైట్. మీరు పూర్తి చేసినవి pova పంపుతుంది, సేవ్ చేసినవాటిని మీ Plan to Watch జాబితాతో సమానంగా ఉంచుతుంది.
+AniList is a free website for anime. pova sends the episodes you finish, and puts anime you save on your Planning list.	AniList एनीमे की मुफ़्त वेबसाइट है। pova पूरे देखे एपिसोड भेजता है और सहेजे एनीमे को आपकी Planning सूची में रखता है।	AniList యానిమే కోసం ఉచిత వెబ్‌సైట్. మీరు పూర్తి చేసిన ఎపిసోడ్‌లను pova పంపుతుంది, సేవ్ చేసిన యానిమేను మీ Planning జాబితాలో ఉంచుతుంది.
+The website asks for a new login. What you watched meanwhile is kept and sent then.	वेबसाइट नया लॉगिन माँग रही है। इस बीच देखा हुआ रखा गया है और तब भेजा जाएगा।	వెబ్‌సైట్ కొత్త లాగిన్ అడుగుతోంది. ఈలోగా చూసినవి భద్రంగా ఉంటాయి, అప్పుడు పంపబడతాయి.
+Only anime is sent. A saved series is added with its first season. AniList changes nothing in pova.	केवल एनीमे भेजा जाता है। सहेजी गई सीरीज़ अपने पहले सीज़न के साथ जुड़ती है। AniList pova में कुछ नहीं बदलता।	యానిమే మాత్రమే పంపబడుతుంది. సేవ్ చేసిన సిరీస్ దాని మొదటి సీజన్‌తో చేరుతుంది. AniList povaలో ఏమీ మార్చదు.
+Last sent: {0}	पिछली बार भेजा: {0}	చివరగా పంపినది: {0}
+Already on AniList: {0}	पहले से AniList पर: {0}	ఇప్పటికే AniListలో ఉంది: {0}
+Not sent, because the season is not sure: {0}	सीज़न पक्का न होने से नहीं भेजा: {0}	సీజన్ కచ్చితంగా తెలియక పంపలేదు: {0}
+Not found as an anime: {0}	एनीमे के रूप में नहीं मिला: {0}	యానిమేగా దొరకలేదు: {0}
+Waiting to be sent: {0}	भेजे जाने का इंतज़ार: {0}	పంపడానికి వేచి ఉంది: {0}
+1. Open AniList, allow pova and copy the code it shows.	1. AniList खोलें, pova को अनुमति दें और दिखाया गया कोड कॉपी करें।	1. AniList తెరిచి, povaకు అనుమతి ఇచ్చి, అది చూపే కోడ్ కాపీ చేయండి.
+2. Come back and paste it here.	2. वापस आकर उसे यहाँ पेस्ट करें।	2. తిరిగి వచ్చి దాన్ని ఇక్కడ పేస్ట్ చేయండి.
+The code	कोड	కోడ్
+Make a free app at simkl.com/settings/developer. Choose the type TV, devices & command line, then copy its Client ID here.	simkl.com/settings/developer पर मुफ़्त ऐप बनाएँ। "TV, devices & command line" प्रकार चुनें, फिर उसका Client ID यहाँ कॉपी करें।	simkl.com/settings/developerలో ఉచిత యాప్ చేయండి. "TV, devices & command line" రకాన్ని ఎంచుకుని, దాని Client IDని ఇక్కడ కాపీ చేయండి.
+Make a free client at anilist.co/settings/developer, with https://anilist.co/api/v2/oauth/pin as its redirect address, then copy its ID here.	anilist.co/settings/developer पर मुफ़्त क्लाइंट बनाएँ, रीडायरेक्ट पता https://anilist.co/api/v2/oauth/pin रखें, फिर उसका ID यहाँ कॉपी करें।	anilist.co/settings/developerలో ఉచిత క్లయింట్ చేయండి, రీడైరెక్ట్ చిరునామాగా https://anilist.co/api/v2/oauth/pin ఇవ్వండి, తర్వాత దాని IDని ఇక్కడ కాపీ చేయండి.
+Openings to skip come from TheIntroDB and AniSkip, and subtitles from OpenSubtitles.	छोड़ने वाले इंट्रो TheIntroDB और AniSkip से, और सबटाइटल OpenSubtitles से आते हैं।	దాటవేసే ఇంట్రోలు TheIntroDB, AniSkip నుండి, సబ్‌టైటిళ్లు OpenSubtitles నుండి వస్తాయి.
+pova is not made or approved by the services it can connect to.	pova जिन सेवाओं से जुड़ सकता है, वे इसे न बनाती हैं, न मंज़ूरी देती हैं।	pova అనుసంధానమయ్యే సేవలు దీన్ని తయారు చేయలేదు, ఆమోదించలేదు.
+Christmas	क्रिसमस	క్రిస్మస్
+Lights and snow on any theme, until 6 January	किसी भी थीम पर रोशनी और बर्फ़, 6 जनवरी तक	ఏ థీమ్‌పైనైనా దీపాలు, మంచు, జనవరి 6 వరకు
+Sorting more titles…	बाकी टाइटल छाँटे जा रहे हैं…	మిగతా టైటిల్స్‌ను వర్గీకరిస్తోంది…
+Some titles are only under All, because their add-on does not say if they are films or series.	कुछ टाइटल सिर्फ़ "सभी" में हैं, क्योंकि उनका ऐड-ऑन नहीं बताता कि वे फ़िल्म हैं या सीरीज़।	కొన్ని టైటిల్స్ "అన్నీ"లో మాత్రమే ఉన్నాయి, ఎందుకంటే అవి సినిమాలో సిరీస్‌లో వాటి యాడ్-ఆన్ చెప్పదు.
+No name from this add-on	इस ऐड-ऑन ने नाम नहीं दिया	ఈ యాడ్-ఆన్ పేరు ఇవ్వలేదు
+Nobody has a description for this one.	इसका विवरण कहीं नहीं मिला।	దీనికి వివరణ ఎక్కడా దొరకలేదు.
+Your Trakt list is full. Take some titles off it, and the others follow.	आपकी Trakt सूची भर गई है। कुछ टाइटल हटाएँ, बाकी अपने आप जुड़ जाएँगे।	మీ Trakt జాబితా నిండిపోయింది. కొన్ని టైటిల్స్ తీసేస్తే, మిగతావి చేరతాయి.
+Some saved titles are not sent, because their add-on gives no name.	कुछ सहेजे टाइटल नहीं भेजे गए, क्योंकि उनका ऐड-ऑन नाम नहीं देता।	కొన్ని సేవ్ చేసిన టైటిల్స్ పంపలేదు, ఎందుకంటే వాటి యాడ్-ఆన్ పేరు ఇవ్వదు.
+Not sent, because it is not sure which titles these are: {0}	नहीं भेजे गए, क्योंकि ये टाइटल पक्के तौर पर पहचाने नहीं गए: {0}	పంపలేదు, ఎందుకంటే ఇవి ఏ టైటిల్స్ అనేది ఖచ్చితంగా తెలియలేదు: {0}

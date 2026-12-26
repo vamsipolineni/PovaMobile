@@ -40,6 +40,7 @@ internal val licences = listOf(
     Licence("FFmpeg decoder", "GPL 3.0", "GPL-3.0.txt"),
     Licence("Android libraries", "Apache 2.0", "Apache-2.0.txt"),
     Licence("MaterialKolor, Colormath", "MIT", "MaterialKolor-MIT.txt", "Colormath-MIT.txt"),
+    Licence("Public Suffix List", "MPL 2.0", "MPL-2.0.txt"),
     Licence("Fonts", "SIL Open Font License 1.1", "Fraunces-OFL.txt", "PlusJakartaSans-OFL.txt"),
 )
 
@@ -59,6 +60,8 @@ private fun TmdbCredit() = Column(
 internal fun LazyListScope.licencesPage(state: PovaAppState) {
     item { TmdbCredit() }
     item { SmallNote("Where to watch comes from JustWatch.") }
+    item { SmallNote("Openings to skip come from TheIntroDB and AniSkip, and subtitles from OpenSubtitles.") }
+    item { SmallNote("pova is not made or approved by the services it can connect to.") }
     item {
         val links = LocalUriHandler.current
         val rows = licences.map { one -> @Composable { GlassRow(one.name, one.note, onClick = { state.settingsSubRoute = one.route }) } }

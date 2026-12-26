@@ -61,6 +61,76 @@ class MovieNightTest {
         } finally { CinemetaEnricher.base = before; server.shutdown() }
     }
 
+    /** The add-on's own page tells films from shows, then the name. What nobody knows stays unsure. */
+    @Test fun showsAreToldFromFilms() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val asked = java.util.concurrent.atomic.AtomicInteger()
+        val server = MockWebServer().apply { dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = request.path!!.let { path -> asked.incrementAndGet(); when {
+                "/meta/other/show" in path -> MockResponse().setBody("""{"meta":{"id":"show","name":"A show","videos":[{"id":"a","season":1,"episode":1},{"id":"b","season":1,"episode":2}]}}""")
+                "/meta/other/film" in path -> MockResponse().setBody("""{"meta":{"id":"film","name":"A film","description":"x"}}""")
+                "/catalog/series/" in path && "Young" in path -> MockResponse().setBody("""{"metas":[{"id":"tt1","name":"Young Sheldon","releaseInfo":"2017-2024"}]}""")
+                "/catalog/" in path -> MockResponse().setBody("""{"metas":[]}""")
+                else -> MockResponse().setResponseCode(404)
+            } }
+        }; start() }
+        val url = server.url("/").toString().removeSuffix("/")
+        val before = CinemetaEnricher.base; CinemetaEnricher.base = url
+        try {
+            val storage = PovaStorage(context, Room.inMemoryDatabaseBuilder(context, PovaDatabase::class.java).allowMainThreadQueries().build(), CoroutineScope(Dispatchers.IO)).also { runBlocking { it.hydrate() } }
+            val session = AppSession(storage)
+            session.installedAddons.clear()
+            session.installedAddons.add(InstalledAddon(id = "a", name = "A", description = "", manifestUrl = "$url/manifest.json", baseUrl = url, version = "1", types = listOf("other"), resources = listOf("meta"), catalogs = emptyList(), enabled = true))
+            fun other(id: String, name: String) = CatalogItem(id, "other", name, null, null, description = "", year = "", rating = "", genres = emptyList(), addonName = "A", addonBaseUrl = url)
+            val all = listOf(other("show", "A show"), other("film", "A film"), other("named", "Young Sheldon"), other("nobody", "Nobody Knows This"))
+            val settings = com.pova.ui.model.SettingsViewModel(storage, session)
+            val picked = runBlocking { com.pova.ui.model.CatalogViewModel(storage, settings, com.pova.ui.model.SearchViewModel(session), session).about(context, all[1]) }
+            assertEquals("Pick for me has the story of the add-on's page, and the same title", listOf("x", "film", "other", "A film", url), listOf(picked.description, picked.id, picked.type, picked.title, picked.addonBaseUrl))
+            asked.set(0)
+            val model = DiscoverViewModel(storage, session)
+            runBlocking { model.sortOut(all) }
+            assertEquals(listOf(true, false, true, null), all.map(session.kinds::isShow))
+            val first = asked.get()
+            runBlocking { model.sortOut(all) }
+            assertEquals("asked once", first, asked.get())
+            assertEquals("kept for the next start", listOf(true, false, true, null), all.map(Kinds(storage)::isShow))
+        } finally { CinemetaEnricher.base = before; server.shutdown() }
+    }
+
+    /** What Trakt, SIMKL and AniList need to know, for an add-on that calls everything "other" and gives no number. */
+    @Test fun aTitleCalledOtherGetsItsNumberAndKind() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val server = MockWebServer().apply { dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = request.path!!.let { path -> when {
+                "/meta/other/show" in path -> MockResponse().setBody("""{"meta":{"id":"show","name":"Village Office","videos":[{"id":"a","season":1,"episode":1},{"id":"b","season":1,"episode":2}]}}""")
+                "/meta/other/king" in path -> MockResponse().setBody("""{"meta":{"id":"king","name":"King","description":"x","releaseInfo":"2026"}}""")
+                "/meta/other/hidden" in path -> MockResponse().setBody("""{"meta":{"id":"hidden","name":"Paper Blades","releaseInfo":"2020"}}""")
+                "/catalog/series/" in path && "Village" in path -> MockResponse().setBody("""{"metas":[{"id":"tt71","name":"Village Office","releaseInfo":"2020-"}]}""")
+                "/catalog/movie/" in path && "King" in path -> MockResponse().setBody("""{"metas":[{"id":"tt72","name":"King","releaseInfo":"2005"},{"id":"tt73","name":"King","releaseInfo":"2026"}]}""")
+                "/catalog/series/" in path && "Paper" in path -> MockResponse().setBody("""{"metas":[{"id":"tt74","name":"Paper Blades","releaseInfo":"2020"}]}""")
+                "/catalog/movie/" in path && "Two" in path -> MockResponse().setBody("""{"metas":[{"id":"tt75","name":"Two Alike","releaseInfo":"2001"},{"id":"tt76","name":"Two Alike","releaseInfo":"2011"}]}""")
+                "/catalog/" in path -> MockResponse().setBody("""{"metas":[]}""")
+                "/meta/series/tt71" in path -> MockResponse().setBody("""{"meta":{"id":"tt71","type":"series","name":"Village Office","genres":["Comedy"]}}""")
+                "/meta/movie/tt73" in path -> MockResponse().setBody("""{"meta":{"id":"tt73","type":"movie","name":"King","genres":["Action"]}}""")
+                "/meta/series/tt74" in path -> MockResponse().setBody("""{"meta":{"id":"tt74","type":"series","name":"Paper Blades","genres":["Animation"]}}""")
+                else -> MockResponse().setResponseCode(404)
+            } }
+        }; start() }
+        val url = server.url("/").toString().removeSuffix("/")
+        val before = CinemetaEnricher.base; CinemetaEnricher.base = url
+        try {
+            val addon = InstalledAddon(id = "a", name = "A", description = "", manifestUrl = "$url/manifest.json", baseUrl = url, version = "1", types = listOf("other"), resources = listOf("meta"), catalogs = emptyList(), enabled = true)
+            fun found(id: String, name: String) = runBlocking {
+                TitleFinder(context, listOf(addon), "").find(CatalogItem(id, "other", name, null, null, description = "", year = "", rating = "", genres = emptyList(), addonName = "A", addonBaseUrl = url))
+            }.let { it.imdbId to it.type }
+            assertEquals("a show, by its episodes", "tt71" to "series", found("show", "Village Office"))
+            assertEquals("the year is only on the page", "tt73" to "movie", found("king", "King"))
+            assertEquals("the name is only on the page", "tt74" to "series", found("hidden", "\u200b"))
+            assertEquals("two films: nothing is guessed", null to "other", found("two", "Two Alike"))
+            assertEquals("the number is there", "tt73" to "movie", found("tt73", "King"))
+        } finally { CinemetaEnricher.base = before; server.shutdown() }
+    }
+
     /** A page that was open before is there at once, with today's place in the film. */
     @Test fun detailsAreRemembered() {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -132,6 +202,48 @@ class MovieNightTest {
             assertEquals("https://image.tmdb.org/t/p/w1280/wide.jpg", model.art?.wide)
             assertEquals(listOf("https://image.tmdb.org/t/p/w500/logo.png"), model.art?.logos)
             assertEquals("the page did not wait for pictures", true, readyFirst)
+        } finally { CinemetaEnricher.base = before.first; CinemetaEnricher.tmdbBase = before.second; server.shutdown() }
+    }
+
+    /** Seen on a phone: the list has a year, but only the page has the full name. The logo was looked for once, too early, and never again. */
+    @Test fun picturesAreLookedForAgainWithTheFullName() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val server = MockWebServer().apply { dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = request.path!!.let { path -> when {
+                "/meta/other/" in path -> MockResponse().setBody("""{"meta":{"id":"k","name":"Vimal Khanna","releaseInfo":"2026","genres":["Action"]}}""")
+                "/search/multi" in path && "Vimal%20Khanna" in path -> MockResponse().setBody("""{"results":[{"id":2,"media_type":"tv","name":"Vimal Khanna","first_air_date":"2026-01-01","overview":"An accountant flees."}]}""")
+                "/search/" in path -> MockResponse().setBody("""{"results":[]}""")
+                "append_to_response=images" in path && "/tv/2" in path -> MockResponse().setBody("""{"original_language":"hi","images":{"backdrops":[{"file_path":"/wide.jpg","iso_639_1":null}],"logos":[{"file_path":"/logo.png","iso_639_1":"hi"}]}}""")
+                else -> MockResponse().setResponseCode(404)
+            } }
+        }; start() }
+        val url = server.url("/").toString().removeSuffix("/")
+        val before = CinemetaEnricher.base to CinemetaEnricher.tmdbBase; CinemetaEnricher.base = url; CinemetaEnricher.tmdbBase = url
+        try {
+            val storage = PovaStorage(context, Room.inMemoryDatabaseBuilder(context, PovaDatabase::class.java).allowMainThreadQueries().build(), CoroutineScope(Dispatchers.IO)).also { runBlocking { it.hydrate() } }
+            storage.saveString("daily_token", "token")
+            val session = AppSession(storage)
+            session.installedAddons.add(InstalledAddon(id = "a", name = "A", description = "", manifestUrl = "$url/manifest.json", baseUrl = url, version = "1", types = listOf("other"), resources = listOf("meta"), catalogs = emptyList(), enabled = true))
+            val settings = com.pova.ui.model.SettingsViewModel(storage, session).apply { tmdbMasterEnabled = true; tmdbArtworkEnabled = true }
+            val model = com.pova.ui.model.DetailsViewModel(storage, settings, session)
+            val item = CatalogItem("k", "other", "Khanna Prime", null, null, description = "", year = "2026", rating = "", genres = emptyList(), addonName = "A", addonBaseUrl = url)
+            model.openDetails(item)
+            runBlocking { model.loadDetails(item, context) }
+            assertEquals("https://image.tmdb.org/t/p/w1280/wide.jpg", model.art?.wide)
+            assertEquals(listOf("https://image.tmdb.org/t/p/w500/logo.png"), model.art?.logos)
+            assertEquals("An accountant flees.", model.detailsMeta?.item?.description)
+            assertEquals("nothing more is on its way", false, model.isLookingForArt)
+            // The next page of this title has the logo at once, also after a restart.
+            val restarted = com.pova.ui.model.DetailsViewModel(storage, settings, AppSession(storage))
+            restarted.openDetails(item)
+            assertEquals(listOf("https://image.tmdb.org/t/p/w500/logo.png"), restarted.art?.logos)
+            restarted.forgetPages()
+            restarted.openDetails(item)
+            assertEquals("not after the cache was cleared", null, restarted.art)
+            // The same when the page is opened again and already known.
+            model.openDetails(item)
+            runBlocking { model.loadDetails(item, context) }
+            assertEquals("https://image.tmdb.org/t/p/w1280/wide.jpg", model.art?.wide)
         } finally { CinemetaEnricher.base = before.first; CinemetaEnricher.tmdbBase = before.second; server.shutdown() }
     }
 

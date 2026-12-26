@@ -2,6 +2,9 @@
 
 package com.pova.ui.screens
 
+import com.pova.ui.components.christmasSnow
+import com.pova.ui.components.christmasLights
+import com.pova.ui.components.LocalChristmas
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -120,6 +123,7 @@ import kotlinx.coroutines.launch
 internal fun settingsParent(route: String?): String? = when {
     route == "subtitles" -> "playback"
     route == "hero" -> "layout"
+    siteOf(route) != null -> "sync"
     route == "top10" || route == "services" -> "extras"
     route == "extras" || route == "live" || route?.startsWith("addon:") == true -> "discovery"
     route?.startsWith("licence:") == true -> "licences"
@@ -192,7 +196,7 @@ private fun SettingsHome(state: PovaAppState) {
     val version = remember { com.pova.ui.data.AppUpdater.getCurrentVersion(context) }
     fun open(route: String): () -> Unit = { state.settingsSubRoute = route }
     Page {
-        item { ScreenTitle("Settings") }
+        item { ScreenTitle("Settings", Modifier.fillMaxWidth().christmasLights(reach = pageMargin(), up = PovaSpace.small).padding(top = if (LocalChristmas.current.isOn) 18.dp else 0.dp)) }
         item { ProfileBand(state) }
         item {
             val addons = state.installedAddons.count { it.enabled }
@@ -216,7 +220,7 @@ private fun SettingsHome(state: PovaAppState) {
             GlassGroup(
                 { GlassRow("Your profile", "Saved and watched", Icons.Rounded.Person, open("account")) },
                 if (state.account.isReady) ({ GlassRow("Account", state.account.email ?: "Not logged in", Icons.Rounded.CloudQueue, open("login")) }) else null,
-                { GlassRow("Trakt", if (state.trakt.isLinked) "Connected" else "Not connected", Icons.Rounded.Sync, open("trakt")) },
+                { GlassRow("Keep in sync", state.sync.links.filter { it.isLinked }.joinToString { it.site.label }.ifEmpty { "Trakt, SIMKL and AniList" }, Icons.Rounded.Sync, open("sync")) },
             )
         }
         item { GroupTitle("Alerts and feel") }
@@ -320,7 +324,7 @@ private fun ProfileBand(state: PovaAppState) {
     val profile = state.activeProfile
     val hours = hoursWatched(state)
     Row(
-        Modifier.fillMaxWidth().pictureCard(RoundedCornerShape(24.dp))
+        Modifier.fillMaxWidth().pictureCard(RoundedCornerShape(24.dp)).christmasSnow(24.dp)
             .clickable { state.settingsSubRoute = "account" }.padding(PovaSpace.large),
         Arrangement.spacedBy(PovaSpace.roomy), Alignment.CenterVertically,
     ) {
@@ -333,7 +337,7 @@ private fun ProfileBand(state: PovaAppState) {
                 color = Color.White.copy(alpha = 0.86f), fontSize = PovaTextSize.small,
             )
         }
-        PovaButton("Switch", main = false) { if (state.profiles.size > 1) state.showWhoWatching = true else state.settingsSubRoute = "profiles" }
+        PovaButton("Switch", main = false) { if (state.profiles.size > 1) { state.shell.whoOpensItself = false; state.showWhoWatching = true } else state.settingsSubRoute = "profiles" }
     }
 }
 
@@ -386,7 +390,10 @@ private fun SettingsPage(route: String, state: PovaAppState) {
                         "subtitles" -> "Subtitles"
                         "account" -> "Your profile"
                         "year" -> "Your year"
+                        "sync" -> "Keep in sync"
                         "trakt" -> "Trakt"
+                        "simkl" -> "SIMKL"
+                        "anilist" -> "AniList"
                         "login" -> "Account"
                         "backup" -> "Backup & Restore"
                         "licences" -> "Licences"
@@ -412,7 +419,8 @@ private fun SettingsPage(route: String, state: PovaAppState) {
             route == "profiles" -> item { ProfilesPage(state) }
             route == "year" -> item { YearInPova(state) }
             route == "login" -> item { AccountPage(state) }
-            route == "trakt" -> item { TraktSettings(state) }
+            route == "sync" -> item { SyncPage(state) }
+            siteOf(route) != null -> item { SitePage(state, siteOf(route)!!) }
             route == "backup" -> item { BackupPage(state) }
             route == "playback" -> playbackPage(state)
         }
@@ -554,6 +562,7 @@ private fun LazyListScope.playbackPage(state: PovaAppState) {
         GlassGroup(
             { SwitchRow("Play next episode", "Counts down, then starts it", state.autoPlayNext) { state.autoPlayNext = it; state.persistPrefs() } },
             { SwitchRow("Skip intro button", "Jump past the opening", state.skipIntroEnabled) { state.skipIntroEnabled = it; state.persistPrefs() } },
+            if (!state.skipIntroEnabled) null else ({ SwitchRow("Find more intros", "Asks lists that viewers fill in, for series and anime", state.moreIntros) { state.moreIntros = it; state.persistPrefs() } }),
             { SwitchRow("Smart downloads", "Deletes a watched episode and saves the next one over Wi-Fi", state.smartDownloads) { state.smartDownloads = it; state.persistPrefs() } },
             { SwitchRow("Use the graphics chip", "Smoother video on most devices", state.hardwareDecoding) { state.hardwareDecoding = it; state.persistPrefs() } },
         )

@@ -2,6 +2,9 @@
 
 package com.pova.ui.screens
 
+import com.pova.ui.components.GlassDialog
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -175,6 +178,13 @@ internal fun LazyListScope.sourcesPage(state: PovaAppState) {
                     { if (hasKey) { state.mdblistMasterEnabled = it; state.saveIntegrationPrefs() } else open() }, onOpen = open,
                 )
             },
+            {
+                val hasKey = state.subtitles.key.isNotBlank()
+                OpenRow(
+                    { Badge("CC", badgeColours[2]) }, "Subtitles", if (hasKey) "More of them, in the player" else "Needs a free OpenSubtitles key", state.subtitles.isReady,
+                    { if (hasKey) state.subtitles.switch(it) else open() }, onOpen = open,
+                )
+            },
         )
     }
 }
@@ -308,7 +318,7 @@ internal fun LazyListScope.addonPage(addon: InstalledAddon, state: PovaAppState)
     }
 }
 
-// ---- Extras: keys for TMDB and MDBList
+// ---- Extras: keys for TMDB, MDBList and OpenSubtitles
 
 private enum class KeyCheck { GOOD, REFUSED, UNSURE }
 
@@ -450,7 +460,53 @@ internal fun Extras(state: PovaAppState) = Column(verticalArrangement = Arrangem
         state,
     )
     if (state.mdblistMasterEnabled && state.mdblistListsEnabled && state.mdblistApiKey.isNotBlank()) ListsOnHome(state)
+    val subtitles = state.subtitles
+    ExtraCard(
+        "CC", badgeColours[2], "Subtitles", "From OpenSubtitles, in the player", subtitles.key, "OpenSubtitles API key", subtitles.isOn, subtitles::switch,
+        check = { key ->
+            checkKey({
+                Request.Builder().url("https://api.opensubtitles.com/api/v1/subtitles?imdb_id=133093&languages=en").header("Api-Key", key)
+                    .header("User-Agent", com.pova.ui.data.OpenSubtitles.AGENT).header("Accept", "application/json").build()
+            }, "data")
+        },
+        onSave = subtitles::saveKey, optionsTitle = "Languages",
+        options = com.pova.ui.data.OpenSubtitles.names.map { (code, name) -> Option(name, code in subtitles.languages) { subtitles.pick(code, it) } },
+        state,
+    )
+    if (subtitles.isReady) SubtitleAccount(subtitles)
     SmallNote("Your keys stay on this device.", Icons.Rounded.Lock)
+}
+
+/** Searching needs only the key. An account gives more subtitles a day. */
+@Composable
+private fun SubtitleAccount(subtitles: com.pova.ui.data.OpenSubtitles) {
+    var asking by remember { mutableStateOf(false) }
+    GlassGroup({
+        if (subtitles.account.isEmpty()) GlassRow("Your OpenSubtitles account", "Log in for more subtitles a day", onClick = { asking = true })
+        else GlassRow("Your OpenSubtitles account", subtitles.account, end = { GlassPill("Log out") { subtitles.logOut() } })
+    })
+    if (asking) GlassDialog({ asking = false }, "OpenSubtitles account") {
+        val scope = rememberCoroutineScope()
+        var name by remember { mutableStateOf("") }
+        var password by remember { mutableStateOf("") }
+        var problem by remember { mutableStateOf<String?>(null) }
+        var busy by remember { mutableStateOf(false) }
+        val go = {
+            if (!busy && name.isNotBlank() && password.isNotEmpty()) {
+                busy = true
+                problem = null
+                scope.launch {
+                    try { subtitles.logIn(name, password); asking = false } catch (e: com.pova.ui.data.SubtitleProblem) { problem = e.message }
+                    busy = false
+                }
+            }
+        }
+        Text("Your user name at OpenSubtitles.com, not your email address.", color = Color.White.copy(alpha = 0.76f), fontSize = PovaTextSize.body)
+        EntryField("User name", name, Icons.Rounded.Person, KeyboardType.Text, last = false, {}) { name = it }
+        EntryField("Password", password, Icons.Rounded.Lock, KeyboardType.Password, last = true, go) { password = it }
+        problem?.let { Text(it, color = Color(0xFFFFB3A8), fontSize = PovaTextSize.body) }
+        MainButton(if (busy) "One moment…" else "Log in", Modifier.fillMaxWidth(), icon = null) { go() }
+    }
 }
 
 /** A key, checked before it is kept, and what it switches on. */

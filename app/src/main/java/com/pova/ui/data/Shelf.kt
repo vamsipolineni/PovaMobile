@@ -1,9 +1,10 @@
 package com.pova.ui.data
 
 /** Where a title belongs in Discover. */
-enum class Shelf { MOVIE, SERIES, TV_SHOW, LIVE, OTHER }
+enum class Shelf { MOVIE, SERIES, TV_SHOW, LIVE, OTHER, /** A film or a show, but nobody said which. */ UNSURE }
 
 private val studio = setOf("talk", "talk show", "talk-show", "reality", "reality tv", "reality-tv", "game show", "game-show", "news")
+private val films = setOf("movie", "movies", "film")
 private val drawn = setOf("anime", "animation")
 private val notWatched = setOf("podcast", "podcasts", "book", "books", "audiobook", "music", "game", "games", "radio", "event", "events")
 private val season = Regex("""(?i)\bseason\s*\d{1,2}\b|\bS\d{1,2}(?:\s*E\d{1,3})?\b""")
@@ -20,7 +21,7 @@ internal fun withoutSeason(title: String) = if (namesSeason(title)) title.replac
  * Sorts titles onto shelves. Add-ons label some shows as films, so the label alone is not believed: the name, the genre and
  * what other add-ons call the same title count too. [all] is everything that is known at the moment.
  */
-internal class Shelves(all: List<CatalogItem>) {
+internal class Shelves(all: List<CatalogItem>, private val known: (CatalogItem) -> Boolean? = { null }) {
     private fun numbers(item: CatalogItem) = listOfNotNull(item.id, item.imdbKey).filter { it.startsWith("tt") }
     private fun name(item: CatalogItem) = foldedName(item.title.replace(seasonOn, ""))
     private fun year(item: CatalogItem) = item.year.take(4).toIntOrNull()
@@ -35,13 +36,15 @@ internal class Shelves(all: List<CatalogItem>) {
         val inStudio = genres.any { it in studio } && genres.none { it in drawn }
         val named = namesSeason(item.title)
         return when {
-            group.any { it.isShow } || named -> if (inStudio) Shelf.TV_SHOW else Shelf.SERIES
+            group.any { it.isShow || known(it) == true } || named -> if (inStudio) Shelf.TV_SHOW else Shelf.SERIES
             item.isLive -> Shelf.LIVE
             item.type.lowercase() in notWatched -> Shelf.OTHER
             // "News" alone is also what films about newspapers have.
             inStudio && genres.any { it in studio && it != "news" } && "documentary" !in genres -> Shelf.TV_SHOW
             isKnownShow(item) -> Shelf.SERIES
-            else -> Shelf.MOVIE
+            group.any { it.type.lowercase() in films || known(it) == false } -> Shelf.MOVIE
+            // "other" is not a film. Shows that were only called "other" stood among the films before.
+            else -> Shelf.UNSURE
         }
     }
 

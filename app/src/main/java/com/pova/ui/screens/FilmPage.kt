@@ -135,6 +135,7 @@ import com.pova.ui.data.AppUpdater
 import com.pova.ui.data.CatalogItem
 import com.pova.ui.data.CatalogRow
 import com.pova.ui.data.PovaStorage
+import com.pova.ui.data.hasName
 import com.pova.ui.model.MainTab
 import com.pova.ui.model.PosterSize
 import com.pova.ui.model.PovaAppState
@@ -152,13 +153,14 @@ internal fun pageArtHeight(series: Boolean): Dp =
 
 /** A picture that a better one may follow. The one before stays below until the next has faded in, so the page is never empty. */
 @Composable
-private fun PagePicture(url: String?, soft: Boolean, name: String, modifier: Modifier, onFailed: (Throwable) -> Unit) {
+private fun PagePicture(url: String?, soft: Boolean, name: String, modifier: Modifier, /** Seen softly while the first picture is on its way. */ standIn: String? = null, /** Of a soft one: where the clear part above ends. */ clear: ClosedFloatingPointRange<Float> = 0.46f..0.76f, onFailed: (Throwable) -> Unit) {
     val context = LocalContext.current
     val wanted = url?.let { it to soft }
     var shown by remember(name) { mutableStateOf<Pair<String, Boolean>?>(null) }
     var before by remember(name) { mutableStateOf<Pair<String, Boolean>?>(null) }
     LaunchedEffect(shown) { delay(400); before = null }
-    val below = if (shown != wanted) shown else before
+    val early = standIn?.takeIf { !soft && it.isNotBlank() && it != url && takesLong(name) }?.let { it to true }
+    val below = if (shown != wanted) shown ?: early else before
     Box(modifier) {
         // One place for each picture, so that it stays as it is when it goes from the top to below the next.
         for (picture in listOfNotNull(below, wanted).distinct()) androidx.compose.runtime.key(picture) {
@@ -168,21 +170,21 @@ private fun PagePicture(url: String?, soft: Boolean, name: String, modifier: Mod
                         .apply { if (picture.second) size(SoftPicture.SIDE).allowHardware(false).transformations(SoftPicture) }.build()
                 },
                 contentDescription = name.takeIf { picture == wanted }, contentScale = androidx.compose.ui.layout.ContentScale.Crop, alignment = Alignment.TopCenter,
-                onSuccess = { if (picture == wanted && shown != picture) { before = shown; shown = picture } },
+                onSuccess = { if (picture == wanted && shown != picture) { before = shown ?: early; shown = picture } },
                 onError = { if (picture == wanted) onFailed(it.result.throwable) }, modifier = Modifier.fillMaxSize(),
             )
             // The upper part of a poster is clear. Its printed name is nearly always further down, where only the soft one is left.
-            if (picture.second) coil3.compose.AsyncImage(
+            if (picture.second && picture == wanted) coil3.compose.AsyncImage(
                 model = remember { coil3.request.ImageRequest.Builder(context).data(picture.first).crossfade(320).build() },
                 contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, alignment = Alignment.TopCenter,
-                modifier = Modifier.fillMaxSize().meltDown(0.46f, 0.76f),
+                modifier = Modifier.fillMaxSize().meltDown(clear.start, clear.endInclusive),
             )
         }
     }
 }
 
-/** How long the page waits for the logos of TMDB. */
-private const val ART_PATIENCE_MS = 1_200L
+/** How long the page waits for a logo before the name stands in for it. */
+private const val ART_PATIENCE_MS = 1_500L
 
 /** Smaller letters for long names, so that the whole name can be read. */
 internal fun pageNameSize(name: String) = when {
@@ -262,7 +264,8 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
     // TMDB gets a moment to answer before a logo that is only guessed is tried. The picture does not wait for it.
     var patient by remember(baseItem.id) { mutableStateOf(true) }
     LaunchedEffect(baseItem.id) { delay(ART_PATIENCE_MS); patient = false }
-    val waiting = art == null && patient && state.details.usesArt
+    // Without a connection there is nothing to wait for.
+    val waiting = patient && !state.isOffline && art?.logos.isNullOrEmpty() && (state.details.isLookingForArt || state.isLoadingDetails)
     val logos = remember(item, art, waiting) { if (waiting) item.pageLogos(null).filterNot { "images.metahub.space" in it } else item.pageLogos(art) }
     val margin = pageMargin(760.dp)
     var expanded by remember { mutableStateOf(false) }
@@ -324,18 +327,23 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
                 val artHeight = pageArtHeight(baseItem.isSeries)
                 Box(Modifier.fillMaxWidth()) {
                     Box(Modifier.fillMaxWidth().height(artHeight).clipToBounds()) {
-                        val pictures = remember(item, art) { item.pagePictures(art) }
+                        val upright = !isWide
+                        val pictures = remember(item, art, upright) { item.pagePictures(art, upright) }
                         var picture by remember(item.id, pictures) { mutableStateOf(GonePictures.next(pictures)) }
                         val wide = pictures.getOrNull(picture)
                         // A poster has the name printed on it. As the first and the last choice it is only colour and light behind the logo.
                         val poster = item.posterUrl?.takeIf { wide == null && it.isNotBlank() }
                         PagePicture(
-                            wide ?: poster, soft = wide == null && !item.isLive, item.title,
+                            wide ?: poster,
+                            // Once TMDB has had its say: below the clear upper part, a printed name must not show through the real one.
+                            soft = !item.isLive && (wide == null || (art != null && mayHaveLetters(wide, art))), item.title,
                             Modifier.fillMaxSize().graphicsLayer {
                                 translationY = scrollOffsetPx * 0.42f
                                 scaleX = 1.04f
                                 scaleY = 1.04f
                             }.meltDown(0.42f, 0.98f),
+                            // A wide picture is cut to fit, so its printed name is larger and begins higher up than on a poster.
+                            standIn = item.posterUrl, clear = if (wide == null) 0.46f..0.76f else 0.34f..0.58f,
                         ) { why -> if (wide != null) { GonePictures.note(wide, why); picture = GonePictures.next(pictures, picture + 1) } }
                         Box(
                             Modifier.fillMaxSize().drawBehind {
@@ -354,7 +362,7 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
                     ) {
                         Box(Modifier.fillMaxWidth().growUp(86.dp), Alignment.BottomCenter) {
                             TitleLogo(
-                                item.title, logos, waiting = waiting, height = 86.dp, width = 0.86f, size = pageNameSize(item.title), lines = 4, centred = true, alignment = Alignment.BottomCenter,
+                                if (item.hasName || state.isLoadingDetails) item.title else com.pova.ui.data.Lang.t("No name from this add-on"), logos, waiting = waiting, standIn = !patient || state.isOffline, height = 86.dp, width = 0.86f, size = pageNameSize(item.title), lines = 4, centred = true, alignment = Alignment.BottomCenter,
                             )
                         }
                         val mdbImdbId = (item.imdbKey?.takeIf { it.isNotBlank() } ?: item.id).takeIf { it.matches(Regex("tt[0-9]+")) }

@@ -16,6 +16,8 @@ class ShellViewModel() : ViewModel() {
     var showSplash by mutableStateOf(true)
     var showAuth by mutableStateOf(false)
     var showWhoWatching by mutableStateOf(false)
+    /** At the start the last one goes in by itself after a while; somebody who asked for the others chooses. */
+    var whoOpensItself by mutableStateOf(true)
     var currentTab by mutableStateOf(MainTab.HOME)
     var librarySubTab by mutableStateOf("Saved")
     // Preserved scroll & search filter states across tab switches and Details navigation
@@ -32,9 +34,15 @@ class ShellViewModel() : ViewModel() {
     val actors = mutableStateListOf<ActorVisit>()
     /** The title being put on own lists. */
     var listsFor by mutableStateOf<CatalogItem?>(null)
-    /** What happens once the PIN was entered. */
-    var pinAction by mutableStateOf<(() -> Unit)?>(null)
+    /** The PIN that is asked for now. */
+    var pinAsked by mutableStateOf<PinAsked?>(null)
+    /** Choosing the PIN for grown-ups. */
     var choosingPin by mutableStateOf(false)
+    /** Choosing the PIN of one person. */
+    var choosingPinOf by mutableStateOf<UserProfile?>(null)
     var cwPopupItem by mutableStateOf<CatalogItem?>(null)
     var posterPopupItem by mutableStateOf<CatalogItem?>(null)
 }
+
+/** The PIN of [person], or the one for grown-ups, and what happens once it was right. */
+class PinAsked(val person: UserProfile?, val then: () -> Unit)

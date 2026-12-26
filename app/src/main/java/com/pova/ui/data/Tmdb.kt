@@ -80,7 +80,8 @@ class Tmdb(private val token: String, private val base: String = CinemetaEnriche
             for (each in listOf(kind, kind(!item.isShow))) found.optJSONArray("${each}_results").objects().firstOrNull()?.let { return each to it.optLong("id") }
         }
         val year = item.year.take(4).takeIf { it.length == 4 }
-        if (year != null) {
+        // Without knowing whether it is a film or a show, the first film of that name and year may be another title.
+        if (year != null && item.saysKind) {
             val words = URLEncoder.encode(item.title, "UTF-8")
             get("search/$kind?query=$words&${if (item.isShow) "first_air_date_year" else "year"}=$year", 7 * Online.DAY)?.optJSONArray("results").objects()
                 .firstOrNull { it.optString(if (item.isShow) "name" else "title").equals(item.title, true) }?.let { return kind to it.optLong("id") }
@@ -88,7 +89,7 @@ class Tmdb(private val token: String, private val base: String = CinemetaEnriche
         return CinemetaEnricher.atTmdb(item, token)
     }
 
-    /** A wide picture without letters on it, and logos: English ones first, then those in the title's own language. */
+    /** Pictures without letters on them, and logos: English ones first, then those in the title's own language. */
     suspend fun art(item: CatalogItem): TitleArt {
         if (token.isBlank() || item.isLive) return TitleArt()
         val (kind, number) = placeOf(item) ?: return TitleArt()
@@ -98,11 +99,12 @@ class Tmdb(private val token: String, private val base: String = CinemetaEnriche
         fun language(picture: JSONObject) = if (picture.isNull("iso_639_1")) "" else picture.optString("iso_639_1")
         fun best(field: String) = images.optJSONArray(field).objects().filter { it.optString("file_path").startsWith("/") }.sortedByDescending { it.optDouble("vote_average", 0.0) }
         val wide = best("backdrops").firstOrNull { language(it).isEmpty() }
-        val logos = best("logos").filterNot { it.optString("file_path").endsWith(".svg", true) }
-        val ordered = listOf("en", own, "").distinct().mapNotNull { wanted -> logos.firstOrNull { language(it) == wanted } }
+        val logos = best("logos")
+        val ordered = listOf("en", own, "").distinct().mapNotNull { wanted -> logoPath(logos.filter { language(it) == wanted }) }
         return TitleArt(
             wide?.let { "https://image.tmdb.org/t/p/w1280${it.optString("file_path")}" },
-            ordered.map { "https://image.tmdb.org/t/p/w500${it.optString("file_path")}" },
+            ordered.map { "https://image.tmdb.org/t/p/w500$it" },
+            best("posters").firstOrNull { language(it).isEmpty() }?.let { "https://image.tmdb.org/t/p/w780${it.optString("file_path")}" },
         )
     }
 
@@ -188,11 +190,17 @@ class Tmdb(private val token: String, private val base: String = CinemetaEnriche
     }
 
     companion object {
+        /** The best of these logos. Some exist only as a drawing (SVG), which TMDB also gives as a PNG under the same name. */
+        internal fun logoPath(sorted: List<JSONObject>): String? {
+            val paths = sorted.map { it.optString("file_path") }.filter { it.startsWith("/") }
+            return paths.firstOrNull { !it.endsWith(".svg", true) } ?: paths.firstOrNull()?.let { it.dropLast(4) + ".png" }
+        }
+
         /** Starts the id of a title that is only known by its TMDB number. */
         const val MARK = "tmdb:"
         private val IMDB = Regex("tt[0-9]+")
         /** "null" is TMDB's word for pictures without letters. */
-        private const val ART_LANGUAGES = "en,null,hi,te,ta,ml,kn,bn,mr,pa,gu,ur,ja,ko,zh,th,id,tr,ar,fa,ru,uk,pl,cs,de,fr,es,pt,it,nl,sv,no,da,fi"
+        internal const val ART_LANGUAGES = "en,null,hi,te,ta,ml,kn,bn,mr,pa,gu,ur,ja,ko,zh,th,id,tr,ar,fa,ru,uk,pl,cs,de,fr,es,pt,it,nl,sv,no,da,fi"
         private val SOLD_INSIDE = Regex("(?i)channel|with ads")
         private const val APPLE_SHOP = 2
         private const val ELSEWHERE = "US"
@@ -234,7 +242,10 @@ class Tmdb(private val token: String, private val base: String = CinemetaEnriche
 }
 
 /** Pictures for the page of a title. */
-data class TitleArt(val wide: String? = null, val logos: List<String> = emptyList())
+data class TitleArt(val wide: String? = null, val logos: List<String> = emptyList(), /** A poster without letters. */ val tall: String? = null) {
+    /** TMDB says that this picture has no letters, whatever size it is asked for in. */
+    fun isClean(url: String) = listOfNotNull(wide, tall).any { it.substringAfterLast('/') == url.substringAfterLast('/') }
+}
 
 /** The countries JustWatch covers best. The phone's own one is chosen at the start. */
 object WatchCountry {

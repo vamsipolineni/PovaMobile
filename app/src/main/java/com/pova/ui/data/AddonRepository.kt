@@ -353,6 +353,8 @@ object AddonRepository {
     suspend fun fetchMeta(
         addons: List<InstalledAddon>,
         item: CatalogItem,
+        /** What the title's own add-on says, before the others have answered. */
+        first: suspend (FullMeta) -> Unit = {},
     ): FullMeta = coroutineScope {
         val candidates = buildList {
             addons.firstOrNull { it.enabled && it.baseUrl == item.addonBaseUrl && it.supportsResource("meta") }?.let { add(it) }
@@ -502,7 +504,10 @@ object AddonRepository {
         }
         // The first is the add-on the title came from. Once it knows the title, one slow add-on does not hold up the page.
         val own = asked.firstOrNull()?.await()
-        if (own != null && (own.item.description.isNotBlank() || own.episodes.isNotEmpty())) withTimeoutOrNull(OTHERS_PATIENCE_MS) { asked.joinAll() } else asked.joinAll()
+        if (own != null && (own.item.description.isNotBlank() || own.episodes.isNotEmpty())) {
+            if (asked.any { !it.isCompleted }) first(own)
+            withTimeoutOrNull(OTHERS_PATIENCE_MS) { asked.joinAll() }
+        } else asked.joinAll()
         val results = asked.filter { it.isCompleted }.mapNotNull { it.await() }
         asked.forEach { it.cancel() }
 
@@ -592,9 +597,13 @@ object AddonRepository {
             .firstOrNull { it.startsWith("https://") || it.startsWith("http://") }
     }
 
+    private val unseen = Regex("[\\p{Cf}&&[^\u200c\u200d]]")
+    private val spaces = Regex("\\s+")
+
     private fun parseMetaSummary(m: JSONObject, addon: InstalledAddon, fallbackType: String): CatalogItem? {
         val id = m.optString("id", "")
-        val title = m.optString("name", m.optString("title", ""))
+        // Line breaks and signs that cannot be seen would leave an empty place where the name belongs.
+        val title = m.optString("name", m.optString("title", "")).replace(unseen, "").replace(spaces, " ").trim()
         if (id.isBlank() || title.isBlank()) return null
         val genres = buildList {
             addAll(m.optJSONArray("genres").toStringList())

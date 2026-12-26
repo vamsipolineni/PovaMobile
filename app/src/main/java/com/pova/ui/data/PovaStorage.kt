@@ -36,6 +36,8 @@ class PovaStorage(context: Context, private val db: PovaDatabase, scope: Corouti
     private val prefs = context.getSharedPreferences("pova_prefs", Context.MODE_PRIVATE)
     /** Never part of a phone backup. */
     val privateFolder: java.io.File = context.noBackupFilesDir
+    /** May be emptied at any time. */
+    val cacheFolder: java.io.File = context.cacheDir
     val photoFolder = com.pova.ui.components.ProfilePhoto.folder(context)
     private val library = db.library()
     private val watchTime = db.watchTime()
@@ -446,10 +448,10 @@ class PovaStorage(context: Context, private val db: PovaDatabase, scope: Corouti
         }
     }
 
-    suspend fun exportBackupJson(excludeKeys: Set<String> = setOf("daily_token", "mdblist_api_key", "live_playlists") + PinLock.secrets + TraktAccount.secrets): String {
+    suspend fun exportBackupJson(excludeKeys: Set<String> = setOf("daily_token", "mdblist_api_key", "live_playlists") + OpenSubtitles.secrets): String {
         val prefsObj = JSONObject()
         prefs.all.forEach { (key, value) ->
-            if (key in excludeKeys || value == null) return@forEach
+            if (key in excludeKeys || PinLock.isSecret(key) || SyncKeys.isSecret(key) || value == null) return@forEach
             val entry = JSONObject()
             when (value) {
                 is Boolean -> entry.put("type", "bool").put("value", value)
@@ -487,6 +489,7 @@ class PovaStorage(context: Context, private val db: PovaDatabase, scope: Corouti
         while (keys.hasNext()) {
             val key = keys.next()
             val entry = prefsObj.optJSONObject(key) ?: continue
+            if (PinLock.isSecret(key)) continue
             when (entry.optString("type")) {
                 "bool" -> { editor.putBoolean(key, entry.optBoolean("value")); count++ }
                 "int" -> { editor.putInt(key, entry.optInt("value")); count++ }

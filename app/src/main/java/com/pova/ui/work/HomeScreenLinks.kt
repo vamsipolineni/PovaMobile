@@ -25,6 +25,7 @@ import com.pova.ui.MainActivity
 import com.pova.ui.PovaApp
 import com.pova.ui.R
 import com.pova.ui.data.CatalogItem
+import com.pova.ui.data.PinLock
 import com.pova.ui.data.PovaStorage
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -55,6 +56,8 @@ suspend fun refreshHomeScreenLinks(context: Context) {
 }
 
 internal fun started(storage: PovaStorage): List<CatalogItem> {
+    // What somebody with a PIN watches is not for the home screen.
+    if (PinLock(storage, storage.lastPerson).isSet) return emptyList()
     val enabled = storage.loadAddons().filter { it.enabled }.map { it.baseUrl }.toSet()
     return storage.libraryOf(storage.lastPerson).progress.filter { it.addonBaseUrl.isBlank() || it.addonBaseUrl in enabled }
 }

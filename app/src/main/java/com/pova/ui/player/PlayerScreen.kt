@@ -343,6 +343,8 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
 
     val onlineTracks=remember { androidx.compose.runtime.mutableStateListOf<Pair<String,String>>().apply {addAll(session.stream.captions)} }
     var fetching by remember { mutableStateOf(false) }
+    val foundSubtitles = remember { androidx.compose.runtime.mutableStateListOf<com.pova.ui.data.FoundSubtitle>() }
+    var pickedSubtitle by remember { mutableStateOf<Long?>(null) }
     val captionScope=rememberCoroutineScope()
     var captionInput by remember { mutableStateOf<String?>(null) }
     var subtitleShift by remember { mutableIntStateOf(0) }
@@ -353,7 +355,7 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
         interactionTick++
     }
     var captionJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-    fun attachCaption(input:String) {
+    fun attachCaption(input:String, found: Long? = null) {
         captionJob?.cancel()
         captionJob=captionScope.launch {
             captionError=null
@@ -369,6 +371,7 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
                 exoPlayer.setMediaItem(item,exoPlayer.currentPosition)
                 exoPlayer.prepare()
                 captionInput=input
+                pickedSubtitle=found
             } catch(e:kotlinx.coroutines.CancellationException){throw e}
             catch(e:Exception){captionError="Could not load subtitles. Use UTF-8 VTT or SRT."}
         }
@@ -504,8 +507,16 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
 
     // As add-ons number episodes; a list that was not loaded still leaves the number in the video's name.
     val spot = com.pova.ui.data.episodeSpot(session.videoId) ?: currentEp?.let { com.pova.ui.data.EpisodeSpot(it.season, it.episode) }
+    // The add-on knows best. Only without its times the lists are asked, once, while the film is already running.
+    val ownIntro = currentEp?.takeIf { it.introEndMs > 0L }?.let { com.pova.ui.data.IntroSpot(it.introStartMs, it.introEndMs) }
+    var foundIntro by remember { mutableStateOf<com.pova.ui.data.IntroSpot?>(null) }
+    LaunchedEffect(durationMs > 0L, state.moreIntros && state.skipIntroEnabled) {
+        foundIntro = null
+        if (durationMs > 0L && ownIntro == null && state.moreIntros && state.skipIntroEnabled && !state.isOffline) foundIntro = state.intros.find(session.item, session.videoId, spot, durationMs)
+    }
+    val intro = ownIntro ?: foundIntro
     LaunchedEffect(durationMs > 0L) {
-        if (durationMs > 0L && !session.item.isLive) state.trakt.onPlaying(session.item, spot, currentPosMs * 100f / durationMs, playing = true)
+        if (durationMs > 0L && !session.item.isLive) state.sync.onPlaying(session.item, session.videoId, spot, currentPosMs * 100f / durationMs, playing = true)
     }
     val finalSpot by androidx.compose.runtime.rememberUpdatedState(spot)
     DisposableEffect(engine) {
@@ -519,7 +530,7 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
             saveWatchTime()
             if (durationMs > 0L && !session.item.isLive) {
                 val percent = if (ended) 100f else pos * 100f / durationMs
-                state.trakt.onPlaying(session.item, finalSpot, percent, playing = false)
+                state.sync.onPlaying(session.item, session.videoId, finalSpot, percent, playing = false)
                 if (percent >= 96f) state.finishedEpisode(session, context.applicationContext)
             }
             state.stopAutoPick()
@@ -900,9 +911,9 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
                                     size = Size(size.width, trackH),
                                     cornerRadius = corner,
                                 )
-                                if (currentEp != null && currentEp.introEndMs in 1L..durationMs) {
-                                    val startX = (currentEp.introStartMs.toFloat() / durationMs).coerceIn(0f, 1f) * size.width
-                                    val endX = (currentEp.introEndMs.toFloat() / durationMs).coerceIn(0f, 1f) * size.width
+                                if (intro != null && intro.endMs in 1L..durationMs) {
+                                    val startX = (intro.startMs.toFloat() / durationMs).coerceIn(0f, 1f) * size.width
+                                    val endX = (intro.endMs.toFloat() / durationMs).coerceIn(0f, 1f) * size.width
                                     if (endX > startX) {
                                         drawRoundRect(
                                             color = Color(0xFFFFCD91).copy(alpha = 0.78f),
@@ -1047,10 +1058,17 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
                                                 selectedSub=g to i
                                             }}
                                             PlayerOption("Import VTT / SRT"){picker.launch(arrayOf("*/*"))}
-                                            PlayerOption(if(fetching) "Searching…" else "Search online subtitles"){
+                                            PlayerOption(if(fetching) "Searching…" else "Find subtitles"){
                                                 if(!fetching) captionScope.launch {
                                                     fetching=true
+                                                    captionError=null
+                                                    var problem: String? = null
                                                     try {
+                                                        if (state.subtitles.isReady) try {
+                                                            val some = state.subtitles.find(session.item, spot)
+                                                            foundSubtitles.clear()
+                                                            foundSubtitles.addAll(some)
+                                                        } catch (e: com.pova.ui.data.SubtitleProblem) { problem = e.message }
                                                         val providers=state.installedAddons.filter { it.enabled && it.supportsResource("subtitles") }
                                                         for(provider in providers){
                                                             val results=try {
@@ -1059,8 +1077,24 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
                                                             catch(e:Exception){emptyList()}
                                                             results.forEach { candidate -> if(onlineTracks.none { it.second==candidate.second }) onlineTracks.add(candidate) }
                                                         }
-                                                        captionError=if(onlineTracks.isEmpty()) "No HTTPS subtitles found from enabled providers." else null
+                                                        captionError = problem ?: when {
+                                                            onlineTracks.isNotEmpty() || foundSubtitles.isNotEmpty() -> null
+                                                            state.subtitles.isReady -> "No subtitles found in your languages."
+                                                            else -> "No subtitles found. Add an OpenSubtitles key in Settings, under Sources, to find more."
+                                                        }
                                                     } finally {fetching=false}
+                                                }
+                                            }
+                                            foundSubtitles.forEach { one ->
+                                                val about = listOfNotNull(com.pova.ui.data.OpenSubtitles.names[one.language], one.release.ifEmpty { null }, if (one.forDeaf) "With sound notes" else null)
+                                                PlayerOption(about.joinToString(" · "), pickedSubtitle == one.file) {
+                                                    if (!fetching && pickedSubtitle != one.file) captionScope.launch {
+                                                        fetching = true
+                                                        captionError = null
+                                                        try { attachCaption(state.subtitles.linkOf(one), one.file) }
+                                                        catch (e: com.pova.ui.data.SubtitleProblem) { captionError = e.message }
+                                                        finally { fetching = false }
+                                                    }
                                                 }
                                             }
                                             onlineTracks.forEachIndexed { n,(lang,url) ->
@@ -1115,7 +1149,7 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
         }
 
         val skip = if (state.skipIntroEnabled && panel.isEmpty() && !isLocked && errorMsg == null && !cast.isCasting) {
-            introSkip(currentPosMs, durationMs, currentEp?.introStartMs ?: 0L, currentEp?.introEndMs ?: 0L, series, introSkipped)
+            introSkip(currentPosMs, durationMs, intro?.startMs ?: 0L, intro?.endMs ?: 0L, series, introSkipped)
         } else null
         // An exact skip shows by itself; a guessed one only comes with the controls.
         SkipIntroButton(skip?.takeIf { it.exact || showControls }, Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = if (showControls) 104.dp else 24.dp)) {

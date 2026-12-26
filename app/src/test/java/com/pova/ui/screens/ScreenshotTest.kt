@@ -58,6 +58,7 @@ import com.pova.ui.data.YearSummary
 import com.pova.ui.data.InstalledAddon
 import com.pova.ui.data.PovaStorage
 import com.pova.ui.data.StreamSource
+import coil3.request.transformations
 import com.pova.ui.data.db.PovaDatabase
 import com.pova.ui.data.title
 import com.pova.ui.model.HeroStyle
@@ -81,6 +82,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -109,13 +111,23 @@ class ScreenshotTest {
                     val drawing = drawings[chain.request.data.toString().removePrefix("art:")]
                     // Logos have a real address, or they are not taken for one.
                     val logo = chain.request.data.toString().takeIf { it.startsWith("https://logo.test/") }?.let { android.net.Uri.decode(it.substringAfterLast('/')) }
-                    if (logo != null) coil3.request.SuccessResult(drawnLogo(logo).asImage(), chain.request, coil3.decode.DataSource.MEMORY_CACHE)
+                    if (chain.request.data == PRINTED) {
+                        // A new series often has only a picture with its name on it.
+                        val printed = drawings.getValue("city").copy(android.graphics.Bitmap.Config.ARGB_8888, true)
+                        val name = drawnLogo("Neon Hours")
+                        val place = android.graphics.RectF(printed.width * 0.16f, printed.height * 0.60f, printed.width * 0.84f, printed.height * 0.86f)
+                        android.graphics.Canvas(printed).drawBitmap(name, null, place, null)
+                        val soft = chain.request.transformations.fold(printed) { picture, change -> change.transform(picture, chain.size) }
+                        coil3.request.SuccessResult(soft.asImage(), chain.request, coil3.decode.DataSource.MEMORY_CACHE)
+                    } else if (logo != null) coil3.request.SuccessResult(drawnLogo(logo).asImage(), chain.request, coil3.decode.DataSource.MEMORY_CACHE)
                     else if (drawing == null) coil3.request.ErrorResult(null, chain.request, IllegalStateException("No network in tests"))
                     else coil3.request.SuccessResult(drawing.asImage(), chain.request, coil3.decode.DataSource.MEMORY_CACHE)
                 })
             }.build(),
         )
     }
+
+    private val PRINTED = "https://pictures.test/printed.jpg"
 
     /** A name on two lines in fat letters on nothing, as logos of films are. */
     private fun drawnLogo(name: String): android.graphics.Bitmap {
@@ -394,6 +406,22 @@ class ScreenshotTest {
         repeat(20) { Thread.sleep(10); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); rule.mainClock.advanceTimeBy(50) }
         rule.onAllNodesWithText("Slow Film").fetchSemanticsNodes().let { assertEquals("the logo took over", 0, it.size) }
     }
+    /** The page of a title waits for its logo, and shows the name only when none comes. */
+    @Test fun noLettersBeforeTheLogo() {
+        rule.mainClock.autoAdvance = false
+        var logos by mutableStateOf(emptyList<String>())
+        var waiting by mutableStateOf(true)
+        rule.setContent { com.pova.ui.components.TitleLogo("Slow Film", logos, waiting = waiting, standIn = false) }
+        fun words() = rule.onAllNodesWithText("Slow Film").fetchSemanticsNodes().size
+        rule.mainClock.advanceTimeBy(1_200)
+        assertEquals("the place stays empty", 0, words())
+        logos = listOf("https://logo.test/Slow"); waiting = false
+        rule.mainClock.advanceTimeBy(600)
+        assertEquals("only the logo", 0, words())
+        logos = emptyList()
+        rule.mainClock.advanceTimeBy(100)
+        assertEquals("there is none: the name", 1, words())
+    }
     @Test fun missingPicturesAreSkipped() {
         fun answer(code: Int) = coil3.network.HttpException(coil3.network.NetworkResponse(code = code))
         val urls = listOf("https://p.test/gone", "https://p.test/busy", "https://p.test/good")
@@ -494,6 +522,35 @@ class ScreenshotTest {
     }
 
     @Test fun premiumDiscover() = screen("premium_discover", { fill(it) }) { SearchScreen(it) }
+    @Test @Config(qualifiers = "w390dp-h2000dp-xhdpi") fun extrasWithSubtitles() = settingsPage("extras_subtitles", "extras") { it.subtitles.saveKey("0123456789abcdef") }
+    @Test fun subtitlesInPlayer() = shoot("subtitles_in_player") {
+        Box(Modifier.fillMaxSize().background(Color.Black).padding(24.dp)) {
+            androidx.compose.foundation.layout.Column {
+                com.pova.ui.screens.PlayerOption("Off", false) {}
+                com.pova.ui.screens.PlayerOption("Import VTT / SRT") {}
+                com.pova.ui.screens.PlayerOption("Find subtitles") {}
+                com.pova.ui.screens.PlayerOption("English · Glass.Reef.2011.1080p.BluRay", true) {}
+                com.pova.ui.screens.PlayerOption("English · Glass.Reef.2011.WEB · With sound notes") {}
+                com.pova.ui.screens.PlayerOption("Telugu · Glass.Reef.2011.1080p.BluRay") {}
+            }
+        }
+    }
+    @Test fun discoverWithMicrophone() {
+        val window = android.content.ComponentName("speech", "speech.Window")
+        org.robolectric.Shadows.shadowOf(rule.activity.packageManager).run {
+            addActivityIfNotPresent(window)
+            addIntentFilterForActivity(window, android.content.IntentFilter(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply { addCategory(android.content.Intent.CATEGORY_DEFAULT) })
+        }
+        screen("discover_microphone", { fill(it) }) { SearchScreen(it) }
+    }
+    /** An add-on that calls everything "other": a show that is known as one is not here, and what nobody knows is said below. */
+    @Test fun discoverMovies() = screen("discover_movies", { s ->
+        fill(s); s.catalog.catalogRows.clear(); s.searchFilter = "Movies"
+        val show = gallery[1].copy(type = "other")
+        s.kinds.learn(show, true)
+        s.kinds.learn(gallery[3].copy(type = "other"), null)
+        s.catalog.catalogRows.add(CatalogRow("a:other:top", "Top", listOf(gallery[0], show, gallery[2], gallery[3].copy(type = "other"), gallery[4], gallery[5]).mapIndexed { n, it -> if (n % 2 == 0) it.copy(type = "movie") else if (n == 5) it.copy(type = "series") else it }))
+    }) { SearchScreen(it) }
     @Test fun premiumSaved() = screen("premium_saved", { fill(it); it.currentTab = MainTab.LIBRARY; it.library.savedItems.addAll(gallery.drop(2)) }) { LibraryScreen(it) }
     @Test fun premiumUpcoming() = screen("premium_upcoming", { s ->
         fill(s)
@@ -503,6 +560,37 @@ class ScreenshotTest {
             s.discover.upcoming.add(com.pova.ui.data.ComingUp("series:${show.id}", show.title, show.posterUrl, 2, 5, "Low Water", day))
         }
     }) { Box(Modifier.padding(horizontal = 18.dp, vertical = 40.dp)) { ComingSoon(it, java.time.LocalDate.of(2026, 5, 14)) } }
+    /** The bar of the Library slides under a finger, as the dock does. */
+    @Test fun libraryBarFollowsTheFinger() {
+        val opened = mutableListOf<String>()
+        var passes = 0
+        val names = listOf("Saved", "Lists", "Upcoming", "Downloads")
+        rule.setContent {
+            PovaTheme(Color(0xFF48B861), PovaLook.ARTWORK, 1f) {
+                var tab by androidx.compose.runtime.remember { mutableStateOf("Saved") }
+                Box(Modifier.fillMaxSize().background(Color(0xFF07120A)).padding(18.dp)) {
+                    com.pova.ui.components.SegmentTrack(names, tab, { it }, byWords = true, onPass = { passes++ }) { opened += it; tab = it }
+                }
+            }
+        }
+        val from = rule.onNodeWithText("Saved"); val middle = rule.onNodeWithText("Downloads")
+        fun centre(node: androidx.compose.ui.test.SemanticsNodeInteraction) = node.fetchSemanticsNode().boundsInRoot.center
+        val start = centre(from); val end = centre(middle)
+        rule.onRoot().performTouchInput { down(start); repeat(20) { n -> moveTo(androidx.compose.ui.geometry.Offset(start.x + (end.x - start.x) * (n + 1) / 20, start.y)) } }
+        rule.waitForIdle()
+        assertEquals("nothing opens before the finger lets go", emptyList<String>(), opened.toList())
+        assertEquals("one tap at each part on the way", 3, passes)
+        rule.onRoot().captureRoboImage("src/test/screenshots/library_bar_held.png")
+        rule.onRoot().performTouchInput { up() }
+        rule.waitForIdle()
+        assertEquals(listOf("Downloads"), opened.toList())
+        // Pulled away from the bar: never mind.
+        rule.onRoot().performTouchInput { down(end); moveTo(androidx.compose.ui.geometry.Offset(start.x, start.y)); moveTo(androidx.compose.ui.geometry.Offset(start.x, start.y + 600f)); up() }
+        rule.waitForIdle()
+        assertEquals(listOf("Downloads"), opened.toList())
+        from.performClick()
+        assertEquals("a tap still works", listOf("Downloads", "Saved"), opened.toList())
+    }
     @Test fun premiumLists() = screen("premium_lists", { s ->
         fill(s); s.librarySubTab = "Lists"
         listOf("Weekend" to 0, "With family" to 3, "Scary nights" to 4).forEach { (name, from) ->
@@ -536,6 +624,10 @@ class ScreenshotTest {
     @Test fun premiumFilm() {
         val reef = gallery[2].copy(description = "A diver finds a drowned town that is not on any map, and somebody who has been waiting there.", rating = "7.6")
         page("premium_film", reef, com.pova.ui.data.FullMeta(reef, emptyList(), emptyList(), castMembers = cast, director = listOf("Mara Lind")))
+    }
+    @Test fun printedNameDoesNotShowThrough() {
+        val item = gallery[5].copy(type = "series", backgroundUrl = PRINTED, year = "2026", rating = "5.8", description = "An accountant takes another name and is found all the same.")
+        page("premium_printed_name", item, com.pova.ui.data.FullMeta(item, emptyList(), emptyList(), castMembers = cast))
     }
     private val pines get() = gallery[4].copy(type = "series", rating = "8.6")
     private val pinesEpisodes = listOf(4 to "The Ferryman", 5 to "Low Water", 6 to "A Lamp Left On", 7 to "Salt").mapIndexed { n, (nr, name) ->
@@ -622,11 +714,60 @@ class ScreenshotTest {
         state.settingsSubRoute = route
     }
     private fun settingsPage(name: String, route: String?, act: (() -> Unit)? = null, more: (PovaAppState) -> Unit = {}) = screen("premium_$name", { settle(it, route); more(it) }, act = act) { SettingsScreen(it) }
-    /** The private setters of Trakt, which only its server moves in the app. */
-    private fun trakt(state: PovaAppState, setter: String, value: Any) = state.trakt.javaClass.declaredMethods.first { it.name == setter }.run { isAccessible = true; invoke(state.trakt, value) }
+    /** The private setters of a website, which only its server moves in the app. */
+    private fun site(state: PovaAppState, site: com.pova.ui.data.Site, setter: String, value: Any) = state.sync.of(site).run { javaClass.declaredMethods.first { it.name == setter }.also { it.isAccessible = true }.invoke(this, value) }
+    private fun PovaAppState.link(site: com.pova.ui.data.Site) = storage.saveString("${site.key}_access@${activeProfile.id}", "x")
 
     @Test fun premiumWho() = screen("premium_who", { settle(it) }) { WhoIsWatchingScreen(it, {}, {}) }
     @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi") fun premiumWhoTv() = tv("premium_who_tv", { settle(it) }, inset = false) { WhoIsWatchingScreen(it, {}, {}) }
+    private fun PovaAppState.lock(n: Int, pin: String = "1234") = profilesModel.lock(profiles[n], pin)
+    private fun see(text: String) = rule.onNodeWithText(text).assertExists()
+    /** Frames, and what the main thread does between them. */
+    private fun pass(ms: Long) {
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        repeat((ms / 16).toInt()) { rule.mainClock.advanceTimeByFrame(); org.robolectric.shadows.ShadowLooper.idleMainLooper() }
+    }
+    private fun who(name: String, prepare: (PovaAppState) -> Unit = {}, act: (PovaAppState) -> Unit) {
+        lateinit var state: PovaAppState
+        screen(name, { settle(it); faces(it); it.showWhoWatching = true; prepare(it); state = it }, act = { act(state) }) {
+            if (it.showWhoWatching) WhoIsWatchingScreen(it, { it.showWhoWatching = false }, it::manageProfiles)
+            PinQuestions(it)
+        }
+    }
+    @Test fun whoCountsDown() = who("who_counts") { pass(4_000); see("Asha opens in 6 s"); assertTrue(it.showWhoWatching) }
+    @Test fun whoInTheColoursOfAnother() = who("who_counts_ravi", { it.activeProfile = it.profiles[1] }) { pass(5_000); assertTrue(it.showWhoWatching) }
+    @Test fun whoInAnotherTheme() = screen("who_midnight", { settle(it); faces(it) }, look = PovaLook.MIDNIGHT, glass = null) { WhoIsWatchingScreen(it, {}, {}) }
+    @Test fun whoOpensByItself() = who("who_opened") { it.activeProfile = it.profiles[1]; pass(9_000); assertTrue(it.showWhoWatching); pass(2_500); assertFalse(it.showWhoWatching); assertEquals("Asha", it.activeProfile.name) }
+    @Test fun whoStopsWhenTouched() = who("who_touched") {
+        pass(2_000); rule.onNodeWithText("Who's watching?").performClick(); pass(15_000)
+        see("Tap a face to start"); assertTrue(it.showWhoWatching)
+        rule.onNodeWithText("Ravi").performClick(); pass(1_000)
+        assertFalse(it.showWhoWatching); assertEquals("Ravi", it.activeProfile.name)
+    }
+    @Test fun whoNeverOpensALockedOne() = who("who_locked", { it.lock(0) }) { pass(15_000); see("Tap a face to start"); assertTrue(it.showWhoWatching) }
+    @Test fun whoCanBeToldToWait() = who("who_waits", { it.profilesModel.opensItself = false }) { pass(15_000); assertTrue(it.showWhoWatching) }
+    @Test fun whoAsksForThePin() = who("who_pin", { it.lock(0) }) {
+        rule.onNodeWithText("Asha").performClick(); pass(300); see("Enter the PIN")
+        repeat(4) { rule.onNodeWithText("9").performClick() }; pass(300)
+        see("That is not the PIN. Try again"); assertTrue(it.showWhoWatching)
+        listOf("1", "2").forEach { rule.onNodeWithText(it).performClick() }; pass(300)
+    }
+    @Test fun whoOpensWithThePin() = who("who_pin_right", { it.lock(0) }) {
+        rule.onNodeWithText("Asha").performClick(); pass(300)
+        "1234".forEach { rule.onNodeWithText("$it").performClick() }; pass(1_000)
+        assertFalse(it.showWhoWatching); assertEquals(null, it.shell.pinAsked)
+    }
+    /** Somebody without a PIN may not make a PIN for grown-ups and open the others with it. */
+    @Test fun theFirstGrownUpsPinTakesTheOthers() = who("who_grownups_guard", { it.lock(0) }) {
+        it.activeProfile = it.profiles[1]; it.showWhoWatching = false; it.chooseGrownUpsPin(); pass(300)
+        assertFalse(it.shell.choosingPin); assertEquals("Asha", it.shell.pinAsked?.person?.name)
+        "1234".forEach { rule.onNodeWithText("$it").performClick() }; pass(300)
+        assertTrue(it.shell.choosingPin)
+    }
+    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi") fun whoPinTv() = tv("who_pin_tv", { settle(it); faces(it); it.showWhoWatching = true; it.lock(0); it.switchTo(it.profiles[0]) {} }, inset = false) { PinQuestions(it) }
+    @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi") fun profilesLocked() = settingsPage("profiles_locked", "profiles") { faces(it); it.lock(0) }
+    @Test @Config(qualifiers = "w390dp-h960dp-xhdpi") fun profileEditLocked() = screen("profile_edit_locked", { settle(it, "profiles"); faces(it); it.lock(0) }) { SettingsScreen(it); ProfileEditor(it, it.profiles[0]) {} }
+    @Test fun choosingAnOwnPin() = screen("pin_own", { settle(it); it.shell.choosingPinOf = it.profiles[0] }) { SettingsScreen(it); PinQuestions(it) }
     @Test fun premiumYourProfile() = settingsPage("your_profile", "account")
     @Test fun premiumProfiles() = settingsPage("profiles", "profiles") { it.profiles[2] = it.profiles[2].copy(kids = true) }
     private fun faces(state: PovaAppState) = listOf("astronaut", "fox", "rose").forEachIndexed { n, it ->
@@ -658,7 +799,7 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi") fun premiumAddon() = settingsPage("addon", "addon:https://north.test/manifest.json")
     @Test fun premiumExtras() = settingsPage("extras", "extras")
     @Test @Config(qualifiers = "w390dp-h1100dp-xhdpi") fun extrasWithAKey() = settingsPage("extras_key", "extras") { it.watchCountry = "IN"; it.storage.saveString("daily_token", "key") }
-    @Test @Config(qualifiers = "w390dp-h1160dp-xhdpi") fun licencesPage() = screen("licences", { it.settingsSubRoute = "licences" }, look = PovaLook.MIDNIGHT, glass = null) { SettingsScreen(it) }
+    @Test @Config(qualifiers = "w390dp-h1320dp-xhdpi") fun licencesPage() = screen("licences", { it.settingsSubRoute = "licences" }, look = PovaLook.MIDNIGHT, glass = null) { SettingsScreen(it) }
     @Test fun licenceText() = screen("licence_text", { it.settingsSubRoute = "licence:GPL-3.0.txt" }, look = PovaLook.MIDNIGHT, glass = null, act = until("GNU GENERAL PUBLIC LICENSE")) { SettingsScreen(it) }
     @Test fun everyLicenceIsInTheApp() = licences.flatMap { it.files.asList() }.forEach {
         val text = java.io.File("src/main/assets/licenses/$it").readText()
@@ -666,8 +807,19 @@ class ScreenshotTest {
         assertEquals("a word was lost in $it", text.split(Regex("\\s+")).filter(String::isNotEmpty), licencePieces(text).flatMap { p -> p.split(Regex("\\s+")) }.filter(String::isNotEmpty))
     }
     @Test fun premiumTrakt() = settingsPage("trakt", "trakt")
-    @Test fun premiumTraktCode() = settingsPage("trakt_code", "trakt") { trakt(it, "setCode", com.pova.ui.data.TraktCode("d", "7K2MQ9XA", "https://trakt.tv/activate", 60_000, 600_000)) }
-    @Test fun premiumTraktLinked() = settingsPage("trakt_linked", "trakt") { it.storage.saveString("trakt_profile", "p1"); trakt(it, "setLinked", true) }
+    @Test fun premiumTraktCode() = settingsPage("trakt_code", "trakt") { site(it, com.pova.ui.data.Site.TRAKT, "setCode", com.pova.ui.data.LinkCode("d", "7K2MQ9XA", "https://trakt.tv/activate", 60_000, 600_000)) }
+    @Test fun premiumSimklKey() = settingsPage("simkl_key", "simkl") { it.sync.of(com.pova.ui.data.Site.SIMKL).saveKey("sample", "") }
+    @Test fun premiumSimklCode() = settingsPage("simkl_code", "simkl") { site(it, com.pova.ui.data.Site.SIMKL, "setCode", com.pova.ui.data.LinkCode("d", "K7M2-Q4XB", "https://simkl.com/pin", 60_000, 600_000)) }
+    @Test fun premiumSimklLinked() = settingsPage("simkl_linked", "simkl") { it.link(com.pova.ui.data.Site.SIMKL) }
+    @Test fun premiumTraktLinked() = settingsPage("trakt_linked", "trakt") { it.link(com.pova.ui.data.Site.TRAKT) }
+    @Test fun premiumTraktLeftOut() = settingsPage("trakt_left_out", "trakt") { s ->
+        s.link(com.pova.ui.data.Site.TRAKT); s.storage.saveString("trakt_last@" + s.activeProfile.id, "1700000000000")
+        s.library.savedItems.addAll(listOf(gallery[0].copy(id = "own1", type = "other"), gallery[2].copy(id = "own2", type = "other"), gallery[3].copy(id = "tt9")))
+    }
+    @Test fun premiumSync() = settingsPage("sync", "sync") { it.link(com.pova.ui.data.Site.TRAKT); it.link(com.pova.ui.data.Site.SIMKL) }
+    @Test fun premiumSimkl() = settingsPage("simkl", "simkl")
+    @Test fun premiumAniListLinked() = settingsPage("anilist_linked", "anilist") { it.storage.saveString("anilist_note@" + it.activeProfile.id, "SENT|Paper Lanterns"); it.link(com.pova.ui.data.Site.ANILIST) }
+    @Test fun premiumAniList() = settingsPage("anilist", "anilist") { it.storage.saveString("anilist_id", "12345") }
     @Test fun premiumYou() = settingsPage("you", "account")
     @Test fun premiumYear() = settingsPage("year", "year", until("Nothing to look back on yet"))
     @Test fun premiumBackup() = settingsPage("backup", "backup")
@@ -775,6 +927,21 @@ class ScreenshotTest {
     @Test fun themeEmber() = screen("theme_ember", look = PovaLook.EMBER) { SettingsScreen(it) }
     @Test fun themeFrost() = screen("theme_frost", look = PovaLook.FROST) { SettingsScreen(it) }
     @Test fun themeCustom() = screen("theme_custom", look = PovaLook.CUSTOM, seed = Color(0xFF3355FF)) { SettingsScreen(it) }
+    private fun christmas(name: String, prepare: (PovaAppState) -> Unit, look: PovaLook, glass: Float? = 1f, content: @Composable (PovaAppState) -> Unit) =
+        screen(name, { it.christmas = true; prepare(it) }, look, glass) { state ->
+            androidx.compose.runtime.CompositionLocalProvider(com.pova.ui.components.LocalChristmas provides com.pova.ui.components.Christmas(isHere = true, isWanted = state.christmas)) { content(state) }
+        }
+    @Test fun christmasDeck() = christmas("christmas_deck", { fill(it) }, PovaLook.MIDNIGHT, glass = null) { HomeScreen(it) }
+    @Test fun christmasFalling() = christmas("christmas_falling", { fill(it) }, PovaLook.MIDNIGHT, glass = null) {
+        HomeScreen(it)
+        val bottom = with(androidx.compose.ui.platform.LocalDensity.current) { 475.dp.toPx() }
+        com.pova.ui.components.FallingFlakes(androidx.compose.runtime.remember { com.pova.ui.components.Snowfall().apply { seconds = 6f; strength = 1f; this.bottom = bottom } })
+    }
+    @Test fun christmasWide() = christmas("christmas_wide", { fill(it, HeroStyle.WIDE) }, PovaLook.AURORA) { HomeScreen(it) }
+    @Test fun christmasThree() = christmas("christmas_three", { fill(it, HeroStyle.THREE) }, PovaLook.FROST) { HomeScreen(it) }
+    @Test fun christmasArtwork() = christmas("christmas_artwork", { fill(it) }, PovaLook.ARTWORK) { HomeScreen(it) }
+    @Test fun christmasSettings() = christmas("christmas_settings", {}, PovaLook.EMBER) { SettingsScreen(it) }
+    @Test @Config(qualifiers = "w390dp-h1160dp-xhdpi") fun christmasSwitch() = christmas("christmas_switch", { it.settingsSubRoute = "appearance" }, PovaLook.CUSTOM) { SettingsScreen(it) }
     @Test fun glassOff() = screen("glass_off", glass = null) { SettingsScreen(it) }
     @Test fun sourceSheet() = screen("source_sheet", { it.streamResults.addAll(sources); it.streamItem = title("m1", "A Quiet Harbour") }) {
         SourceSheet(it)
@@ -1015,6 +1182,16 @@ class ScreenshotTest {
     @Test fun pickForMe() = screen("pick_for_me", { tonight(it); it.discover.pickAgain(films.take(1), films.take(1), emptyList(), emptySet()) }) {
         SearchScreen(it); PickSheet(it)
     }
+    @Test fun pickForMeLogo() = screen("pick_for_me_logo", { s ->
+        fill(s)
+        val one = gallery[1].withLogo().copy(description = "A small town, a long summer and one letter that changes everything.")
+        s.discover.pickAgain(listOf(one), emptyList(), emptyList(), emptySet())
+    }) { SearchScreen(it); PickSheet(it) }
+    @Test fun pickForMeLongName() = screen("pick_for_me_long", { s ->
+        fill(s)
+        val long = gallery[2].copy(title = "The Remarkable Summer of the Lighthouse Keeper and Her Two Brothers", description = "")
+        s.discover.pickAgain(listOf(long), listOf(long), emptyList(), emptySet())
+    }) { SearchScreen(it); PickSheet(it) }
     @Test fun movieNight() = screen("movie_night", { tonight(it); it.discover.mood = com.pova.ui.data.Mood.LAUGH; it.discover.time = com.pova.ui.data.TimeLeft.SHORT }) { MovieNightScreen(it) }
     @Test fun movieNightLooking() = screen("movie_night_looking", { it.isLoadingHome = true }) { MovieNightScreen(it) }
     /** It said "0 films fit" for a moment, and then they were all there. */

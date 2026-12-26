@@ -38,12 +38,19 @@ class LibraryViewModel(private val storage: PovaStorage, profiles: ProfilesViewM
         keepSaved()
     }
 
-    /** Changes that came from Trakt. */
+    /** Changes that came from Trakt or SIMKL. */
     fun mergeSaved(add: List<CatalogItem>, remove: List<CatalogItem>) {
         if (add.isEmpty() && remove.isEmpty()) return
         val gone = remove.map { it.type to it.id }.toSet()
         savedItems.removeAll { (it.type to it.id) in gone }
         savedItems.addAll(0, add.filterNot(::isSaved))
+        keepSaved()
+    }
+
+    /** Writes the IMDb numbers that were found next to the saved titles, by type and id. */
+    fun learnNumbers(found: Map<Pair<String, String>, String>) {
+        if (found.isEmpty()) return
+        savedItems.forEachIndexed { place, item -> found[item.type to item.id]?.let { savedItems[place] = item.copy(imdbKey = it) } }
         keepSaved()
     }
 
