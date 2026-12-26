@@ -291,8 +291,8 @@ class ScreenshotTest {
     @Test fun streamingRow() = screen("rows_streaming", {
         fill(it); it.showHero = false; it.watchCountry = "IN"
         it.homeRowOrder.addAll(listOf("streaming_today", "a:movie:top"))
-        it.catalog.extras.streaming = listOf("Netflix" to 0, "Prime Video" to 3, "JioHotstar" to 5).mapIndexed { i, (name, from) ->
-            com.pova.ui.data.ServiceChart(i, name, List(10) { n -> gallery[(from + n) % gallery.size].copy(id = "tmdb:$i$n") })
+        it.catalog.extras.streaming = listOf("HBO Max" to 0, "Prime Video" to 3, "JioHotstar" to 5).mapIndexed { i, (name, from) ->
+            com.pova.ui.data.ServiceChart(i, name, List(10) { n -> gallery[(from + n) % gallery.size].copy(id = "tmdb:$i$n") }, if (i == 0) "US" else "IN")
         }
     }) { HomeScreen(it) }
     @Test fun wideHeroHalfTurned() = screen("hero_wide_half_turned", { fill(it, HeroStyle.WIDE) }, act = {
@@ -306,6 +306,110 @@ class ScreenshotTest {
             com.pova.ui.data.WatchOffers(listOf("Netflix", "JioHotstar"), emptyList(), listOf("Prime Video"), listOf("Prime Video", "Apple TV Store")),
         )
     }, act = { repeat(2) { rule.onRoot().performTouchInput { swipeUp(durationMillis = 900) } } }) { ContentDetailsScreen(gallery[1], it) }
+    private fun openPage(name: String, item: com.pova.ui.data.CatalogItem, scrolled: Boolean = false) = screen(name, { s ->
+        fill(s); s.isOffline = true; s.openDetails(item); s.details.isLoadingDetails = false
+    }, act = { if (scrolled) rule.onRoot().performTouchInput { swipeUp(durationMillis = 900) } }) { ContentDetailsScreen(item, it) }
+    private val longName = "The Incredibly Long Journey of the Lighthouse Keeper Who Never Learned to Swim"
+    @Test fun longNameIsWhole() = openPage("film_long_name", gallery[1].copy(title = longName, description = "One. ".repeat(300)))
+    /** An add-on that has only a poster: clear above, soft where the printed name would be. */
+    @Test fun posterOnlyPage() = openPage("film_poster_only", gallery[1].copy(backgroundUrl = null, logoUrl = null))
+    @Test fun barShowsTheName() = openPage("film_bar_name", gallery[1].copy(title = longName, description = "One. ".repeat(300)), scrolled = true)
+    @Test fun barShowsTheLogo() = openPage("film_bar_logo", gallery[1].copy(description = "One. ".repeat(300)).withLogo(), scrolled = true)
+
+    /** The colour that stands out decides, not the dull one that fills more of the picture. */
+    @Test fun coloursFollowThePicture() {
+        fun picture(main: Int, spot: Int) = android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888).also {
+            it.eraseColor(main)
+            android.graphics.Canvas(it).drawRect(0f, 0f, 26f, 26f, android.graphics.Paint().apply { color = spot })
+        }
+        val pictures = mapOf("wood" to picture(0xFF6B5444.toInt(), 0xFF1565D8.toInt()), "grey" to picture(0xFF606060.toInt(), 0xFF707070.toInt()), "red" to picture(0xFF202020.toInt(), 0xFFD01818.toInt()))
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        coil3.SingletonImageLoader.setUnsafe(coil3.ImageLoader.Builder(context).components {
+            add(coil3.intercept.Interceptor { chain -> coil3.request.SuccessResult(pictures.getValue(chain.request.data.toString()).asImage(), chain.request, coil3.decode.DataSource.MEMORY_CACHE) })
+        }.build())
+        fun hsv(name: String) = FloatArray(3).also { android.graphics.Color.colorToHSV(premiereTint(runBlocking { extractHeroAmbientColor(context, name) }!!).let { c -> android.graphics.Color.rgb(c.red, c.green, c.blue) }, it) }
+        assertTrue("blue: ${hsv("wood")[0]}", hsv("wood")[0] in 200f..230f)
+        assertTrue("red: ${hsv("red").toList()}", hsv("red").let { (it[0] < 12f || it[0] > 348f) && it[1] > 0.5f })
+        assertTrue("no colour: ${hsv("grey")[1]}", hsv("grey")[1] < 0.1f)
+    }
+    /** The page has the colour of its poster at once, while the large picture is still on its way, and is built anew only once it stands. */
+    @Test fun thePageDoesNotWaitForItsColour() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        fun plain(colour: Long) = android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888).also { it.eraseColor(colour.toInt()) }
+        val large = kotlinx.coroutines.CompletableDeferred<Unit>()
+        coil3.SingletonImageLoader.setUnsafe(coil3.ImageLoader.Builder(context).components {
+            add(coil3.intercept.Interceptor { chain ->
+                val url = chain.request.data.toString()
+                if (url.endsWith("large")) large.await()
+                coil3.request.SuccessResult(plain(if (url.endsWith("large")) 0xFFD01818 else 0xFF1565D8).asImage(), chain.request, coil3.decode.DataSource.NETWORK)
+            })
+        }.build())
+        val storage = storage()
+        lateinit var state: PovaAppState
+        var tint: ArtworkTint? = null
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            state = rememberPovaAppState(storage)
+            remember { state.isOffline = true; true }
+            tint = contentAccent(state)
+        }
+        rule.mainClock.advanceTimeBy(100)
+        val before = tint!!.now
+        rule.runOnUiThread { state.openDetails(title("colour", "Colour").copy(posterUrl = "https://p.test/poster", backgroundUrl = "https://p.test/large")) }
+        /** Time of the page passes only in small steps, so that it is known how long the colour took. */
+        fun until(most: Long, done: () -> Boolean): Long {
+            var ms = 0L
+            while (!done() && ms < most) {
+                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+                rule.mainClock.advanceTimeBy(16); ms += 16; Thread.sleep(16)
+            }
+            return ms
+        }
+        fun blue(c: Color) = c.blue > c.red
+        fun red(c: Color) = c.red > c.blue
+        val took = until(2_000) { tint!!.now != before && blue(tint!!.now) }
+        println("poster colour after $took ms")
+        assertTrue("the colour of the poster comes with the page: $took ms", took < 400)
+        assertEquals("nothing is built anew while the page moves", before, tint!!.settled)
+        until(2_000) { blue(tint!!.settled) && tint!!.settled != before }
+        assertEquals(tint!!.now, tint!!.settled)
+        large.complete(Unit)
+        until(2_000) { red(tint!!.now) }
+        assertTrue("then that of the large picture", red(tint!!.now))
+    }
+    /** The name stands in for a slow logo, but does not flash up before a quick one. */
+    @Test fun slowLogoShowsTheName() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val answer = kotlinx.coroutines.CompletableDeferred<Unit>()
+        coil3.SingletonImageLoader.setUnsafe(coil3.ImageLoader.Builder(context).components {
+            add(coil3.intercept.Interceptor { chain -> answer.await(); coil3.request.SuccessResult(drawnLogo("Slow").asImage(), chain.request, coil3.decode.DataSource.NETWORK) })
+        }.build())
+        rule.mainClock.autoAdvance = false
+        rule.setContent { com.pova.ui.components.TitleLogo("Slow Film", listOf("https://logo.test/slow")) }
+        rule.mainClock.advanceTimeBy(200)
+        rule.onAllNodesWithText("Slow Film").fetchSemanticsNodes().let { assertEquals("too early", 0, it.size) }
+        rule.mainClock.advanceTimeBy(400)
+        rule.onAllNodesWithText("Slow Film").fetchSemanticsNodes().let { assertEquals("the name stands in", 1, it.size) }
+        answer.complete(Unit)
+        repeat(20) { Thread.sleep(10); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); rule.mainClock.advanceTimeBy(50) }
+        rule.onAllNodesWithText("Slow Film").fetchSemanticsNodes().let { assertEquals("the logo took over", 0, it.size) }
+    }
+    @Test fun missingPicturesAreSkipped() {
+        fun answer(code: Int) = coil3.network.HttpException(coil3.network.NetworkResponse(code = code))
+        val urls = listOf("https://p.test/gone", "https://p.test/busy", "https://p.test/good")
+        com.pova.ui.components.GonePictures.note(urls[0], answer(404))
+        com.pova.ui.components.GonePictures.note(urls[1], answer(503))
+        assertEquals("a busy server is asked again", 1, com.pova.ui.components.GonePictures.next(urls))
+        assertEquals(3, com.pova.ui.components.GonePictures.next(urls, 3))
+    }
+    @Test fun darkLogosAreNoticed() {
+        fun logo(colour: Int) = android.graphics.Bitmap.createBitmap(200, 80, android.graphics.Bitmap.Config.ARGB_8888).also {
+            android.graphics.Canvas(it).drawRect(20f, 20f, 180f, 50f, android.graphics.Paint().apply { color = colour })
+        }
+        assertTrue(com.pova.ui.components.isDarkLogo(logo(0xFF101010.toInt())))
+        org.junit.Assert.assertFalse(com.pova.ui.components.isDarkLogo(logo(0xFFE0B020.toInt())))
+        org.junit.Assert.assertFalse("a plate", com.pova.ui.components.isDarkLogo(logo(0).also { it.eraseColor(0xFF000000.toInt()) }))
+    }
     @Test fun listsOnHome() = screen("lists_on_home", { s ->
         s.mdblistMasterEnabled = true; s.mdblistApiKey = "key"
         s.catalog.extras.lists.addAll(listOf(com.pova.ui.data.ListRow(1, "Films by the sea", "ann", 48), com.pova.ui.data.ListRow(2, "Quiet thrillers", "bo", 120)))
@@ -351,7 +455,7 @@ class ScreenshotTest {
         rule.setContent {
             PovaTheme(Color(0xFF48B861), PovaLook.ARTWORK, 1f) {
                 val state = rememberPovaAppState(storage)
-                remember { fill(state); state.showHero = false; state.showCwRow = false; state.posterSize = com.pova.ui.model.PosterSize.LARGE; true }
+                remember { fill(state); state.showHero = false; state.showCwRow = false; state.rowStyle = com.pova.ui.model.RowStyle.MIDDLE; state.posterSize = com.pova.ui.model.PosterSize.LARGE; true }
                 HomeScreen(state)
             }
         }
@@ -372,6 +476,16 @@ class ScreenshotTest {
     @Test fun premiumTopTen() = screen("premium_top10") {
         it.catalog.extras.daily = gallery.map { film -> film.withLogo() };
         Column(Modifier.padding(top = 60.dp)) { Gilded(it) }
+    }
+    private val ten get() = List(10) { gallery[it % gallery.size].withLogo().copy(id = "t$it") }
+    @Test fun topTenNumbers() = screen("top10_numbers", { it.topTenLook = com.pova.ui.model.TopTenLook.NUMBERS; it.catalog.extras.daily = ten }) { Column(Modifier.padding(top = 60.dp)) { Gilded(it) } }
+    @Test @Config(qualifiers = "w1900dp-h400dp-xhdpi") fun topTenNumbersAll() = screen("top10_numbers_all", { it.topTenLook = com.pova.ui.model.TopTenLook.NUMBERS; it.catalog.extras.daily = ten }) { Column(Modifier.padding(top = 60.dp)) { Gilded(it) } }
+    @Test fun topTenSettings() = settingsPage("top10_settings", "top10") { it.watchCountry = "IN"; it.topTenLook = com.pova.ui.model.TopTenLook.NUMBERS; it.catalog.extras.daily = ten }
+    @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi") fun servicesSettings() = settingsPage("services", "services") {
+        it.watchCountry = "IN"
+        fun service(name: String, country: String, usual: Boolean) = com.pova.ui.data.StreamingService(name.hashCode(), name, country, usual)
+        it.catalog.extras.services = listOf("Netflix", "Prime Video", "JioHotstar", "Apple TV", "SonyLIV", "ZEE5").map { name -> service(name, "IN", true) } +
+            listOf(service("HBO Max", "US", true), service("Hulu", "US", true), service("Peacock", "US", false))
     }
     @Test fun premiumProfile() = screen("premium_profile", { fill(it) }) { ProfilePopup(it) }
     @Test fun premiumEditRows() = screen("premium_edit_rows", { fill(it) }) { ProfilePopup(it, startWithRows = true) }
@@ -533,16 +647,17 @@ class ScreenshotTest {
     @Test fun accountPageOut() = settingsPage("account_out", "login")
     @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi") fun accountPageIn() = settingsPage("account_in", "login") { account(it, "setEmail", "asha@example.com"); account(it, "setLastSync", System.currentTimeMillis() - 300_000L) }
     @Test fun premiumProfileEdit() = screen("premium_profile_edit", { settle(it, "profiles") }) { SettingsScreen(it); ProfileEditor(it, it.profiles[1]) {} }
-    @Test @Config(qualifiers = "w390dp-h1360dp-xhdpi") fun premiumSettings() = settingsPage("settings", null)
+    @Test @Config(qualifiers = "w390dp-h1440dp-xhdpi") fun premiumSettings() = settingsPage("settings", null)
     @Test @Config(qualifiers = "w390dp-h1160dp-xhdpi") fun premiumAppearance() = settingsPage("appearance", "appearance")
     @Test @Config(qualifiers = "w390dp-h1160dp-xhdpi") fun premiumCustomColour() = screen("premium_custom_colour", { settle(it, "appearance") }, look = PovaLook.CUSTOM, seed = Color(0xFF3355FF)) { SettingsScreen(it) }
-    @Test @Config(qualifiers = "w390dp-h1600dp-xhdpi") fun premiumLayout() = settingsPage("layout", "layout")
+    @Test @Config(qualifiers = "w390dp-h1860dp-xhdpi") fun premiumLayout() = settingsPage("layout", "layout")
     @Test @Config(qualifiers = "w390dp-h1360dp-xhdpi") fun premiumHeroShows() = settingsPage("hero_shows", "hero") { it.heroTmdbFiltersRaw = "popular,in_theatres" }
     @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi") fun premiumPlayback() = settingsPage("playback", "playback")
     @Test fun premiumSubtitles() = settingsPage("subtitles", "subtitles")
     @Test @Config(qualifiers = "w390dp-h1100dp-xhdpi") fun premiumAddons() = settingsPage("addons", "discovery")
     @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi") fun premiumAddon() = settingsPage("addon", "addon:https://north.test/manifest.json")
     @Test fun premiumExtras() = settingsPage("extras", "extras")
+    @Test @Config(qualifiers = "w390dp-h1100dp-xhdpi") fun extrasWithAKey() = settingsPage("extras_key", "extras") { it.watchCountry = "IN"; it.storage.saveString("daily_token", "key") }
     @Test @Config(qualifiers = "w390dp-h1160dp-xhdpi") fun licencesPage() = screen("licences", { it.settingsSubRoute = "licences" }, look = PovaLook.MIDNIGHT, glass = null) { SettingsScreen(it) }
     @Test fun licenceText() = screen("licence_text", { it.settingsSubRoute = "licence:GPL-3.0.txt" }, look = PovaLook.MIDNIGHT, glass = null, act = until("GNU GENERAL PUBLIC LICENSE")) { SettingsScreen(it) }
     @Test fun everyLicenceIsInTheApp() = licences.flatMap { it.files.asList() }.forEach {
@@ -647,6 +762,8 @@ class ScreenshotTest {
 
     @Test fun library() = screen("library", { it.library.savedItems.addAll((1..4).map { n -> title("s$n") }) }) { LibraryScreen(it) }
     @Test fun settings() = screen("settings") { SettingsScreen(it) }
+    @Test @Config(qualifiers = "w390dp-h1600dp-xhdpi") fun settingsWhole() = screen("settings_whole") { SettingsScreen(it) }
+    @Test @Config(qualifiers = "w390dp-h1600dp-xhdpi") fun clearCacheAsks() = screen("settings_clear_cache", act = { rule.onNodeWithText("Clear").performClick() }) { SettingsScreen(it) }
     // What new people see: Midnight, without glass.
     @Test fun midnightSwitches() = screen("midnight_switches", { it.settingsSubRoute = "layout"; it.showHero = false }, look = PovaLook.MIDNIGHT, glass = null) { SettingsScreen(it) }
     @Test @Config(qualifiers = "w390dp-h1100dp-xhdpi") fun midnightSources() = screen("midnight_sources", { liveTv(it); it.settingsSubRoute = "discovery" }, look = PovaLook.MIDNIGHT, glass = null) { SettingsScreen(it) }
@@ -748,7 +865,18 @@ class ScreenshotTest {
             { com.pova.ui.player.ChannelHead(s.live, s.live.channels[2], it) }, {}, {}, {},
         )
     }
-    @Test fun seeAll() = screen("see_all", { fill(it) }) { CategoryGridScreen(it.catalogRows[0], it) }
+    /** The next page never comes, so the loading sign is always there. An address that does not exist fails sooner or later. */
+    @Test fun seeAll() {
+        val silent = okhttp3.mockwebserver.MockWebServer().apply { start() }
+        val url = silent.url("/").toString().removeSuffix("/")
+        try {
+            screen("see_all", { state ->
+                fill(state)
+                state.installedAddons[0] = state.installedAddons[0].copy(baseUrl = url)
+                state.catalog.catalogRows[0] = state.catalog.catalogRows[0].let { row -> row.copy(items = row.items.map { it.copy(addonBaseUrl = url) }) }
+            }) { CategoryGridScreen(it.catalogRows[0], it) }
+        } finally { silent.shutdown() }
+    }
 
     private val evening = java.time.LocalDateTime.of(2026, 3, 14, 21, 12).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
     /** Eight channels, what is on them tonight, and a playlist they came from. */
@@ -888,6 +1016,34 @@ class ScreenshotTest {
         SearchScreen(it); PickSheet(it)
     }
     @Test fun movieNight() = screen("movie_night", { tonight(it); it.discover.mood = com.pova.ui.data.Mood.LAUGH; it.discover.time = com.pova.ui.data.TimeLeft.SHORT }) { MovieNightScreen(it) }
+    @Test fun movieNightLooking() = screen("movie_night_looking", { it.isLoadingHome = true }) { MovieNightScreen(it) }
+    /** It said "0 films fit" for a moment, and then they were all there. */
+    @Test fun movieNightNeverSaysZeroWhileItLooks() {
+        val storage = storage()
+        lateinit var state: PovaAppState
+        var open by mutableStateOf(true)
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            state = rememberPovaAppState(storage)
+            remember { state.isOffline = true; state.isLoadingHome = true; true }
+            PovaTheme(Color(0xFF48B861)) { if (open) MovieNightScreen(state) else HelpMeChoose(state) }
+        }
+        fun pass(ms: Int) = repeat(ms / 50) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); rule.mainClock.advanceTimeBy(50); Thread.sleep(5) }
+        fun there(text: String) = rule.onAllNodes(androidx.compose.ui.test.hasText(text)).fetchSemanticsNodes().isNotEmpty()
+        assertTrue("the first moment", there("Finding films…") && !there("0 films fit"))
+        pass(600)
+        assertTrue("Home still loads", there("Finding films…") && !there("0 films fit") && !there("Nothing fits yet"))
+        rule.runOnUiThread { state.isLoadingHome = false }
+        pass(300)
+        assertTrue("really nothing", there("0 films fit") && there("Nothing fits yet"))
+        rule.runOnUiThread { open = false; tonight(state) }
+        pass(600)
+        rule.runOnUiThread { open = true }
+        // The very first time the page is drawn.
+        repeat(40) { if (!there("How much time do you have?")) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); rule.mainClock.advanceTimeByFrame() } }
+        assertTrue("it opened", there("How much time do you have?"))
+        assertTrue("ready when it opens", there("${films.size} films fit"))
+    }
     @Test fun calendar() = screen("calendar", {
         it.library.savedItems.add(series)
         it.discover.upcoming.clear()

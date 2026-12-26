@@ -10,6 +10,12 @@ enum class HeroStyle(val label: String) {
     TOP_DECK("Top Deck"),
 }
 
+/** How the Daily Top 10 looks. */
+enum class TopTenLook(val label: String) {
+    WIDE("Wide cards"),
+    NUMBERS("Big numbers"),
+}
+
 /** How the films of a row on Home stand next to each other. */
 enum class RowStyle(val label: String) {
     MIDDLE("Middle stands out"),

@@ -32,7 +32,7 @@ in the marked places, read it carefully, and put it online, for example for free
 
 ## What is kept online
 
-One document for each account, with profiles (name, colour, drawn picture, kids or not), saved titles, own lists, watched titles and the place in each title.
+One document for each account, with profiles (name, colour, drawn picture, kids or not), saved titles, own lists, watched titles and the place in each title. Each profile has its own; those of the first one have plain names (`saved`), the others end in the profile (`saved@p2`).
 Never kept online: add-ons and their addresses, own photos, the PIN, downloads, and the Trakt, TMDB and MDBList keys. Passwords are handled by Firebase; pova never stores them.
 
 When the free limits of a day are used up, logging in and syncing pause until the next day. Everything keeps working from the phone itself.

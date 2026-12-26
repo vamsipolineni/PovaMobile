@@ -58,6 +58,8 @@ object Online {
             .build()
     }
 
+    fun clear() { client.cache?.evictAll() }
+
     /** Null when there is no usable answer. Leaving the page stops the request. */
     suspend fun text(url: String, bearer: String? = null, keep: Int = DAY): String? = withContext(Dispatchers.IO) {
         try {

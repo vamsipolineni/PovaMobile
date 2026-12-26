@@ -75,7 +75,7 @@ internal fun ComingSoon(state: PovaAppState, today: LocalDate = LocalDate.now())
     val shows = state.savedItems.filter { it.isShow }
     val keys = shows.map { "${it.type}:${it.id}" }.toSet()
     // Always for everything saved; a kids profile then sees its own part.
-    LaunchedEffect(state.library.savedItems.size, state.isOffline) { model.refreshUpcoming(context, state.library.savedItems) }
+    LaunchedEffect(state.activeProfile.id, state.library.savedItems.size, state.isOffline) { model.refreshUpcoming(context, state.library.savedItems) }
     val all = model.upcoming.filter { it.showKey in keys && it.day >= today.toString() }
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     var month by rememberSaveable { mutableStateOf(YearMonth.from(today).toString()) }

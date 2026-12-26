@@ -20,6 +20,9 @@ class Later<T>(start: T) {
         return value
     }
 
+    /** Works it out before the page that shows it is open. */
+    suspend fun prepare(vararg from: Any?, work: () -> T) = find(from.toList(), work)
+
     private suspend fun find(now: List<Any?>, work: () -> T) {
         if (now == from) return
         value = withContext(Work.heavy) { work() }

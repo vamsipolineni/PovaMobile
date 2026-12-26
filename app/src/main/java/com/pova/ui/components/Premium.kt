@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -36,11 +38,13 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -49,6 +53,8 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import coil3.toBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -83,8 +89,14 @@ private fun Modifier.melt(mask: Brush): Modifier =
 
 /** The card pictures melt into. Opaque enough to read on, and without a live blur, so many of them can scroll. */
 @Composable
-fun Modifier.pictureCard(shape: Shape): Modifier {
+fun Modifier.pictureCard(shape: Shape, fades: Boolean = false): Modifier {
     val c = LocalPovaColors.current
+    val live = com.pova.ui.theme.LocalLiveAccent.current
+    // On the page of a title the cards take on its colour together with the page.
+    if (fades && live != null && c.look == com.pova.ui.theme.PovaLook.ARTWORK) return clip(shape).drawBehind {
+        val top = lerp(lerp(live.value, Color.Black, 0.76f), live.value, 0.16f)
+        drawRect(Brush.verticalGradient(listOf(top, lerp(top, Color.Black, 0.26f))))
+    }.border(1.dp, cardRim, shape)
     val top = lerp(c.glassTint, c.accent, 0.16f)
     return clip(shape).background(Brush.verticalGradient(listOf(top, lerp(top, Color.Black, 0.26f)))).border(1.dp, cardRim, shape)
 }
@@ -169,23 +181,69 @@ private fun ratingWords(rating: String, fonts: FontFamily.Resolver, density: Den
     ).also { ratings.put(look, it) }
 }
 
-/** Addresses that answered "there is no such logo". Asking again on every scroll would only make the name flicker. */
-private val noLogo = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+/**
+ * Addresses of pictures and logos that do not exist. Asking again each time costs a moment in which nothing is shown.
+ * A server that is only busy is asked again.
+ */
+internal object GonePictures {
+    private val known = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+    fun note(url: String?, why: Throwable) {
+        if (url != null && (why as? coil3.network.HttpException)?.response?.code in listOf(403, 404, 410)) known += url
+    }
+    fun forget() = known.clear()
+    /** The place of the first one from [from] on that may exist, or the size of the list. */
+    fun next(urls: List<String>, from: Int = 0): Int = (from..urls.lastIndex).firstOrNull { urls[it] !in known } ?: urls.size
+}
+
+/** True once something has taken long enough for an empty place to be noticed. */
+@Composable
+internal fun takesLong(key: Any?): Boolean {
+    var long by remember(key) { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(key) { kotlinx.coroutines.delay(350); long = true }
+    return long
+}
+
+/** Dark letters on nothing. A logo on a plate of its own stays as it is, or only the plate would be left. */
+internal fun isDarkLogo(logo: android.graphics.Bitmap): Boolean {
+    // Pictures in the graphics memory cannot be read directly.
+    val small = android.graphics.Bitmap.createScaledBitmap(logo.let { if (it.config == android.graphics.Bitmap.Config.HARDWARE) it.copy(android.graphics.Bitmap.Config.ARGB_8888, false) else it }, 48, 24, true)
+    val pixels = IntArray(48 * 24).also { small.getPixels(it, 0, 48, 0, 0, 48, 24) }
+    val seen = pixels.filter { android.graphics.Color.alpha(it) > 128 }
+    if (seen.isEmpty() || seen.size > pixels.size * 0.85f) return false
+    return seen.map { Color(it).luminance() }.average() < 0.05
+}
 
 /** The logo of a title, from the first of [logos] that loads, or else its name in letters. */
 @Composable
 fun TitleLogo(
     name: String, logos: List<String>, modifier: Modifier = Modifier, height: Dp = 48.dp, width: Float = 0.72f, size: TextUnit = 22.sp, lines: Int = 1, centred: Boolean = false,
+    alignment: Alignment = if (centred) Alignment.Center else Alignment.BottomStart,
+    /** For small places on a dark page: a black logo would not be seen there. */
+    whiteWhenDark: Boolean = false,
+    /** More logos are on their way, so an empty list is not the last word. */
+    waiting: Boolean = false,
 ) {
-    var place by remember(logos) { mutableIntStateOf(logos.indexOfFirst { it !in noLogo }.let { if (it < 0) logos.size else it }) }
+    // By address: the list grows while a logo from it is on the screen already.
+    var loaded by remember { mutableStateOf<String?>(null) }
+    var dark by remember { mutableStateOf<String?>(null) }
+    var place by remember(logos) { mutableIntStateOf(GonePictures.next(logos)) }
     val logo = logos.getOrNull(place)
-    if (logo == null) SerifName(name, modifier, size = size, lines = lines, align = if (centred) TextAlign.Center else null)
-    else AsyncImage(
-        model = logo, contentDescription = name, contentScale = ContentScale.Fit,
-        alignment = if (centred) Alignment.Center else Alignment.BottomStart,
-        onError = { if (it.result.throwable is coil3.network.HttpException) noLogo += logo; place++ },
-        modifier = modifier.fillMaxWidth(width).height(height),
-    )
+    val words = @Composable { place: Modifier -> SerifName(name, place, size = size, lines = lines, align = if (centred) TextAlign.Center else null) }
+    if (logo == null) {
+        if (!waiting || takesLong(name)) words(modifier)
+        return
+    }
+    Box(modifier.fillMaxWidth(width).height(height), alignment) {
+        // The name stands in for a logo that takes its time.
+        if (loaded != logo && takesLong(logo)) words(Modifier.wrapContentHeight(if (centred && alignment == Alignment.Center) Alignment.CenterVertically else Alignment.Bottom, unbounded = true))
+        AsyncImage(
+            model = logo, contentDescription = name, contentScale = ContentScale.Fit,
+            alignment = alignment, colorFilter = if (dark == logo) androidx.compose.ui.graphics.ColorFilter.tint(Color.White) else null,
+            onSuccess = { loaded = logo; if (whiteWhenDark && runCatching { isDarkLogo(it.result.image.toBitmap()) }.getOrDefault(false)) dark = logo },
+            onError = { GonePictures.note(logo, it.result.throwable); place = GonePictures.next(logos, place + 1) },
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
 }
 
 /** One quiet line of facts, with the rating in gold at its end. */

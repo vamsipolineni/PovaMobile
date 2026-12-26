@@ -44,11 +44,12 @@ internal fun HomeExtrasLoader(state: PovaAppState) {
     val extras = state.catalog.extras
     val token = extras.token
     val country = watchCountry(state)
-    LaunchedEffect(token, state.isOffline, state.tmdbDailyChartEnabled) {
+    val chart = extras.chart(country)
+    LaunchedEffect(token, state.isOffline, state.tmdbDailyChartEnabled, chart) {
         if (token.isBlank() || state.isOffline || !state.tmdbDailyChartEnabled) return@LaunchedEffect
         var told = false
         while (true) {
-            val answered = extras.refreshDaily()
+            val answered = extras.refreshDaily(chart)
             if (!answered && !told && extras.daily.isEmpty()) {
                 state.toastMessage = "TMDB refresh failed. Check connection and token."
                 told = true
@@ -56,7 +57,7 @@ internal fun HomeExtrasLoader(state: PovaAppState) {
             delay(900_000L)
         }
     }
-    LaunchedEffect(token, state.isOffline, state.tmdbStreamingEnabled, country) {
+    LaunchedEffect(token, state.isOffline, state.tmdbStreamingEnabled, country, state.settings.pickedServices) {
         // After what is on the screen first.
         delay(1_200)
         if (token.isNotBlank() && !state.isOffline && state.tmdbStreamingEnabled) extras.refreshStreaming(country)
@@ -86,7 +87,7 @@ internal fun StreamingRow(state: PovaAppState, charts: List<ServiceChart>, count
     LazyRow(
         Modifier.padding(top = PovaSpace.medium, bottom = PovaSpace.snug),
         contentPadding = PaddingValues(horizontal = PovaSpace.page), horizontalArrangement = Arrangement.spacedBy(PovaSpace.medium),
-    ) { items(charts, key = { it.id }) { ServiceCard(state, it, Modifier.width(width)) } }
+    ) { items(charts, key = { it.id }) { ServiceCard(state, it, country, Modifier.width(width)) } }
     com.pova.ui.components.Text(
         "Streaming information from JustWatch", Modifier.padding(horizontal = PovaSpace.page), color = Color.White.copy(alpha = 0.55f), fontSize = PovaTextSize.caption,
     )
@@ -94,7 +95,7 @@ internal fun StreamingRow(state: PovaAppState, charts: List<ServiceChart>, count
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ServiceCard(state: PovaAppState, chart: ServiceChart, modifier: Modifier) {
+private fun ServiceCard(state: PovaAppState, chart: ServiceChart, country: String, modifier: Modifier) {
     val shape = RoundedCornerShape(22.dp)
     val base = Color(0xFF0B1911)
     val colour = lerp(serviceColour(chart.name), base, 0.55f)
@@ -106,7 +107,11 @@ private fun ServiceCard(state: PovaAppState, chart: ServiceChart, modifier: Modi
                 .padding(start = 15.dp, end = 15.dp, top = 14.dp, bottom = 8.dp),
             Arrangement.SpaceBetween, Alignment.CenterVertically,
         ) {
-            com.pova.ui.components.SerifName(chart.name, Modifier.weight(1f), size = 19.sp)
+            Row(Modifier.weight(1f), Arrangement.spacedBy(PovaSpace.small), Alignment.CenterVertically) {
+                com.pova.ui.components.SerifName(chart.name, Modifier.weight(1f, fill = false), size = 19.sp)
+                // Its chart is from somewhere else, because it does not exist here.
+                if (chart.country.isNotEmpty() && chart.country != country) com.pova.ui.components.Text(chart.country, color = Color.White.copy(alpha = 0.66f), fontSize = PovaTextSize.label)
+            }
             com.pova.ui.components.Text("All ${chart.titles.size}  ›", color = Color.White.copy(alpha = 0.78f), fontSize = PovaTextSize.small)
         }
         chart.titles.take(3).forEachIndexed { place, item ->
@@ -136,8 +141,8 @@ internal fun serviceColour(name: String) = Color(
         "Netflix" -> 0xFFE5484D
         "Prime Video" -> 0xFF3FA9F5
         "JioHotstar", "Hotstar", "Disney+", "JioCinema" -> 0xFF5B7CFA
-        "Apple TV+" -> 0xFFB9BEC7
-        "Max" -> 0xFF8C6BFF
+        "Apple TV", "Apple TV+" -> 0xFFB9BEC7
+        "HBO Max", "Max" -> 0xFF8C6BFF
         "Hulu" -> 0xFF36D07F
         "Paramount+" -> 0xFF4B8DFF
         "Peacock" -> 0xFFE8C04A
@@ -162,15 +167,18 @@ internal fun Gilded(state: PovaAppState) {
         films.mapNotNull { film -> all.firstOrNull { it.sameTitle(film) }?.let { film.id to it } }.toMap()
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = PovaSpace.page), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        com.pova.ui.components.SerifTitle("Daily Top 10", Modifier.weight(1f))
+        val chart = extras.chart(watchCountry(state))
+        com.pova.ui.components.SerifTitle(if (chart.week) "Top 10 this week" else "Daily Top 10", Modifier.weight(1f))
         if (date != LocalDate.now().toString()) Text(date, color = Color.White.copy(alpha = 0.6f), fontSize = PovaTextSize.small)
-        else Text("TMDB", color = Color.White.copy(alpha = 0.6f), fontSize = PovaTextSize.small)
+        else Text(if (chart.country.isEmpty()) "TMDB" else "TMDB · " + WatchCountry.name(chart.country), color = Color.White.copy(alpha = 0.6f), fontSize = PovaTextSize.small)
     }
     LazyRow(
         Modifier.padding(top = PovaSpace.snug, bottom = PovaSpace.large),
         contentPadding = PaddingValues(horizontal = PovaSpace.page), horizontalArrangement = Arrangement.spacedBy(PovaSpace.medium),
     ) {
-        itemsIndexed(films, key = { _, film -> film.id }) { place, film ->
+        if (state.topTenLook == com.pova.ui.model.TopTenLook.NUMBERS) itemsIndexed(films, key = { _, film -> film.type + film.id }) { place, film ->
+            NumberCard(state, place + 1, film, matches[film.id] ?: film)
+        } else itemsIndexed(films, key = { _, film -> film.type + film.id }) { place, film ->
             val spot = com.pova.ui.components.rememberPosterSpot()
             val picture = film.backgroundUrl ?: film.posterUrl
             val match = matches[film.id] ?: film
@@ -192,15 +200,38 @@ internal fun Gilded(state: PovaAppState) {
     }
 }
 
+/** A poster with its place behind it, as large as the poster. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun NumberCard(state: PovaAppState, place: Int, film: CatalogItem, match: CatalogItem) {
+    val spot = com.pova.ui.components.rememberPosterSpot()
+    val picture = film.posterUrl ?: film.backgroundUrl
+    // The same size for everybody: larger letters would not fit behind the poster.
+    val size = with(androidx.compose.ui.platform.LocalDensity.current) { 150.dp.toSp() }
+    Box(
+        Modifier.size(if (place < 10) 156.dp else 214.dp, 178.dp)
+            .tvPoster({ "top10:" + film.id }) { state.posterPopupItem = match }
+            .combinedClickable(
+                interactionSource = null, indication = com.pova.ui.components.posterIndication(),
+                onLongClick = { state.posterPopupItem = match }, onClick = { state.openDetails(match, spot, picture) },
+            ),
+    ) {
+        PlaceNumber(place, Modifier.align(Alignment.BottomStart).wrapContentSize(Alignment.BottomStart, unbounded = true).offset(x = (-3).dp, y = 34.dp), size)
+        RealPosterImage(
+            picture, film.title, Modifier.align(Alignment.TopEnd).size(108.dp, 160.dp).posterSpot(spot).pictureCard(RoundedCornerShape(com.pova.ui.theme.CardCorner.poster)), nameMatters = true,
+        )
+    }
+}
+
 /** The place in the chart: white at the top, then the main colour, and gone where the card begins. */
 @Composable
-private fun PlaceNumber(place: Int, modifier: Modifier) {
+internal fun PlaceNumber(place: Int, modifier: Modifier, size: TextUnit = 84.sp) {
     val accent = com.pova.ui.theme.LocalPovaColors.current.accent
     androidx.compose.material3.Text(
         "$place", modifier,
         style = androidx.compose.ui.text.TextStyle(
             brush = Brush.verticalGradient(0.20f to Color.White, 0.52f to lerp(accent, Color.White, 0.25f), 0.92f to accent.copy(alpha = 0f)),
-            fontSize = 84.sp, lineHeight = 92.sp, letterSpacing = (-3).sp, fontFamily = com.pova.ui.theme.PovaDisplayFont, fontWeight = FontWeight.Bold,
+            fontSize = size, lineHeight = size * 1.095f, letterSpacing = (-3).sp, fontFamily = com.pova.ui.theme.PovaDisplayFont, fontWeight = FontWeight.Bold,
         ),
     )
 }
@@ -208,7 +239,7 @@ private fun PlaceNumber(place: Int, modifier: Modifier) {
 @Composable
 internal fun Mosaic(state:PovaAppState, history:List<CatalogItem>) {
     val rows=state.catalogRows.toList()
-    val marked=if(state.profiles.size==1) state.watchedKeys.toSet() else emptySet()
+    val marked=state.watchedKeys.toSet()
     val picks=state.catalog.extras.becauseYouWatched.of(rows,history,marked) {
         val pool=mergeTitles(rows.flatMap { it.items }.filter { it.type in listOf("movie","series") && it.posterUrl!=null })
         val seen=(history + pool.filter { "${it.type}:${it.id}" in marked }).distinctBy { it.type to it.id }
@@ -312,9 +343,9 @@ internal fun premiereTint(color:Color):Color {
     val hsv=FloatArray(3)
     android.graphics.Color.colorToHSV(color.toArgb(),hsv)
     if(hsv[1]<.08f) return Color(0xffd0d2d6)
-    hsv[1]=(hsv[1]*.92f).coerceIn(.26f,.72f)
-    hsv[2]=(.90f+hsv[2]*.10f).coerceAtMost(1f)
+    hsv[1]=hsv[1].coerceIn(.30f,.84f)
+    hsv[2]=(.80f+hsv[2]*.20f).coerceAtMost(1f)
     var result = Color(android.graphics.Color.HSVToColor(hsv))
-    while (result.luminance() < .30f) result = androidx.compose.ui.graphics.lerp(result, Color.White, .09f)
+    while (result.luminance() < .24f) result = androidx.compose.ui.graphics.lerp(result, Color.White, .09f)
     return result
 }

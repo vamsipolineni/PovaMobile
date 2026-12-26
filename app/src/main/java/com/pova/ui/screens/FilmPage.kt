@@ -3,6 +3,7 @@
 package com.pova.ui.screens
 
 import androidx.compose.foundation.layout.widthIn
+import com.pova.ui.data.isShow
 import com.pova.ui.components.BigCard
 import com.pova.ui.components.MainButton
 import com.pova.ui.components.facts
@@ -95,6 +96,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import coil3.request.allowHardware
+import coil3.request.transformations
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
@@ -145,6 +149,55 @@ import androidx.compose.foundation.layout.heightIn
 @Composable
 internal fun pageArtHeight(series: Boolean): Dp =
     (if (series) 400.dp else 500.dp).coerceAtMost((LocalConfiguration.current.screenHeightDp * 0.78f).dp.coerceAtLeast(260.dp))
+
+/** A picture that a better one may follow. The one before stays below until the next has faded in, so the page is never empty. */
+@Composable
+private fun PagePicture(url: String?, soft: Boolean, name: String, modifier: Modifier, onFailed: (Throwable) -> Unit) {
+    val context = LocalContext.current
+    val wanted = url?.let { it to soft }
+    var shown by remember(name) { mutableStateOf<Pair<String, Boolean>?>(null) }
+    var before by remember(name) { mutableStateOf<Pair<String, Boolean>?>(null) }
+    LaunchedEffect(shown) { delay(400); before = null }
+    val below = if (shown != wanted) shown else before
+    Box(modifier) {
+        // One place for each picture, so that it stays as it is when it goes from the top to below the next.
+        for (picture in listOfNotNull(below, wanted).distinct()) androidx.compose.runtime.key(picture) {
+            coil3.compose.AsyncImage(
+                model = remember {
+                    coil3.request.ImageRequest.Builder(context).data(picture.first).crossfade(320)
+                        .apply { if (picture.second) size(SoftPicture.SIDE).allowHardware(false).transformations(SoftPicture) }.build()
+                },
+                contentDescription = name.takeIf { picture == wanted }, contentScale = androidx.compose.ui.layout.ContentScale.Crop, alignment = Alignment.TopCenter,
+                onSuccess = { if (picture == wanted && shown != picture) { before = shown; shown = picture } },
+                onError = { if (picture == wanted) onFailed(it.result.throwable) }, modifier = Modifier.fillMaxSize(),
+            )
+            // The upper part of a poster is clear. Its printed name is nearly always further down, where only the soft one is left.
+            if (picture.second) coil3.compose.AsyncImage(
+                model = remember { coil3.request.ImageRequest.Builder(context).data(picture.first).crossfade(320).build() },
+                contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, alignment = Alignment.TopCenter,
+                modifier = Modifier.fillMaxSize().meltDown(0.46f, 0.76f),
+            )
+        }
+    }
+}
+
+/** How long the page waits for the logos of TMDB. */
+private const val ART_PATIENCE_MS = 1_200L
+
+/** Smaller letters for long names, so that the whole name can be read. */
+internal fun pageNameSize(name: String) = when {
+    name.length > 60 -> 20.sp
+    name.length > 40 -> 24.sp
+    name.length > 22 -> 28.sp
+    else -> 34.sp
+}
+
+/** At least [least] high. What needs more grows up over the picture, so that nothing below it moves. */
+private fun Modifier.growUp(least: Dp) = layout { measurable, limits ->
+    val room = least.roundToPx()
+    val placeable = measurable.measure(limits.copy(minHeight = room, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+    layout(placeable.width, room) { placeable.place(0, room - placeable.height) }
+}
 
 /** Season 0 holds what belongs to no season. */
 internal fun seasonName(season: Int) = if (season == 0) "Specials" else "Season $season"
@@ -205,6 +258,12 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
         if (extras.similar.isEmpty()) relatedTitles(item, baseItem, all)
         else extras.similar.map { other -> all.firstOrNull { with(com.pova.ui.data.TitleMatch) { it same other } } ?: other }.distinctBy { it.type to it.id }
     }
+    val art = state.details.art
+    // TMDB gets a moment to answer before a logo that is only guessed is tried. The picture does not wait for it.
+    var patient by remember(baseItem.id) { mutableStateOf(true) }
+    LaunchedEffect(baseItem.id) { delay(ART_PATIENCE_MS); patient = false }
+    val waiting = art == null && patient && state.details.usesArt
+    val logos = remember(item, art, waiting) { if (waiting) item.pageLogos(null).filterNot { "images.metahub.space" in it } else item.pageLogos(art) }
     val margin = pageMargin(760.dp)
     var expanded by remember { mutableStateOf(false) }
     val length = lengthLabel(meta?.runtime?.ifBlank { item.runtime } ?: item.runtime)
@@ -249,60 +308,54 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
             .collect { state.posterFlight.pageAtTop = it }
     }
 
-    Box(Modifier.fillMaxSize().background(c.background)) {
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(0f to c.accent.copy(alpha = 0.30f), 0.42f to c.card.copy(alpha = 0.72f), 0.82f to c.background, 1f to c.background),
-            ),
-        )
+    // Read while drawing, so that the whole page fades to the colour of the picture together and nothing is built anew for it.
+    val live = com.pova.ui.theme.LocalLiveAccent.current
+    fun accentNow() = live?.value ?: c.accent
+    fun pageNow() = com.pova.ui.theme.pagePaint(c.look, accentNow())
+    Box(
+        Modifier.fillMaxSize().drawBehind {
+            val (page, card) = pageNow()
+            drawRect(page)
+            drawRect(Brush.verticalGradient(0f to accentNow().copy(alpha = 0.30f), 0.42f to card.copy(alpha = 0.72f), 0.82f to page, 1f to page))
+        },
+    ) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 48.dp)) {
             item {
                 val artHeight = pageArtHeight(baseItem.isSeries)
                 Box(Modifier.fillMaxWidth()) {
                     Box(Modifier.fillMaxWidth().height(artHeight).clipToBounds()) {
-                        val pictures = remember(item.id, item.imdbKey, item.backgroundUrl, item.posterUrl) {
-                            buildList {
-                                addAll(item.heroArt("background"))
-                                item.backgroundUrl?.takeIf { it.isNotBlank() }?.let { add(it) }
-                                item.posterUrl?.takeIf { it.isNotBlank() }?.let { add(it) }
-                            }.distinct()
-                        }
-                        var picture by remember(item.id, pictures) { mutableStateOf(0) }
-                        coil3.compose.AsyncImage(
-                            model = coil3.request.ImageRequest.Builder(context).data(pictures.getOrNull(picture)).crossfade(240).build(),
-                            contentDescription = item.title,
-                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                            alignment = Alignment.TopCenter,
-                            onError = { if (picture < pictures.lastIndex) picture++ },
-                            modifier = Modifier.fillMaxSize().graphicsLayer {
+                        val pictures = remember(item, art) { item.pagePictures(art) }
+                        var picture by remember(item.id, pictures) { mutableStateOf(GonePictures.next(pictures)) }
+                        val wide = pictures.getOrNull(picture)
+                        // A poster has the name printed on it. As the first and the last choice it is only colour and light behind the logo.
+                        val poster = item.posterUrl?.takeIf { wide == null && it.isNotBlank() }
+                        PagePicture(
+                            wide ?: poster, soft = wide == null && !item.isLive, item.title,
+                            Modifier.fillMaxSize().graphicsLayer {
                                 translationY = scrollOffsetPx * 0.42f
                                 scaleX = 1.04f
                                 scaleY = 1.04f
                             }.meltDown(0.42f, 0.98f),
-                        )
+                        ) { why -> if (wide != null) { GonePictures.note(wide, why); picture = GonePictures.next(pictures, picture + 1) } }
                         Box(
-                            Modifier.fillMaxSize().background(
-                                Brush.verticalGradient(
-                                    0f to Color.Black.copy(alpha = 0.36f), 0.20f to Color.Transparent, 0.46f to Color.Transparent,
-                                    0.74f to c.background.copy(alpha = 0.42f), 1f to Color.Transparent,
-                                ),
-                            ),
+                            Modifier.fillMaxSize().drawBehind {
+                                drawRect(
+                                    Brush.verticalGradient(
+                                        0f to Color.Black.copy(alpha = 0.36f), 0.20f to Color.Transparent, 0.46f to Color.Transparent,
+                                        0.74f to pageNow().first.copy(alpha = 0.42f), 1f to Color.Transparent,
+                                    ),
+                                )
+                            },
                         )
                     }
                     Column(
                         Modifier.fillMaxWidth().padding(top = artHeight - 200.dp, start = margin, end = margin),
                         Arrangement.spacedBy(PovaSpace.medium), Alignment.CenterHorizontally,
                     ) {
-                        var logoFailed by remember(item.id, item.logoUrl) { mutableStateOf(false) }
-                        Box(Modifier.fillMaxWidth().height(86.dp), Alignment.BottomCenter) {
-                            if (!item.logoUrl.isNullOrBlank() && !logoFailed) {
-                                coil3.compose.AsyncImage(
-                                    model = item.logoUrl, contentDescription = item.title, contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                                    alignment = Alignment.BottomCenter, onError = { logoFailed = true }, modifier = Modifier.fillMaxWidth(0.72f).height(82.dp),
-                                )
-                            } else {
-                                SerifName(item.title, size = if (item.title.length > 22) 28.sp else 34.sp, lines = 2, align = androidx.compose.ui.text.style.TextAlign.Center)
-                            }
+                        Box(Modifier.fillMaxWidth().growUp(86.dp), Alignment.BottomCenter) {
+                            TitleLogo(
+                                item.title, logos, waiting = waiting, height = 86.dp, width = 0.86f, size = pageNameSize(item.title), lines = 4, centred = true, alignment = Alignment.BottomCenter,
+                            )
                         }
                         val mdbImdbId = (item.imdbKey?.takeIf { it.isNotBlank() } ?: item.id).takeIf { it.matches(Regex("tt[0-9]+")) }
                     var mdbRatings by remember(mdbImdbId, state.mdblistApiKey) { mutableStateOf<com.pova.ui.data.MdbListRatings?>(null) }
@@ -414,7 +467,8 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
                 }
             }
 
-            if (state.isLoadingDetails) {
+            // Only while there is nothing to read yet. Smaller facts come in without a sign.
+            if (state.isLoadingDetails && episodes.isEmpty() && (item.isShow || item.description.isBlank())) {
                 item { Box(Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) { PovaInfinityLoader() } }
             }
 
@@ -440,7 +494,7 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
             extras.series?.let { series ->
                 item { TitleRow(state, series.name, series.films, margin, here = item.id, years = true) }
             }
-            extras.offers?.let { offers -> item { WhereToWatch(offers, country, margin) } }
+            if (extras.offers != null || extras.isNowhere) item { WhereToWatch(extras.offers, country, margin) }
 
             val castList = meta?.castMembers.orEmpty().ifEmpty { meta?.cast.orEmpty().map { com.pova.ui.data.CastMember(name = it) } }
             if (castList.isNotEmpty()) {
@@ -516,7 +570,7 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
                         modifier = Modifier
                             .padding(horizontal = margin)
                             .fillMaxWidth()
-                            .pictureCard(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+                            .pictureCard(androidx.compose.foundation.shape.RoundedCornerShape(24.dp), fades = true)
                             .padding(horizontal = PovaSpace.roomy, vertical = PovaSpace.hair),
                     ) {
                         detailRows.forEachIndexed { idx, (k, v) ->
@@ -544,7 +598,7 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = margin)
-                            .pictureCard(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+                            .pictureCard(androidx.compose.foundation.shape.RoundedCornerShape(24.dp), fades = true)
                             .padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(PovaSpace.small),
                     ) {
@@ -575,15 +629,16 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
         val showsName by remember { androidx.compose.runtime.derivedStateOf { headerProgress > 0.08f } }
         // The title follows once the picture has scrolled away. A remote has its own Back key.
         Row(
-            Modifier.fillMaxWidth().drawBehind { drawRect(c.background, alpha = headerProgress * 0.94f) }.statusBarsPadding()
+            Modifier.fillMaxWidth().drawBehind { if (headerProgress > 0f) drawRect(pageNow().first, alpha = headerProgress * 0.94f) }.statusBarsPadding()
                 .padding(horizontal = PovaSpace.roomy, vertical = PovaSpace.snug).heightIn(min = 42.dp),
             Arrangement.spacedBy(PovaSpace.medium), Alignment.CenterVertically,
         ) {
             if (!isTv) PictureButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back") { state.selectedDetails = null }
-            SerifName(
-                if (showsName) item.title else "", Modifier.weight(1f).graphicsLayer { alpha = headerProgress },
-                align = androidx.compose.ui.text.style.TextAlign.Center,
-            )
+            Box(Modifier.weight(1f).graphicsLayer { alpha = headerProgress }, Alignment.Center) {
+                if (showsName) TitleLogo(
+                    item.title, logos, height = 34.dp, width = 0.92f, size = if (item.title.length > 22) PovaTextSize.strong else PovaTextSize.heading, lines = 2, centred = true, whiteWhenDark = true,
+                )
+            }
             if (!isTv && !item.isLive) PictureButton(Icons.Rounded.Download, "Download") { play() }
         }
     }
@@ -602,9 +657,9 @@ private fun TitleRow(state: PovaAppState, name: String, titles: List<CatalogItem
             Column(Modifier.width(118.dp).then(if (current) Modifier else Modifier.posterActions(state, other)), Arrangement.spacedBy(PovaSpace.tight)) {
                 RealPosterImage(
                     other.posterUrl ?: other.backgroundUrl, other.title,
-                    Modifier.fillMaxWidth().height(172.dp).pictureCard(shape).then(if (current) Modifier.border(2.5.dp, LocalPovaColors.current.accent, shape) else Modifier),
+                    Modifier.fillMaxWidth().height(172.dp).pictureCard(shape, fades = true).then(if (current) Modifier.border(2.5.dp, LocalPovaColors.current.accent, shape) else Modifier),
+                    nameMatters = true,
                 )
-                SerifName(other.title, size = PovaTextSize.body)
                 if (years) Text(if (current) "You are here" else other.year.ifBlank { "Coming" }, color = Color.White.copy(alpha = 0.62f), fontSize = PovaTextSize.small, maxLines = 1)
             }
         }
@@ -613,14 +668,15 @@ private fun TitleRow(state: PovaAppState, name: String, titles: List<CatalogItem
 
 /** The services of one country, in words. JustWatch asks to be named wherever its information is shown. */
 @Composable
-private fun WhereToWatch(offers: com.pova.ui.data.WatchOffers, country: String, margin: Dp) = Column(Modifier.padding(horizontal = margin)) {
+private fun WhereToWatch(offers: com.pova.ui.data.WatchOffers?, country: String, margin: Dp) = Column(Modifier.padding(horizontal = margin)) {
     Spacer(Modifier.height(PovaSpace.large))
     SerifTitle("Where to watch")
     Spacer(Modifier.height(PovaSpace.snug))
     Column(
-        Modifier.fillMaxWidth().pictureCard(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)).padding(PovaSpace.roomy), Arrangement.spacedBy(PovaSpace.medium),
+        Modifier.fillMaxWidth().pictureCard(androidx.compose.foundation.shape.RoundedCornerShape(24.dp), fades = true).padding(PovaSpace.roomy), Arrangement.spacedBy(PovaSpace.medium),
     ) {
-        listOf("Streaming" to offers.stream, "Free" to offers.free, "Rent" to offers.rent, "Buy" to offers.buy).filter { it.second.isNotEmpty() }.forEach { (way, names) ->
+        if (offers == null) Text("No service has it right now", color = Color.White.copy(alpha = 0.82f), fontSize = PovaTextSize.body)
+        else listOf("Streaming" to offers.stream, "Free" to offers.free, "Rent" to offers.rent, "Buy" to offers.buy).filter { it.second.isNotEmpty() }.forEach { (way, names) ->
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(PovaSpace.medium)) {
                 Text(way, Modifier.width(76.dp).padding(top = 3.dp), color = Color.White.copy(alpha = 0.62f), fontSize = PovaTextSize.body)
                 FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(PovaSpace.tight), verticalArrangement = Arrangement.spacedBy(PovaSpace.tight)) {

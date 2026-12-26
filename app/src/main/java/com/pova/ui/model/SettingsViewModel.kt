@@ -60,6 +60,18 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
     var tmdbProvidersEnabled by mutableStateOf(storage.getBool("tmdb_providers_on", true))
     var tmdbEpisodeStillsEnabled by mutableStateOf(storage.getBool("tmdb_ep_stills_on", true))
     var tmdbStreamingEnabled by mutableStateOf(storage.getBool("tmdb_streaming_on", true))
+    var topTenLook by mutableStateOf(savedTopTenLook())
+    var topTenKind by mutableStateOf(savedTopTenKind())
+    var topTenWeek by mutableStateOf(storage.getBool("top_ten_week", false))
+    /** Only what was made in the country of [watchCountry]. */
+    var topTenHere by mutableStateOf(storage.getBool("top_ten_here", false))
+    /** Services somebody switched on or off, by name. */
+    var pickedServices by mutableStateOf(savedServices())
+    fun shows(service: com.pova.ui.data.StreamingService) = pickedServices[service.name] ?: service.isUsual
+    fun pick(service: com.pova.ui.data.StreamingService, on: Boolean) { pickedServices = pickedServices + (service.name to on); saveIntegrationPrefs() }
+    private fun savedTopTenLook() = TopTenLook.entries.firstOrNull { it.name == storage.getString("top_ten_look", "") } ?: TopTenLook.WIDE
+    private fun savedTopTenKind() = com.pova.ui.data.TopTen.Kind.entries.firstOrNull { it.name == storage.getString("top_ten_kind", "") } ?: com.pova.ui.data.TopTen.Kind.MOVIES
+    private fun savedServices() = storage.getString("streaming_services", "").lines().filter { '=' in it }.associate { it.substringBeforeLast('=') to it.endsWith("=1") }
     /** Where titles are watched; blank follows the phone. */
     var watchCountry by mutableStateOf(storage.getString("watch_country", ""))
     // Manageable MDBList integration state & toggles
@@ -88,7 +100,7 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
     var showCwTime by mutableStateOf(storage.getBool("show_cw_time", true))
     var showCwBar by mutableStateOf(storage.getBool("show_cw_bar", true))
     var rowStyle by mutableStateOf(savedRowStyle())
-    private fun savedRowStyle() = RowStyle.entries.firstOrNull { it.name == storage.getString("row_style", "") } ?: RowStyle.MIDDLE
+    private fun savedRowStyle() = RowStyle.entries.firstOrNull { it.name == storage.getString("row_style", "") } ?: RowStyle.NAMED
     var posterSize by mutableStateOf(savedPosterSize())
     // "poster_size", used up to 1.5, was saved as Large together with any other setting, so it says nothing about a choice.
     private fun savedPosterSize() = PosterSize.entries.firstOrNull { it.name == storage.getString("poster_size_2", "") } ?: PosterSize.COMPACT
@@ -96,7 +108,7 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
     private fun savedCardCorners() = CardCorners.entries.firstOrNull { it.name == storage.getString("card_corners", "") } ?: CardCorners.SHARP
     /** The rating on each poster. Up to 1.6 this was the name and the year below it. */
     var showPosterMeta by mutableStateOf(storage.getBool("show_poster_meta", true))
-    var showNavLabels by mutableStateOf(storage.getBool("show_nav_labels", true))
+    var showNavLabels by mutableStateOf(storage.getBool("show_nav_labels", false))
     var showLiveTv by mutableStateOf(storage.getBool("show_live_tv", true))
     /** Light vibration on tabs, saving and skipping. */
     var haptics by mutableStateOf(storage.getBool("haptics", true))
@@ -151,6 +163,7 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
     }
 
     fun persistPrefs() {
+        storage.saveString("top_ten_look", topTenLook.name)
         storage.saveString("look", look.name)
         storage.saveBool("liquid_glass", glassOn)
         storage.saveString("effects", effects.name)
@@ -201,11 +214,12 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
         showCwRow = true
         showCwTime = true
         showCwBar = true
-        rowStyle = RowStyle.MIDDLE
+        rowStyle = RowStyle.NAMED
         posterSize = PosterSize.COMPACT
         cardCorners = CardCorners.SHARP
         showPosterMeta = true
-        showNavLabels = true
+        showNavLabels = false
+        topTenLook = TopTenLook.WIDE
         persistPrefs()
         toastMessage = "Layout is back to how it was"
     }
@@ -221,6 +235,10 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
         storage.saveBool("tmdb_ep_stills_on", tmdbEpisodeStillsEnabled)
         storage.saveBool("tmdb_streaming_on", tmdbStreamingEnabled)
         storage.saveString("watch_country", watchCountry)
+        storage.saveString("top_ten_kind", topTenKind.name)
+        storage.saveBool("top_ten_week", topTenWeek)
+        storage.saveBool("top_ten_here", topTenHere)
+        storage.saveString("streaming_services", pickedServices.entries.joinToString("\n") { it.key + if (it.value) "=1" else "=0" })
         storage.saveBool("mdb_master_on", mdblistMasterEnabled)
         storage.saveString("mdblist_api_key", mdblistApiKey)
         storage.saveBool("mdb_imdb", mdblistImdbEnabled)
@@ -258,6 +276,11 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
         tmdbEpisodeStillsEnabled = storage.getBool("tmdb_ep_stills_on", true)
         tmdbStreamingEnabled = storage.getBool("tmdb_streaming_on", true)
         watchCountry = storage.getString("watch_country", "")
+        topTenLook = savedTopTenLook()
+        topTenKind = savedTopTenKind()
+        topTenWeek = storage.getBool("top_ten_week", false)
+        topTenHere = storage.getBool("top_ten_here", false)
+        pickedServices = savedServices()
         mdblistMasterEnabled = storage.getBool("mdb_master_on", true)
         mdblistApiKey = storage.getString("mdblist_api_key", "")
         mdblistImdbEnabled = storage.getBool("mdb_imdb", true)
@@ -284,7 +307,7 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
         posterSize = savedPosterSize()
         cardCorners = savedCardCorners()
         showPosterMeta = storage.getBool("show_poster_meta", true)
-        showNavLabels = storage.getBool("show_nav_labels", true)
+        showNavLabels = storage.getBool("show_nav_labels", false)
         showLiveTv = storage.getBool("show_live_tv", true)
         hardwareDecoding = storage.getBool("hw_decode", true)
         haptics = storage.getBool("haptics", true)

@@ -151,6 +151,7 @@ class PovaAppState(
     var tmdbEpisodeStillsEnabled by settings::tmdbEpisodeStillsEnabled
     var tmdbStreamingEnabled by settings::tmdbStreamingEnabled
     var watchCountry by settings::watchCountry
+    var topTenLook by settings::topTenLook
     var mdblistMasterEnabled by settings::mdblistMasterEnabled
     var mdblistApiKey by settings::mdblistApiKey
     var mdblistImdbEnabled by settings::mdblistImdbEnabled

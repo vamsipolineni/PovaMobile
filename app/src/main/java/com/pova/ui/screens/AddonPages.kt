@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -341,6 +342,45 @@ private fun setTmdb(state: PovaAppState, on: Boolean) {
     state.saveIntegrationPrefs()
 }
 
+@Composable
+internal fun TopTenPage(state: PovaAppState) = Column(verticalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
+    val settings = state.settings
+    val save = { state.saveIntegrationPrefs() }
+    val country = com.pova.ui.data.WatchCountry.name(watchCountry(state))
+    GlassGroup(
+        { ChoiceRow("What it shows", com.pova.ui.data.TopTen.Kind.entries, settings.topTenKind, { it.label }) { settings.topTenKind = it; save() } },
+        { ChoiceRow("From", listOf(false, true), settings.topTenHere, { if (it) country else "The whole world" }) { settings.topTenHere = it; save() } },
+        if (settings.topTenHere) null else ({ ChoiceRow("Popular", listOf(false, true), settings.topTenWeek, { if (it) "This week" else "Today" }) { settings.topTenWeek = it; save() } }),
+    )
+    if (settings.topTenHere) SmallNote("Films and series made in $country that are popular now.")
+}
+
+@Composable
+internal fun ServicesPage(state: PovaAppState) = Column(verticalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
+    val country = watchCountry(state)
+    val extras = state.catalog.extras
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(country, state.isOffline) { failed = state.isOffline || !extras.refreshServices(country) }
+    val all = extras.services
+    if (all == null) {
+        if (failed) SmallNote("TMDB did not answer. Check your connection.")
+        else Box(Modifier.fillMaxWidth().padding(PovaSpace.large), Alignment.Center) { com.pova.ui.components.PovaInfinityLoader() }
+        return@Column
+    }
+    @Composable
+    fun group(services: List<com.pova.ui.data.StreamingService>, note: (com.pova.ui.data.StreamingService) -> String) = GlassGroup(*services.map { service ->
+        @Composable { SwitchRow(service.name, note(service), state.settings.shows(service)) { state.settings.pick(service, it) } }
+    }.toTypedArray())
+    val (here, elsewhere) = all.partition { it.country == country }
+    GroupTitle("In ${com.pova.ui.data.WatchCountry.name(country)}")
+    group(here) { "Popular there today" }
+    if (elsewhere.isNotEmpty()) {
+        GroupTitle("From other countries")
+        group(elsewhere) { "What is popular in " + com.pova.ui.data.WatchCountry.name(it.country) }
+    }
+    SmallNote("Streaming information from JustWatch")
+}
+
 private class Option(val name: String, val on: Boolean, val set: (Boolean) -> Unit)
 
 @Composable
@@ -381,7 +421,10 @@ internal fun Extras(state: PovaAppState) = Column(verticalArrangement = Arrangem
                 GlassRow("Your country", com.pova.ui.data.WatchCountry.name(country) + " · For streaming services", onClick = { choosing = true })
                 GlassMenu(choosing, { choosing = false }, com.pova.ui.data.WatchCountry.all, country, com.pova.ui.data.WatchCountry::name) { state.watchCountry = it; save() }
             }
-        })
+        },
+            if (!state.tmdbDailyChartEnabled) null else ({ GlassRow("Daily Top 10", "What it shows", onClick = { state.settingsSubRoute = "top10" }) }),
+            if (!state.tmdbStreamingEnabled) null else ({ GlassRow("Streaming services", "Choose what Home shows", onClick = { state.settingsSubRoute = "services" }) }),
+        )
     }
     ExtraCard(
         "★", badgeColours[0], "Ratings and lists", "Scores from several websites, lists on Home", state.mdblistApiKey, "MDBList key", state.mdblistMasterEnabled, { state.mdblistMasterEnabled = it; save() },

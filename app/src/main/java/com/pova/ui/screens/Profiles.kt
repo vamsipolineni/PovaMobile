@@ -297,7 +297,7 @@ internal fun ProfileEditor(state: PovaAppState, profile: UserProfile?, onClose: 
             }
         }
     }
-    if (deleting && profile != null) GlassQuestion("Delete ${profile.name}?", "This removes the profile from your device.", "Delete", {
+    if (deleting && profile != null) GlassQuestion("Delete ${profile.name}?", "This removes the profile with its saved titles, lists and progress.", "Delete", {
         deleting = false
         onClose()
         state.deleteProfile(profile)

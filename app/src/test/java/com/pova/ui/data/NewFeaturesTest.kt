@@ -85,6 +85,12 @@ class NewFeaturesTest {
         assertNull(pickOne(listOf(seen), emptyList(), emptyList(), setOf("movie:seen")))
     }
 
+    /** Many add-ons call their films "other". Channels and podcasts are still nothing for tonight. */
+    @Test fun aFilmCalledOtherCanBePicked() {
+        val other = film("king").copy(type = "other")
+        assertEquals("king", pickOne(listOf(other, film("n").copy(type = "tv"), film("p").copy(type = "podcast")), emptyList(), emptyList(), emptySet())?.item?.id)
+    }
+
     private fun episode(n: Int, day: String, season: Int = 1) =
         EpisodeItem("tt5:$season:$n", "E$n", season, n, thumbnail = null, overview = "", released = day)
 

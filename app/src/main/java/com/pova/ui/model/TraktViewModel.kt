@@ -110,6 +110,10 @@ class TraktViewModel(
 
     fun syncNow(quiet: Boolean = false) {
         if (isBusy || !account.isLinked) return
+        // The profile it belonged to is gone: it goes on with whoever asks.
+        if (!isMine && linkedName == null) storage.saveString(PROFILE, profiles.activeProfile.id)
+        // One person's watchlist does not belong in the library of another.
+        if (!isMine) { if (!quiet) session.toastMessage = "Switch to $linkedName to sync with Trakt"; return }
         viewModelScope.launch {
             isBusy = true
             problem = null
@@ -131,11 +135,15 @@ class TraktViewModel(
         check(account.flush())
         val known = storage.getString(KNOWN, "").split(',').filter { it.isNotBlank() }.toSet()
         val there = account.watchlist()
+        val watched = account.watchedMovies()
+        if (!isMine) return
         val merge = mergeLists(library.savedItems, there, known)
         listBody(merge.addThere)?.let { account.push("sync/watchlist", it) }
         listBody(merge.removeThere)?.let { account.push("sync/watchlist/remove", it) }
+        // Somebody else may be watching by now. The next time it is done again.
+        if (!isMine) return
         library.mergeSaved(merge.addHere, merge.removeHere)
-        library.mergeWatched(account.watchedMovies())
+        library.mergeWatched(watched)
         storage.saveString(KNOWN, library.savedItems.mapNotNull { it.imdbId }.distinct().joinToString(","))
         lastSync = System.currentTimeMillis()
         storage.saveString(LAST, lastSync.toString())

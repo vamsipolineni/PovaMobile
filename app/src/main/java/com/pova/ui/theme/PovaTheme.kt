@@ -72,6 +72,9 @@ val PresetAccents = listOf(
 )
 
 
+/** How long colours and the picture behind Home take to change with the film. */
+internal const val ARTWORK_FADE_MS = 520
+
 /** The accent on its way to a new artwork. Read it only while drawing: composing a page for every step makes it stutter. */
 val LocalLiveAccent = staticCompositionLocalOf<androidx.compose.runtime.State<Color>?> { null }
 
@@ -187,8 +190,8 @@ private fun Color.balanceAccent(): Color {
     )
     // Gently soften overly punchy peach/orange skin-tone skew so warm backdrops harmonize with yellow/white logos
     if (hsv[0] in 12f..38f && hsv[1] > 0.45f) {
-        hsv[1] = (hsv[1] * 0.78f).coerceAtMost(0.56f)
-        hsv[2] = hsv[2].coerceIn(0.76f, 0.92f)
+        hsv[1] = (hsv[1] * 0.92f).coerceAtMost(0.74f)
+        hsv[2] = hsv[2].coerceIn(0.76f, 0.96f)
         return Color(android.graphics.Color.HSVToColor(hsv))
     }
     return this
@@ -201,15 +204,18 @@ fun PovaTheme(
     look: PovaLook = PovaLook.ARTWORK,
     glass: Float? = 1f,
     light: Boolean = false,
+    /** What is only drawn fades to this already, while the rest still has the colour of [seed]. */
+    ahead: Color = seed,
     content: @Composable () -> Unit,
 ) {
-    val wanted = when (look) {
-        PovaLook.ARTWORK -> seed.balanceAccent()
-        PovaLook.CUSTOM -> seed.readableAccent()
-        else -> look.accent ?: seed
+    fun accentOf(from: Color) = when (look) {
+        PovaLook.ARTWORK -> from.balanceAccent()
+        PovaLook.CUSTOM -> from.readableAccent()
+        else -> look.accent ?: from
     }
+    val wanted = accentOf(seed)
     val live = androidx.compose.animation.animateColorAsState(
-        wanted, if (light) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(380, easing = PovaMotion.ease), label = "Artwork palette",
+        accentOf(ahead), if (light) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(ARTWORK_FADE_MS, easing = PovaMotion.ease), label = "Artwork palette",
     )
     val scheme = remember(wanted, look) { schemeFor(wanted, look) }
     MaterialTheme(colorScheme = scheme, typography = PovaTypography) {
@@ -226,6 +232,9 @@ internal fun lookColours(look: PovaLook, own: Color): Pair<Color, Color> {
 
 /** The upper and the lower colour of a page. */
 internal fun pageTones(look: PovaLook, accent: Color): Pair<Color, Color> = surfacesOf(look, accent).let { it.elevated to it.background }
+
+/** What a page is painted with, for each step of a fade: the page and its cards. */
+internal fun pagePaint(look: PovaLook, accent: Color): Pair<Color, Color> = surfacesOf(look, accent).let { it.background to it.card }
 
 private fun povaColors(look: PovaLook, accent: Color, glass: Float?, scheme: ColorScheme): PovaColors {
     val surfaces = surfacesOf(look, accent)

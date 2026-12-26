@@ -25,7 +25,7 @@ typealias Kept = LinkedHashMap<String, Map<String, String>>
 typealias KeptAll = Map<String, Kept>
 
 /** Newest first, so something new goes to the top. */
-private fun newestFirst(kind: String) = kind == "saved" || kind == "progress" || kind.startsWith("list:")
+private fun newestFirst(kind: String) = kind.substringBefore('@').let { it == "saved" || it == "progress" || it.startsWith("list:") }
 
 /**
  * What both sides changed since they last agreed on [base]: [theirs], with every change of [mine] on top.
@@ -43,6 +43,13 @@ fun merged(base: KeptAll?, mine: KeptAll, theirs: KeptAll): KeptAll = (theirs.ke
     val rest = stays - moved.toSet()
     Kept().apply { putAll(if (newestFirst(kind)) front + rest else rest + front) }
 }
+
+/** Tells that the account was written by a pova where every profile has its own library, under "saved@p2" and so on. */
+const val PER_PERSON = "per_person"
+
+/** 1.0.0 knows one library, and throws away the others when it writes. They were not deleted by anybody, so they come back from [base]. */
+fun KeptAll.withOthersFrom(base: KeptAll?): KeptAll =
+    if (base == null || PER_PERSON !in base || PER_PERSON in this) this else base.filterKeys { '@' in it || it == PER_PERSON } + this
 
 /** The same things in the same order. */
 fun KeptAll.sameAs(other: KeptAll) = (keys + other.keys).all { this[it].orEmpty().entries.toList() == other[it].orEmpty().entries.toList() }
@@ -187,7 +194,7 @@ class PovaAccount(
             val theirs = if (text.isEmpty()) emptyMap() else keptFrom(text)
             val base = own.optString("base").takeIf { it.isNotEmpty() }?.let(::keptFrom)
             // An account that was emptied elsewhere starts again from what is here.
-            val both = merged(base.takeIf { text.isNotEmpty() }, mine, theirs)
+            val both = merged(base.takeIf { text.isNotEmpty() }, mine, if (text.isEmpty()) theirs else theirs.withOthersFrom(base))
             val next = both.toJson()
             if (!both.sameAs(theirs)) {
                 if (next.toByteArray().size > MOST) throw AccountError(413, "TOO_MUCH")

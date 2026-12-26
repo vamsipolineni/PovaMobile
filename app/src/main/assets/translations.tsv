@@ -356,7 +356,6 @@ Watched	देखे हुए	చూసినవి
 Addons	ऐड-ऑन	యాడ్-ఆన్‌లు
 Tap to switch	बदलने के लिए टैप करें	మార్చడానికి నొక్కండి
 Delete {0}?	{0} हटाएँ?	{0} తొలగించాలా?
-This removes the profile from your device.	इससे प्रोफ़ाइल आपके डिवाइस से हट जाएगी।	ఇది మీ పరికరం నుండి ప్రొఫైల్‌ను తీసివేస్తుంది.
 Delete	हटाएँ	తొలగించండి
 Skip Intro Button	शुरुआत छोड़ने का बटन	ఇంట్రో దాటవేసే బటన్
 Smart Downloads	स्मार्ट डाउनलोड	స్మార్ట్ డౌన్‌లోడ్‌లు
@@ -574,6 +573,7 @@ Story	कहानी	కథ
 {0} seasons	{0} सीज़न	{0} సీజన్‌లు
 Share {0}	{0} साझा करें	{0} పంచుకోండి
 Last saved	आखिर में सहेजे गए	చివరిగా సేవ్ చేసినవి
+TV Shows	टीवी शो	టీవీ షోలు
 Shows	सीरीज़	షోలు
 New list, such as Weekend	नई सूची, जैसे वीकेंड	కొత్త జాబితా, ఉదా. వీకెండ్
 Commentary	कमेंट्री	వ్యాఖ్యానం
@@ -624,7 +624,7 @@ Bring everything back from that file	उस फ़ाइल से सब कु
 Change how you look	अपना रूप बदलें	మీ రూపాన్ని మార్చండి
 Check	जाँचें	చూడండి
 Choose a file	फ़ाइल चुनें	ఫైల్ ఎంచుకోండి
-Colour behind Home	होम के पीछे रंग	హోమ్ వెనుక రంగు
+Cinematic background	सिनेमाई बैकग्राउंड	సినిమాటిక్ నేపథ్యం
 Counts down, then starts it	गिनती के बाद शुरू करता है	లెక్కించి, తర్వాత మొదలుపెడుతుంది
 Defaults	डिफ़ॉल्ट	డిఫాల్ట్‌లు
 Deletes a watched episode and saves the next one over Wi-Fi	देखा हुआ एपिसोड हटाता है और अगला Wi-Fi पर सहेजता है	చూసిన ఎపిసోడ్‌ను తొలగించి, తర్వాతిది Wi-Fiలో సేవ్ చేస్తుంది
@@ -668,7 +668,7 @@ Show, hide and move rows	पंक्तियाँ दिखाएँ, छि�
 Shows which card you are on	दिखाता है कि आप किस कार्ड पर हैं	మీరు ఏ కార్డుపై ఉన్నారో చూపుతుంది
 Size, background and edge	आकार, पृष्ठभूमि और किनारा	పరిమాణం, నేపథ్యం, అంచు
 Smoother video on most devices	ज़्यादातर डिवाइस पर बेहतर वीडियो	చాలా పరికరాల్లో సాఫీ వీడియో
-Soft glow from the film picture	फ़िल्म की तस्वीर से हल्की चमक	సినిమా చిత్రం నుంచి మృదువైన కాంతి
+The film picture, softly, behind the top of Home	होम के ऊपरी हिस्से के पीछे फ़िल्म की धुंधली तस्वीर	హోమ్ పైభాగం వెనుక సినిమా చిత్రం, మృదువుగా
 Sound language	आवाज़ की भाषा	ఆడియో భాష
 Sound, subtitles	आवाज़, सबटाइटल	ఆడియో, సబ్‌టైటిల్స్
 Test versions	टेस्ट वर्शन	పరీక్ష వెర్షన్‌లు
@@ -913,3 +913,30 @@ TMDB and open source	TMDB और ओपन सोर्स	TMDB, ఓపెన్
 Android libraries	Android लाइब्रेरी	Android లైబ్రరీలు
 Fonts	फ़ॉन्ट	ఫాంట్‌లు
 FFmpeg decoder	FFmpeg डिकोडर	FFmpeg డీకోడర్
+Clear cache	कैश साफ़ करें	కాష్ క్లియర్ చేయండి
+Clear cache?	कैश साफ़ करें?	కాష్ క్లియర్ చేయాలా?
+Clearing…	साफ़ हो रहा है…	క్లియర్ అవుతోంది…
+Cache cleared	कैश साफ़ हो गया	కాష్ క్లియర్ అయింది
+Pictures and logos load again the next time you see them. Your add-ons, library, progress, settings and downloads stay.	तस्वीरें और लोगो अगली बार देखने पर फिर से लोड होंगे। आपके ऐड-ऑन, लाइब्रेरी, प्रगति, सेटिंग और डाउनलोड बने रहेंगे।	చిత్రాలు, లోగోలు మీరు తర్వాత చూసినప్పుడు మళ్లీ లోడ్ అవుతాయి. మీ యాడ్-ఆన్‌లు, లైబ్రరీ, పురోగతి, సెట్టింగ్‌లు, డౌన్‌లోడ్‌లు అలాగే ఉంటాయి.
+Pictures and logos	तस्वीरें और लोगो	చిత్రాలు, లోగోలు
+Using {0} MB	{0} MB इस्तेमाल हो रहा है	{0} MB వాడుతోంది
+Finding films…	फ़िल्में ढूँढ रहे हैं…	సినిమాలు వెతుకుతోంది…
+This removes the profile with its saved titles, lists and progress.	इससे प्रोफ़ाइल और उसके सहेजे गए टाइटल, सूचियाँ और प्रगति हट जाएँगी।	ఇది ప్రొఫైల్‌ను, దాని సేవ్ చేసిన టైటిల్స్, జాబితాలు మరియు ప్రోగ్రెస్‌తో సహా తొలగిస్తుంది.
+Switch to {0} to sync with Trakt	Trakt से सिंक करने के लिए {0} पर जाएँ	Traktతో సింక్ చేయడానికి {0}కి మారండి
+No service has it right now	अभी यह किसी सेवा पर नहीं है	ప్రస్తుతం ఇది ఏ సేవలోనూ లేదు
+Big numbers	बड़े नंबर	పెద్ద నంబర్లు
+Wide cards	चौड़े कार्ड	వెడల్పు కార్డులు
+Both	दोनों	రెండూ
+From	कहाँ से	ఎక్కడి నుండి
+What it shows	क्या दिखाता है	ఏమి చూపిస్తుంది
+The whole world	पूरी दुनिया	ప్రపంచమంతా
+This week	इस सप्ताह	ఈ వారం
+Top 10 this week	इस सप्ताह के टॉप 10	ఈ వారం టాప్ 10
+Streaming services	स्ट्रीमिंग सेवाएँ	స్ట్రీమింగ్ సేవలు
+Choose what Home shows	चुनें कि होम क्या दिखाए	హోమ్‌లో ఏమి కనిపించాలో ఎంచుకోండి
+Films and series made in {0} that are popular now.	{0} में बनी फ़िल्में और सीरीज़ जो अभी लोकप्रिय हैं।	{0}లో తీసిన, ఇప్పుడు ప్రజాదరణ పొందిన సినిమాలు, సిరీస్‌లు.
+TMDB did not answer. Check your connection.	TMDB ने जवाब नहीं दिया। अपना कनेक्शन जाँचें।	TMDB స్పందించలేదు. మీ కనెక్షన్‌ను తనిఖీ చేయండి.
+From other countries	दूसरे देशों से	ఇతర దేశాల నుండి
+Popular there today	वहाँ आज लोकप्रिय	అక్కడ నేడు ప్రజాదరణ
+What is popular in {0}	{0} में क्या लोकप्रिय है	{0}లో ఏది ప్రజాదరణ పొందింది
+This row comes to Home when it is on in Extras.	यह पंक्ति होम पर तब आती है जब यह एक्स्ट्रा में चालू हो।	ఇది ఎక్స్‌ట్రాలులో ఆన్‌లో ఉన్నప్పుడు ఈ వరుస హోమ్‌లో కనిపిస్తుంది.

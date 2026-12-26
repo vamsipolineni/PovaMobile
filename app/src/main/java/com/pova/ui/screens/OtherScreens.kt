@@ -191,10 +191,11 @@ fun SearchScreen(state: PovaAppState) {
     val filter = state.searchFilter
     val selectedGenre = state.searchGenre
     val sortBy = state.searchSort
-    val filters = listOf("All", "Movies", "Series")
+    val filters = listOf("All", "Movies", "Series", "TV Shows")
     val sortOptions = listOf("Default", "Newest", "Top Rated")
-    val recentSearches = remember {
-        val raw = state.storage.getString("recent_searches", "")
+    val recentKey = state.storage.ownKey(PovaStorage.RECENT, state.activeProfile.id)
+    val recentSearches = remember(recentKey) {
+        val raw = state.storage.getString(recentKey, "")
         val list = mutableListOf<String>()
         if (raw.isNotBlank()) {
             try {
@@ -210,7 +211,7 @@ fun SearchScreen(state: PovaAppState) {
     fun persistRecent() {
         val arr = org.json.JSONArray()
         recentSearches.forEach { arr.put(it) }
-        state.storage.saveString("recent_searches", arr.toString())
+        state.storage.saveString(recentKey, arr.toString())
     }
     fun recordSearch(term: String) {
         val clean = term.trim()
@@ -277,7 +278,7 @@ fun SearchScreen(state: PovaAppState) {
             modifier = Modifier.fillMaxWidth().height(52.dp).pane(CircleShape),
         )
         LazyRow(horizontalArrangement = Arrangement.spacedBy(PovaSpace.small), contentPadding = PaddingValues(end = PovaSpace.page)) {
-            items(filters) { type -> OptPill(if (type == "Series") "Shows" else type, filter == type) { state.searchFilter = type } }
+            items(filters) { type -> OptPill(type, filter == type) { state.searchFilter = type } }
             item { SearchDropdown("Genre", selectedGenre, availableGenres) { state.searchGenre = it } }
             item { SearchDropdown("Sort", sortBy, sortOptions) { state.searchSort = it } }
         }
@@ -403,30 +404,33 @@ class FoundTitles(val titles: List<CatalogItem>, val genres: List<String>)
 internal fun findTitles(q: String, rows: List<CatalogRow>, remote: List<CatalogItem>, filter: String, genre: String, sortBy: String): FoundTitles {
     val local = rows.flatMap { it.items }
     val matches = if (q.isEmpty()) local else {
-        (local + remote).filter { it.title.contains(q, ignoreCase = true) }
-            .sortedWith(compareBy<CatalogItem> {
-                when {
-                    it.title.equals(q, true) -> 0
-                    it.title.startsWith(q, true) -> 1
-                    else -> 2
-                }
-            }.thenBy { it.title.length })
+        val match = com.pova.ui.data.SearchMatch(q)
+        // What add-ons found is shown even under another name, such as the original one, but after what fits better.
+        (local.filter { match.distance(it.title) < com.pova.ui.data.SearchMatch.NOT_LIKE_IT } + remote)
+            .map { Triple(it, match.distance(it.title), match.share(it.title)) }
+            .sortedWith(compareBy<Triple<CatalogItem, Int, Float>> { it.second }.thenByDescending { it.third }.thenBy { if (it.second < com.pova.ui.data.SearchMatch.NOT_LIKE_IT) it.first.title.length else 0 })
+            .map { it.first }
     }
     val all = com.pova.ui.data.mergeTitles(matches)
     val genres = (local + all).flatMap { it.genres }.map { it.trim() }.filter { it.isNotBlank() }
         .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(12).map { it.key }
+    val shelves = com.pova.ui.data.Shelves(local + remote)
     val wanted = all.filter { item ->
         val typeOk = when (filter) {
-            "Movies" -> !item.isSeries && !item.isLive
-            "Series" -> item.isSeries
+            "Movies" -> shelves.of(item) == com.pova.ui.data.Shelf.MOVIE
+            "Series" -> shelves.of(item) == com.pova.ui.data.Shelf.SERIES
+            "TV Shows" -> shelves.of(item) == com.pova.ui.data.Shelf.TV_SHOW
             else -> true
         }
         typeOk && (genre == "All Genres" || item.genres.any { it.equals(genre, ignoreCase = true) })
     }
+    // Whatever the order, what was looked for comes before titles that only an add-on thinks are alike.
+    val match = com.pova.ui.data.SearchMatch(q)
+    val fits = if (q.isEmpty() || sortBy == "Default") emptySet() else wanted.filterTo(HashSet()) { item -> (listOf(item) + item.alternatives).any { match.distance(it.title) < com.pova.ui.data.SearchMatch.NOT_LIKE_IT } }
     return FoundTitles(
         when (sortBy) {
-            "Newest" -> wanted.sortedByDescending { it.year.take(4).toIntOrNull() ?: 0 }
-            "Top Rated" -> wanted.sortedByDescending { it.rating.toFloatOrNull() ?: 0f }
+            "Newest" -> wanted.sortedWith(compareByDescending<CatalogItem> { it in fits }.thenByDescending { it.year.take(4).toIntOrNull() ?: 0 })
+            "Top Rated" -> wanted.sortedWith(compareByDescending<CatalogItem> { it in fits }.thenByDescending { it.rating.toFloatOrNull() ?: 0f })
             else -> wanted
         }, genres,
     )

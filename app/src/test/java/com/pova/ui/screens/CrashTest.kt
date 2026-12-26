@@ -120,7 +120,7 @@ class CrashTest {
         listOf("tv", "channel", "live").forEach { type -> library.updateContinueWatching(film("c-$type", type = type), null, null, 60_000, 600_000) }
         org.junit.Assert.assertEquals(listOf("tt1"), library.continueWatching.map { it.id })
         // What an older version kept, or the account of somebody who still has one.
-        library.replaceProgress(listOf(film("c1", type = "tv"), film("tt2")))
+        library.replace(it.activeProfile.id, com.pova.ui.data.OwnLibrary(progress = listOf(film("c1", type = "tv"), film("tt2"))))
         org.junit.Assert.assertEquals(listOf("tt2"), library.continueWatching.map { it.id })
         it.storage.saveCatalogItems("cw_items", listOf(film("c1", type = "tv"), film("tt3")))
         library.reload()

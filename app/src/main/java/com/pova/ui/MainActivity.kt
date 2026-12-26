@@ -177,12 +177,10 @@ class MainActivity : ComponentActivity() {
                 link = null
                 state.follow(target)
             }
-            val seed = when (state.look) {
-                com.pova.ui.theme.PovaLook.ARTWORK -> com.pova.ui.screens.contentAccent(state)
-                else -> state.accentColor
-            }
+            val artwork = if (state.look == com.pova.ui.theme.PovaLook.ARTWORK) com.pova.ui.screens.contentAccent(state) else null
+            val seed = artwork?.settled ?: state.accentColor
             val isTv = remember { com.pova.ui.components.isTelevision(applicationContext) }
-            PovaTheme(seed, state.look, state.glass, com.pova.ui.components.rememberLightEffects(state.effects)) { com.pova.ui.components.TvSupport(isTv) { androidx.compose.runtime.CompositionLocalProvider(com.pova.ui.theme.LocalCardCorners provides state.cardCorners) {
+            PovaTheme(seed, state.look, state.glass, com.pova.ui.components.rememberLightEffects(state.effects), ahead = artwork?.now ?: seed) { com.pova.ui.components.TvSupport(isTv) { androidx.compose.runtime.CompositionLocalProvider(com.pova.ui.theme.LocalCardCorners provides state.cardCorners) {
                 Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
                     Box(Modifier.fillMaxSize().graphicsLayer { alpha = reveal.value }) { PovaRoot(state) }
                 }
@@ -325,7 +323,8 @@ private fun PovaRoot(state: PovaAppState) {
                     val dy = consumed.y
                     if (dy < -14f && state.isDockVisible) {
                         state.isDockVisible = false
-                    } else if (dy > 10f && !state.isDockVisible) {
+                    } else if (dy + available.y > 10f && !state.isDockVisible) {
+                        // Also when a list is too short to move: there would be no other way to get the menu back.
                         state.isDockVisible = true
                     }
                     return Offset.Zero

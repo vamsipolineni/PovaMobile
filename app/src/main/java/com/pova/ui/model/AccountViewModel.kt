@@ -13,6 +13,8 @@ import com.pova.ui.data.CatalogItem
 import com.pova.ui.data.Kept
 import com.pova.ui.data.KeptAll
 import com.pova.ui.data.PovaAccount
+import com.pova.ui.data.OwnLibrary
+import com.pova.ui.data.PER_PERSON
 import com.pova.ui.data.PovaStorage
 import com.pova.ui.data.kept
 import com.pova.ui.data.toItem
@@ -161,16 +163,21 @@ class AccountViewModel(
                     put("name", person.name)
                     put("colour", person.color.toArgb().toString())
                     if (person.kids) put("kids", "1")
+                    if (person.id == storage.owner) put(OWNER, "1")
                     // The photo itself never leaves the phone.
                     if (person.picture.isNotEmpty()) put("picture", if (ProfilePhoto.isPhoto(person.picture)) PHOTO else person.picture)
                 })
             }
         })
-        put("saved", items(library.savedItems))
-        put("progress", items(library.continueWatching))
-        put("watched", Kept().apply { library.watchedKeys.forEach { put(it, emptyMap()) } })
-        put("lists", Kept().apply { library.lists.forEach { put(it.id, mapOf("name" to it.name)) } })
-        library.lists.forEach { put("list:" + it.id, items(library.itemsOf(it))) }
+        put(PER_PERSON, Kept().apply { put("1", emptyMap()) })
+        profiles.profiles.forEach { person ->
+            val own = library.of(person.id)
+            put(storage.ownKey("saved", person.id), items(own.saved))
+            put(storage.ownKey("progress", person.id), items(own.progress))
+            put(storage.ownKey("watched", person.id), Kept().apply { own.watched.forEach { put(it, emptyMap()) } })
+            put(storage.ownKey("lists", person.id), Kept().apply { own.lists.forEach { put(it.id, mapOf("name" to it.name)) } })
+            own.lists.forEach { put(storage.ownKey("list:" + it.id, person.id), items(own.titles[it.id].orEmpty())) }
+        }
     }
 
     private fun write(all: KeptAll) {
@@ -185,23 +192,32 @@ class AccountViewModel(
             )
         }
         // There is always somebody, and always a grown-up.
-        if (people.any { !it.kids } && all["profiles"] != now["profiles"]) profiles.replace(people)
-        fun changed(kind: String) = all[kind].orEmpty().entries.toList() != now[kind].orEmpty().entries.toList()
-        fun titles(kind: String, known: List<CatalogItem>): List<CatalogItem> {
-            val here = known.associateBy { it.type + ":" + it.id }
-            return all[kind].orEmpty().mapNotNull { (key, facts) -> facts.toItem(here[key]) }
+        if (people.any { !it.kids } && all["profiles"] != now["profiles"]) {
+            // The account's own comes first in the list. A new device brings its first profile along, which had the plain names there.
+            profiles.replace(people, all["profiles"].orEmpty().entries.firstOrNull { it.value[OWNER] == "1" }?.key)
         }
-        if (changed("saved")) library.replaceSaved(titles("saved", library.savedItems))
-        if (changed("progress")) library.replaceProgress(titles("progress", library.continueWatching))
-        if (changed("watched")) library.replaceWatched(all["watched"].orEmpty().keys.toList())
-        val lists = all["lists"].orEmpty().map { (id, facts) -> OwnList(id, facts["name"].orEmpty().ifBlank { "List" }) }
-        if (changed("lists") || lists.any { changed("list:" + it.id) }) {
-            library.replaceLists(lists.associateWith { list -> titles("list:" + list.id, library.itemsOf(list)) })
+        for (person in profiles.profiles.toList()) {
+            val here = library.of(person.id)
+            // Whoever just got the plain names may have things under their own as well.
+            fun rows(kind: String) = (if (person.id == storage.owner) all["$kind@${person.id}"].orEmpty() else emptyMap()) + all[storage.ownKey(kind, person.id)].orEmpty()
+            fun titles(kind: String, known: List<CatalogItem>): List<CatalogItem> {
+                // What is the same stays as it is: only this device knows its add-ons.
+                if (rows(kind).entries.toList() == items(known).entries.toList()) return known
+                val own = known.associateBy { it.type + ":" + it.id }
+                return rows(kind).mapNotNull { (key, facts) -> facts.toItem(own[key]) }
+            }
+            val lists = rows("lists").map { (id, facts) -> OwnList(id, facts["name"].orEmpty().ifBlank { "List" }) }
+            val next = OwnLibrary(
+                titles("saved", here.saved), titles("progress", here.progress), rows("watched").keys.toList(), lists,
+                lists.associate { it.id to titles("list:" + it.id, here.titles[it.id].orEmpty()) },
+            )
+            if (next != here) library.replace(person.id, next)
         }
     }
 
     private companion object {
         const val ASKED = "account_asked"
         const val PHOTO = "photo"
+        const val OWNER = "main"
     }
 }

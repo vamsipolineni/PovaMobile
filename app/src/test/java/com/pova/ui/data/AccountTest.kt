@@ -84,7 +84,11 @@ class AccountTest {
     private fun store(text: String) { stored = text; version++ }
 
     private inner class Device(name: String) {
-        val storage = PovaStorage(context, Room.inMemoryDatabaseBuilder(context, PovaDatabase::class.java).build(), CoroutineScope(Dispatchers.IO)).also { it.saveString("profiles_json", ""); it.saveString("own_lists", "[]") }
+        /** Each device has settings of its own. */
+        val own = object : android.content.ContextWrapper(context) {
+            override fun getSharedPreferences(called: String, mode: Int) = super.getSharedPreferences("$name-$called", mode)
+        }
+        val storage = PovaStorage(own, Room.inMemoryDatabaseBuilder(context, PovaDatabase::class.java).build(), CoroutineScope(Dispatchers.IO)).also { it.saveString("profiles_json", ""); it.saveString("own_lists", "[]") }
         val session = AppSession(storage)
         val profiles = ProfilesViewModel(storage, session)
         val library = LibraryViewModel(storage, profiles, session)
@@ -125,6 +129,61 @@ class AccountTest {
         val before = writes
         phone.sync(); tv.sync()
         assertEquals("nothing changed, so nothing is written", before, writes)
+    }
+
+    private val red = androidx.compose.ui.graphics.Color.Red
+    private fun Device.has(name: String) = library.of(profiles.profiles.first { it.name == name }.id)
+    private fun Device.watchAs(name: String) { profiles.activeProfile = profiles.profiles.first { it.name == name } }
+
+    @Test fun everyProfileKeepsItsOwnOnAllDevices() {
+        val phone = Device("phone"); val tv = Device("tv")
+        phone.logIn(); tv.logIn()
+        phone.library.toggleSaved(title("tt1"))
+        phone.profiles.save(null, "Ravi", red, false)
+        assertEquals("starts empty", OwnLibrary(), phone.has("Ravi"))
+        phone.library.toggleSaved(title("tt2")); phone.library.toggleWatched(title("tt3"))
+        phone.library.toggleInList(phone.library.createList("Mine")!!, title("tt4"))
+        phone.sync(); tv.sync()
+        for (device in listOf(phone, tv)) {
+            assertEquals(listOf("tt1"), device.has("Profile 1").saved.map { it.id })
+            assertTrue(device.has("Profile 1").lists.isEmpty() && device.has("Profile 1").watched.isEmpty())
+            assertEquals(listOf("tt2"), device.has("Ravi").saved.map { it.id })
+            assertEquals(listOf("movie:tt3"), device.has("Ravi").watched)
+            assertEquals(listOf("tt4"), device.has("Ravi").titles.values.single().map { it.id })
+        }
+        val before = writes
+        phone.sync(); tv.sync()
+        assertEquals("nothing changed, so nothing is written", before, writes)
+
+        // A device with 1.0.0 knows one library, and leaves out the rest when it writes.
+        store(keptFrom(stored!!).filterKeys { '@' !in it && it != PER_PERSON }.mapValues { (kind, rows) ->
+            if (kind != "profiles") rows else Kept().apply { rows.forEach { (id, facts) -> put(id, facts - "main") } }
+        }.toJson())
+        tv.sync(); phone.sync(); tv.sync()
+        for (device in listOf(phone, tv)) {
+            assertEquals("not lost", listOf("tt2"), device.has("Ravi").saved.map { it.id })
+            assertEquals(listOf("tt1"), device.has("Profile 1").saved.map { it.id })
+        }
+
+        // The first profile goes on the phone, while Ravi watches on the television.
+        tv.watchAs("Ravi")
+        tv.library.toggleSaved(title("tt5"))
+        phone.profiles.deleteProfile(phone.profiles.profiles.first { it.name == "Profile 1" })
+        phone.sync(); tv.sync(); phone.sync()
+        for (device in listOf(phone, tv)) {
+            assertEquals(listOf("Ravi"), device.profiles.profiles.map { it.name })
+            assertEquals(listOf("tt5", "tt2"), device.has("Ravi").saved.map { it.id })
+            assertEquals("also after a restart", listOf("tt5", "tt2"), device.storage.libraryOf(device.profiles.profiles.single().id).saved.map { it.id })
+            assertEquals(listOf("tt4"), device.has("Ravi").titles.values.single().map { it.id })
+        }
+
+        // A new device, which has only its own "Profile 1", gets Ravi's things for Ravi.
+        val other = Device("tablet")
+        other.logIn(); other.sync()
+        assertEquals(listOf("tt5", "tt2"), other.has("Ravi").saved.map { it.id })
+        assertTrue(other.has("Profile 1").saved.isEmpty())
+        phone.sync()
+        assertEquals(listOf("tt5", "tt2"), phone.has("Ravi").saved.map { it.id })
     }
 
     @Test fun aFasterDeviceIsNotOverwritten() {

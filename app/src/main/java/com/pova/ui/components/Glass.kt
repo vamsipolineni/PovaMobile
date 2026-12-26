@@ -116,9 +116,13 @@ fun Modifier.overVideo(shade: Float = 0.28f): Modifier {
 @Composable
 fun Modifier.accentFill(): Modifier {
     val c = LocalPovaColors.current
-    return if (c.glass == null) background(c.accent) else background(
-        Brush.verticalGradient(0f to lerp(c.accent, Color.White, 0.26f), 0.5f to c.accent, 1f to lerp(c.accent, Color.Black, 0.10f)),
-    )
+    val live = LocalLiveAccent.current
+    // Read while drawing, so that buttons fade with the page instead of being ahead of it.
+    return drawBehind {
+        val accent = live?.value ?: c.accent
+        if (c.glass == null) drawRect(accent)
+        else drawRect(Brush.verticalGradient(0f to lerp(accent, Color.White, 0.26f), 0.5f to accent, 1f to lerp(accent, Color.Black, 0.10f)))
+    }
 }
 
 /** What every page lies on. */

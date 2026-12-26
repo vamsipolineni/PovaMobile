@@ -27,7 +27,32 @@ class ProfilesViewModel(private val storage: PovaStorage, session: AppSession) :
             add(UserProfile("p1", "Profile 1", "P", Color(0xFF1A6ED8)))
         }
     }
-    var activeProfile by mutableStateOf(profiles.first())
+    private var active by mutableStateOf(profiles.first())
+    var activeProfile: UserProfile
+        get() = active
+        set(value) {
+            val other = value.id != active.id
+            active = value
+            storage.lastPerson = value.id
+            if (other) onSwitch()
+        }
+    /** Somebody else is watching now. */
+    var onSwitch: () -> Unit = {}
+
+    private fun grownUp() = profiles.firstOrNull { !it.kids } ?: profiles.first()
+
+    init {
+        settleOwner()
+        storage.lastPerson = active.id
+    }
+
+    /** Until 1.0.1 there was one library for everybody. The first profile keeps it, and others who are there already go on with a copy. */
+    private fun settleOwner() {
+        val before = storage.owner
+        if (profiles.any { it.id == before }) return
+        storage.owner = grownUp().id
+        if (before.isEmpty()) profiles.forEach { storage.shareLibrary(it.id) }
+    }
 
     fun persistProfiles() {
         storage.saveProfiles(profiles.map { it.id to (it.name to (it.color.toArgb().toLong() and 0xFFFFFFFFL)) })
@@ -46,9 +71,8 @@ class ProfilesViewModel(private val storage: PovaStorage, session: AppSession) :
         }
         val removed = profiles.removeAll { it.id == profile.id }
         if (!removed) return
-        if (activeProfile.id == profile.id) {
-            activeProfile = profiles.first { !it.kids }
-        }
+        storage.forgetLibrary(profile.id, next = grownUp().id)
+        if (activeProfile.id == profile.id) activeProfile = grownUp()
         ProfilePhoto.delete(storage.photoFolder, profile.id)
         persistProfiles()
         toastMessage = "Deleted ${profile.name}"
@@ -99,11 +123,16 @@ class ProfilesViewModel(private val storage: PovaStorage, session: AppSession) :
     }
 
     /** The people as somebody's account has them. */
-    fun replace(people: List<UserProfile>) {
-        profiles.filter { old -> people.none { it.id == old.id } }.forEach { ProfilePhoto.delete(storage.photoFolder, it.id) }
+    fun replace(people: List<UserProfile>, owner: String?) {
+        val gone = profiles.filter { old -> people.none { it.id == old.id } }
+        gone.forEach { ProfilePhoto.delete(storage.photoFolder, it.id) }
         val active = activeProfile.id
         profiles.clear()
         profiles.addAll(people)
+        gone.filter { it.id != storage.owner }.forEach { storage.forgetLibrary(it.id, next = grownUp().id) }
+        // The account says whose library has the plain names. What is in them comes from the account as well.
+        val next = owner?.takeIf { id -> people.any { it.id == id } } ?: storage.owner.takeIf { id -> people.any { it.id == id } } ?: grownUp().id
+        if (next != storage.owner) storage.passNames(next)
         activeProfile = people.firstOrNull { it.id == active } ?: people.first { !it.kids }
         persistProfiles()
     }
@@ -118,6 +147,7 @@ class ProfilesViewModel(private val storage: PovaStorage, session: AppSession) :
             loadedProfiles.forEach { (id, nameColor) ->
                 profiles.add(UserProfile(id, nameColor.first, nameColor.first.firstOrNull()?.uppercase() ?: "U", Color(nameColor.second.toInt()), id in kids, pictures[id].orEmpty()))
             }
+            settleOwner()
             activeProfile = profiles.first()
         }
     }

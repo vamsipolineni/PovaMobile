@@ -76,7 +76,6 @@ import com.pova.ui.components.PreloadArtwork
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.abs
 import com.pova.ui.R
 import com.pova.ui.components.EmptyMessageCard
 import com.pova.ui.components.RealPosterImage
@@ -113,6 +112,8 @@ internal suspend fun extractHeroAmbientColor(context: android.content.Context, u
             val weights = FloatArray(bins)
             val saturation = FloatArray(bins)
             val light = FloatArray(bins)
+            val hueX = FloatArray(bins)
+            val hueY = FloatArray(bins)
             var totalSat = 0f
             var totalPx = 0
             var rSum = 0L
@@ -132,9 +133,14 @@ internal suspend fun extractHeroAmbientColor(context: android.content.Context, u
                 totalSat += sat
                 totalPx++
                 if (value < 0.08f || sat < 0.12f) continue
-                // Balanced weighting so dominant background/mood color wins over tiny skin-tone centers
-                val weight = (0.35f + sat * 1.1f) * (1f - abs(value - 0.55f)).coerceAtLeast(0.25f)
+                // The colour one remembers of a picture is a strong one, also when a dull one fills more of it.
+                // Faces and wood are dull orange and in almost every picture, so they count for less.
+                val dull = hsv[0] in 8f..45f && sat < 0.62f
+                val weight = sat * sat * (0.25f + value) * (if (dull) 0.45f else 1f)
                 val bin = ((hsv[0] + 5f) / 10f).toInt() % bins
+                val turn = Math.toRadians(hsv[0].toDouble())
+                hueX[bin] += (kotlin.math.cos(turn) * weight).toFloat()
+                hueY[bin] += (kotlin.math.sin(turn) * weight).toFloat()
                 weights[bin] += weight
                 saturation[bin] += sat * weight
                 light[bin] += value * weight
@@ -145,11 +151,11 @@ internal suspend fun extractHeroAmbientColor(context: android.content.Context, u
                 weights[i] + 0.45f * (weights[(i + bins - 1) % bins] + weights[(i + 1) % bins])
             } ?: 0
             when {
-                weights[best] > 0.15f -> Color(
+                weights[best] > 1f -> Color(
                     AndroidColor.HSVToColor(
                         floatArrayOf(
-                            best * 10f,
-                            (saturation[best] / weights[best]).coerceIn(0.20f, 0.90f),
+                            ((Math.toDegrees(kotlin.math.atan2(hueY[best], hueX[best]).toDouble()) + 360.0) % 360.0).toFloat(),
+                            (saturation[best] / weights[best]).coerceIn(0.20f, 0.95f),
                             (light[best] / weights[best]).coerceIn(0.35f, 0.95f),
                         ),
                     ),
@@ -178,6 +184,16 @@ internal fun CatalogItem.heroArt(layer: String): List<String> {
         supplied?.takeIf { it.startsWith("http") && it != posterUrl && (layer != "logo" || it != backgroundUrl) },
         imdb?.let { "https://images.metahub.space/$layer/medium/$it/img" }
     ).distinct()
+}
+
+/** The pictures for the page of a title, best first. Those at the front have no name printed on them; the poster is not among them. */
+internal fun CatalogItem.pagePictures(art: com.pova.ui.data.TitleArt?): List<String> =
+    (listOfNotNull(art?.wide) + heroArt("background") + listOfNotNull(backgroundUrl?.takeIf { it.isNotBlank() && it != posterUrl })).distinct()
+
+/** The logos for the page of a title: the add-on's own, then TMDB's, then the one MetaHub has for its number. */
+internal fun CatalogItem.pageLogos(art: com.pova.ui.data.TitleArt?): List<String> {
+    val (guessed, own) = heroArt("logo").partition { "images.metahub.space" in it }
+    return (own + art?.logos.orEmpty() + guessed).distinct()
 }
 
 /** How long a film stays in the hero, and in how many steps its dot fills. */
@@ -215,7 +231,8 @@ private fun HeroLoader(state: PovaAppState) {
             state.enrichHeroItems(context)
         }
     }
-    val upcoming = state.heroItems.map { it.heroArt("background").firstOrNull() } +
+    // The logos too, or each film would come up without its name.
+    val upcoming = state.heroItems.flatMap { listOf(it.heroArt("background").firstOrNull(), it.heroArt("logo").firstOrNull()) } +
         state.catalogRows.take(3).flatMap { row -> row.items.take(5).map { it.posterUrl } }
     PreloadArtwork(upcoming.filterNotNull().filter { it.isNotBlank() }.distinct())
 }
@@ -227,7 +244,8 @@ private fun HeroBackdrop(state: PovaAppState) {
     val url = state.heroItems.getOrNull(state.heroIndex.coerceIn(0, state.heroItems.lastIndex.coerceAtLeast(0)))?.heroArt("background")?.firstOrNull() ?: return
     Crossfade(
         targetState = url,
-        animationSpec = tween(durationMillis = 600),
+        // As long as the colours of the theme take.
+        animationSpec = tween(durationMillis = com.pova.ui.theme.ARTWORK_FADE_MS),
         label = "home_cinematic_bg",
         modifier = Modifier.fillMaxWidth().height(550.dp),
     ) { bgUrl ->
@@ -238,7 +256,7 @@ private fun HeroBackdrop(state: PovaAppState) {
             },
             contentDescription = null,
             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-            alpha = 0.50f,
+            alpha = 0.86f,
             modifier = Modifier.fillMaxSize(),
         )
     }
@@ -314,10 +332,9 @@ fun HomeScreen(state: PovaAppState) {
     val extras = state.catalog.extras
     val country = watchCountry(state)
     val recorded=state.viewingHistory()
-    // Legacy playback lists have no profile owner. Only reuse them on single-profile installs.
-    val history = if(state.profiles.size==1) recorded + state.continueWatching.filter {
+    val history = recorded + state.continueWatching.filter {
         it.positionMs>=30000L && state.isAddonEnabled(it.addonBaseUrl)
-    } else recorded
+    }
     // The large films change often, and what is below them has nothing to do with that.
     val noHero by remember { derivedStateOf { state.heroItems.isEmpty() } }
     val animatedAmbient = c.accent
@@ -334,6 +351,9 @@ fun HomeScreen(state: PovaAppState) {
             .then(if (byArtwork) Modifier.drawBehind { drawRect(baseNow()) } else Modifier),
     ) {
         val scroll = state.homeListState
+        LaunchedEffect(scroll) {
+            try { androidx.compose.runtime.snapshotFlow { scroll.isScrollInProgress }.collect { state.catalog.homeMoving = it } } finally { state.catalog.homeMoving = false }
+        }
         LaunchedEffect(state.homeScrollToTopTick) {
             if (state.homeScrollToTopTick > 0) {
                 scroll.animateScrollToItem(0)
@@ -356,11 +376,19 @@ fun HomeScreen(state: PovaAppState) {
                     .drawBehind {
                         val ambient = ambientNow()
                         val base = baseNow()
+                        // Dark at the top for the name of the app, clear around the card, and then down into the page.
+                        if (!c.light) drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.46f), 0.24f to Color.Black.copy(alpha = 0.18f), 1f to Color.Black.copy(alpha = 0.18f)))
                         drawRect(
-                            Brush.verticalGradient(
+                            if (c.light) Brush.verticalGradient(
                                 0f to ambient.copy(alpha = 0.23f),
                                 0.45f to ambient.copy(alpha = 0.12f),
                                 0.78f to base.copy(alpha = 0.95f),
+                                1f to base,
+                            ) else Brush.verticalGradient(
+                                0f to base.copy(alpha = 0.10f),
+                                0.42f to base.copy(alpha = 0.16f),
+                                0.62f to base.copy(alpha = 0.58f),
+                                0.86f to base.copy(alpha = 0.95f),
                                 1f to base,
                             ),
                         )
@@ -463,7 +491,7 @@ fun HomeScreen(state: PovaAppState) {
         }
 
         val visibleCw = state.continueWatching.filter { state.isAddonEnabled(it.addonBaseUrl) }.eachOnce()
-        val hasMosaic = history.isNotEmpty() || (state.profiles.size == 1 && state.watchedKeys.isNotEmpty())
+        val hasMosaic = history.isNotEmpty() || state.watchedKeys.isNotEmpty()
         val hasCw = state.showCwRow && visibleCw.isNotEmpty()
         val hasGilded = !state.isKids && state.tmdbMasterEnabled && state.tmdbDailyChartEnabled && extras.daily.isNotEmpty()
         val hasStreaming = !state.isKids && state.tmdbMasterEnabled && state.tmdbStreamingEnabled && extras.streaming.isNotEmpty()

@@ -12,8 +12,11 @@ import java.text.Normalizer
 import java.util.Locale
 
 object CinemetaEnricher {
-    private const val BASE = "https://v3-cinemeta.strem.io"
-    private const val PREFS_NAME = "pova_cinemeta_cache"
+    /** Tests answer from a server of their own. */
+    internal var base = "https://v3-cinemeta.strem.io"
+    internal var tmdbBase = "https://api.themoviedb.org/3"
+    // The second one: the first knew titles only by name, so it also kept facts of another title with that name.
+    internal const val PREFS_NAME = "pova_cinemeta_cache_3"
     private const val DAY_MS = 24L * 60L * 60L * 1000L
     private const val HIT_TTL_MS = 30L * DAY_MS
     private const val MISS_TTL_MS = 7L * DAY_MS
@@ -23,12 +26,12 @@ object CinemetaEnricher {
     private val noiseRegex = Regex(
         "(?i)(\\[[^]]*]|\\([^)]*(hindi|tamil|telugu|malayalam|kannada|english|dual|audio|dubbed|4k|1080p|720p|480p|web|hdrip|bluray|cam|hdts|org|esub|hc)[^)]*\\)|\\b(4k|2160p|1080p|720p|480p|web-?dl|webrip|hdrip|bluray|brrip|hdtc|hdts|camrip|dual\\s*audio|hindi\\s*dubbed|full\\s*movie|esub|hc)\\b)",
     )
-    private val yearRegex = Regex("\\b(19[5-9]\\d|20[0-3]\\d)\\b")
+    private val yearRegex = Regex("[(\\[]\\s*(19[0-9]\\d|20[0-3]\\d)\\s*[)\\]]")
 
     private fun cleanTitleAndYear(raw: String): Pair<String, Int?> {
-        val noNoise = raw.replace(noiseRegex, " ")
-        val yearMatch = yearRegex.find(noNoise)
-        val year = yearMatch?.value?.toIntOrNull()
+        val noNoise = withoutSeason(raw.replace(noiseRegex, " "))
+        // Only in brackets: "2012" and "Blade Runner 2049" are names.
+        val year = yearRegex.find(noNoise)?.groupValues?.get(1)?.toIntOrNull()
         val stripped = noNoise
             .replace(Regex("\\(\\s*(19[5-9]\\d|20[0-3]\\d)\\s*\\)"), " ")
             .replace(Regex("\\s*[-:|]+\\s*$"), "")
@@ -37,12 +40,13 @@ object CinemetaEnricher {
         return (stripped.ifBlank { raw.trim() }) to year
     }
 
+    private val accents = Regex("[\\u0300-\\u036f]+")
+    private val notLetters = Regex("[^\\p{L}\\p{M}\\p{N}]+")
+
     private fun normalize(value: String): String {
         val decomposed = Normalizer.normalize(value.lowercase(Locale.ROOT), Normalizer.Form.NFD)
-        return decomposed
-            .replace(Regex("\\p{M}+"), "")
-            .replace(Regex("[^a-z0-9]+"), " ")
-            .trim()
+        // Every script keeps its letters. With only a to z left, all Telugu and Hindi names were the same empty one.
+        return decomposed.replace(accents, "").replace(notLetters, " ").trim()
     }
 
     private suspend fun getJson(url: String): JSONObject? = Online.json(url)
@@ -60,7 +64,50 @@ object CinemetaEnricher {
         val backgroundUrl: String?,
     )
 
-    private fun cacheKey(item: CatalogItem): String = "${item.type}:${normalize(item.title)}"
+    /** The number is sure. Without one, a name belongs to several titles, so type and year are part of it. */
+    private fun cacheKey(item: CatalogItem): String =
+        "${item.type}:" + (imdbOf(item) ?: "${normalize(item.title)}:${yearOf(item) ?: ""}")
+
+    private val imdb = Regex("tt[0-9]+")
+    private fun imdbOf(item: CatalogItem) = listOfNotNull(item.id, item.imdbKey).firstOrNull { it.matches(imdb) }
+    private fun yearOf(item: CatalogItem) = item.year.take(4).toIntOrNull() ?: cleanTitleAndYear(item.title).second
+
+    /** The types a title can have at the catalogs it is looked up in. Only an unclear one is looked for in both. */
+    private fun typesOf(item: CatalogItem) = if (namesSeason(item.title)) listOf("series") else when (item.type.lowercase(Locale.ROOT)) {
+        "movie", "film" -> listOf("movie")
+        "series", "show" -> listOf("series")
+        "anime" -> listOf("series", "movie")
+        else -> listOf("movie", "series")
+    }
+
+    private fun entryOf(found: JSONObject, id: String, type: String) = CachedEntry(
+        ts = System.currentTimeMillis(),
+        imdbId = id,
+        type = type,
+        year = found.optString("releaseInfo", found.optString("year", "")).take(9),
+        rating = found.optString("imdbRating", ""),
+        runtime = found.optString("runtime", ""),
+        description = found.optString("description", ""),
+        genres = found.optJSONArray("genres").toStringList().ifEmpty { found.optJSONArray("genre").toStringList() },
+        logoUrl = found.optString("logo").takeIf { it.startsWith("http") } ?: "https://images.metahub.space/logo/medium/$id/img",
+        backgroundUrl = found.optString("background").takeIf { it.startsWith("http") } ?: "https://images.metahub.space/background/medium/$id/img",
+    )
+
+    /** What the catalog says about a title whose number is known. No other title can come out of this. */
+    private suspend fun meta(type: String, id: String): JSONObject? {
+        val key = "$type/$id"
+        return heroCache.get(key) ?: getJson("$base/meta/$key.json")?.optJSONObject("meta")?.also { heroCache.put(key, it) }
+    }
+
+    private suspend fun byNumber(item: CatalogItem, id: String): CachedEntry? {
+        for (type in typesOf(item)) return entryOf(meta(type, id) ?: continue, id, type)
+        return null
+    }
+
+    internal fun clear(context: Context) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().clear().commit()
+        heroCache.evictAll(); tmdbSearchCache.evictAll(); tmdbDetailCache.evictAll()
+    }
 
     private fun readCache(context: Context, key: String): CachedEntry? {
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(key, null) ?: return null
@@ -107,66 +154,48 @@ object CinemetaEnricher {
     }
 
     private suspend fun searchMatch(item: CatalogItem): CachedEntry? {
-        val (cleanName, hintYear) = cleanTitleAndYear(item.title)
+        val (cleanName, _) = cleanTitleAndYear(item.title)
         if (cleanName.length < 2) return null
         val normTarget = normalize(cleanName)
         if (normTarget.isEmpty()) return null
-        val itemYear = item.year.take(4).toIntOrNull() ?: hintYear
-
-        val typesToTry = if (item.isSeries) listOf("series", "movie") else listOf("movie", "series")
         val encoded = URLEncoder.encode(cleanName, "UTF-8").replace("+", "%20")
-
-        for (t in typesToTry) {
-            val json = getJson("$BASE/catalog/$t/top/search=$encoded.json") ?: continue
-            val metas = json.optJSONArray("metas") ?: continue
-            var best: JSONObject? = null
-            var bestScore = -1
-            for (i in 0 until metas.length()) {
-                val m = metas.optJSONObject(i) ?: continue
-                val id = m.optString("id", "")
-                if (!id.startsWith("tt")) continue
-                val name = m.optString("name", "")
-                val normCand = normalize(name)
-                if (normCand != normTarget) continue
-                val candYear = m.optString("releaseInfo", m.optString("year", "")).take(4).toIntOrNull()
-                val score = when {
-                    itemYear != null && candYear == itemYear -> 100
-                    itemYear != null && candYear != null && kotlin.math.abs(candYear - itemYear) <= 1 -> 80
-                    itemYear == null -> 50
-                    else -> 20
-                }
-                if (score > bestScore) {
-                    bestScore = score
-                    best = m
-                }
-            }
-            if (best != null && bestScore >= 50) {
-                val ttId = best.optString("id")
-                val genres = buildList {
-                    addAll(best.optJSONArray("genres").toStringList())
-                    if (isEmpty()) addAll(best.optJSONArray("genre").toStringList())
-                }
-                return CachedEntry(
-                    ts = System.currentTimeMillis(),
-                    imdbId = ttId,
-                    type = t,
-                    year = best.optString("releaseInfo", best.optString("year", "")).take(9),
-                    rating = best.optString("imdbRating", ""),
-                    runtime = best.optString("runtime", ""),
-                    description = best.optString("description", ""),
-                    genres = genres,
-                    logoUrl = best.optString("logo").takeIf { it.startsWith("http") }
-                        ?: "https://images.metahub.space/logo/medium/$ttId/img",
-                    backgroundUrl = best.optString("background").takeIf { it.startsWith("http") }
-                        ?: "https://images.metahub.space/background/medium/$ttId/img",
-                )
-            }
+        val named = typesOf(item).associateWith { type ->
+            // Without an answer about one type, a title of the other type may be the wrong one.
+            val metas = getJson("$base/catalog/$type/top/search=$encoded.json")?.optJSONArray("metas") ?: return null
+            (0 until metas.length()).mapNotNull { metas.optJSONObject(it) }
+                .filter { it.optString("id").matches(imdb) && normalize(it.optString("name")) == normTarget }.distinctBy { it.optString("id") }
         }
-        return null
+        val (type, place) = theOne(named.mapValues { (_, metas) -> metas.map { it.optString("releaseInfo", it.optString("year", "")).take(4).toIntOrNull() } }, yearOf(item), normTarget) ?: return null
+        val found = named.getValue(type)[place]
+        return entryOf(found, found.optString("id"), type)
+    }
+
+    /**
+     * The one title that is meant, by type and place in its list. An add-on that does not say film or series gets an answer
+     * only when no other title of either type could be meant: "King" is several films and a series.
+     */
+    internal fun theOne(years: Map<String, List<Int?>>, wanted: Int?, name: String, knowsAll: Boolean = false): Pair<String, Int>? {
+        // One word is too little for a catalog that does not know every film. TMDB does, so a single answer there is enough.
+        if (years.size > 1 && wanted == null && (years.values.sumOf { it.size } != 1 || (' ' !in name && !knowsAll))) return null
+        return years.mapNotNull { (type, found) -> sameRelease(found, wanted, series = years.size == 1 && (type == "series" || type == "tv"))?.let { type to it } }.singleOrNull()
+    }
+
+    /**
+     * Which of several titles with the same name and type is meant, by the years they came out. Null when that is not
+     * sure: no picture is better than that of another film.
+     */
+    internal fun sameRelease(years: List<Int?>, wanted: Int?, series: Boolean): Int? {
+        if (wanted == null) return if (years.size == 1) 0 else null
+        years.indexOf(wanted).takeIf { it >= 0 }?.let { return it }
+        // Catalogs differ by a year when a film came out late in some countries.
+        years.indices.filter { place -> years[place]?.let { kotlin.math.abs(it - wanted) <= 1 } == true }.let { near -> if (near.isNotEmpty()) return near.singleOrNull() }
+        // Some add-ons give the year of the newest season.
+        return if (series && years.size == 1 && (years[0] ?: Int.MAX_VALUE) <= wanted) 0 else null
     }
 
     /** Enriches a catalog item with Cinemeta/MetaHub PNG logo, backdrop, year, rating, and genres. */
     suspend fun enrichItem(context: Context, item: CatalogItem, now: Boolean = false): CatalogItem {
+        if (item.isLive) return item
         // Already has an IMDb tt* ID and logo — keep as-is
         if (item.id.startsWith("tt") && !item.logoUrl.isNullOrBlank() && item.rating.isNotBlank()) {
             return item
@@ -177,7 +206,9 @@ object CinemetaEnricher {
                 val key = cacheKey(item)
                 val cached = readCache(context, key)
                 val entry = cached ?: run {
-                    val found = searchMatch(item) ?: CachedEntry(
+                    val number = imdbOf(item)
+                    // No answer about a known title is not kept: the connection may be back soon.
+                    val found = (if (number != null) byNumber(item, number) ?: return@withPermit item else searchMatch(item)) ?: CachedEntry(
                         ts = System.currentTimeMillis(),
                         imdbId = null,
                         type = null,
@@ -224,35 +255,66 @@ object CinemetaEnricher {
         99 to "Documentary", 18 to "Drama", 10751 to "Family", 14 to "Fantasy", 36 to "History",
         27 to "Horror", 10402 to "Music", 9648 to "Mystery", 10749 to "Romance", 878 to "Sci-Fi",
         10770 to "TV Movie", 53 to "Thriller", 10752 to "War", 37 to "Western",
-        10759 to "Action", 10762 to "Kids", 10765 to "Sci-Fi", 10768 to "War",
+        10759 to "Action", 10762 to "Kids", 10763 to "News", 10764 to "Reality", 10767 to "Talk Show", 10765 to "Sci-Fi", 10768 to "War",
     )
 
     private val tmdbSearchCache = android.util.LruCache<String, JSONObject>(64)
     private val tmdbDetailCache = android.util.LruCache<String, JSONObject>(64)
 
+    /** By number where there is one, or else by name, type and year together. */
+    private suspend fun findAtTmdb(item: CatalogItem, name: String, plain: String, token: String): JSONObject? {
+        val kinds = typesOf(item).map { if (it == "series") "tv" else "movie" }
+        fun JSONObject.rows(field: String) = optJSONArray(field)?.let { rows -> (0 until rows.length()).mapNotNull { rows.optJSONObject(it) } }.orEmpty()
+        val number = imdbOf(item)
+        if (number != null) {
+            val found = Online.json("$tmdbBase/find/$number?external_source=imdb_id", token) ?: return null
+            for (kind in kinds) found.rows("${kind}_results").firstOrNull()?.let { return it.put("media_type", kind) }
+            return null
+        }
+        val encoded = URLEncoder.encode(name, "UTF-8").replace("+", "%20")
+        val results = Online.json("$tmdbBase/search/multi?query=$encoded&include_adult=false", token)?.rows("results") ?: return null
+        // Many add-ons show the poster of TMDB. The same picture is the same film, whatever it is called.
+        val poster = item.posterUrl?.takeIf { "tmdb.org/" in it }?.substringAfterLast('/')
+        if (poster != null) results.firstOrNull { it.optString("media_type") in listOf("movie", "tv") && it.optString("poster_path").removePrefix("/") == poster }?.let { return it }
+        val named = kinds.associateWith { kind -> results.filter { it.optString("media_type") == kind && normalize(it.optString("title", it.optString("name", ""))) == plain } }
+        if (named.values.all { it.isEmpty() }) return byOtherName(item, results.filter { it.optString("media_type") in kinds }, plain, token)
+        val (kind, place) = theOne(named.mapValues { (_, found) -> found.map { it.optString("release_date", it.optString("first_air_date", "")).take(4).toIntOrNull() } }, yearOf(item), plain, knowsAll = true) ?: return null
+        return named.getValue(kind)[place]
+    }
+
+    /** Add-ons often use the name a film has in another country, or its working title. Sure only when TMDB lists that very name. */
+    private suspend fun byOtherName(item: CatalogItem, results: List<JSONObject>, plain: String, token: String): JSONObject? {
+        val year = yearOf(item)
+        if (' ' !in plain && year == null) return null
+        val meant = results.take(3).filter { found ->
+            val kind = found.optString("media_type")
+            val came = found.optString("release_date", found.optString("first_air_date", "")).take(4).toIntOrNull()
+            if (year != null && came != null && kotlin.math.abs(came - year) > 1) return@filter false
+            // "Epic" for "Epic: Part One" of the same year.
+            if (year != null && came != null && normalize(found.optString("title", found.optString("name", "")).substringBefore(':')) == plain) return@filter true
+            val names = Online.json("$tmdbBase/$kind/${found.optLong("id")}/alternative_titles", token)?.let { it.optJSONArray("titles") ?: it.optJSONArray("results") }
+            names != null && (0 until names.length()).any { normalize(names.optJSONObject(it)?.optString("title").orEmpty()) == plain }
+        }
+        return meant.singleOrNull()
+    }
+
+    /** The kind ("movie" or "tv") and number TMDB has for a title, or null when that is not sure. */
+    internal suspend fun atTmdb(item: CatalogItem, token: String): Pair<String, Long>? {
+        val name = cleanTitleAndYear(item.title).first
+        val plain = normalize(name)
+        if (token.isBlank() || item.isLive || name.length < 2 || plain.isEmpty()) return null
+        val found = tmdbSearchCache.get(cacheKey(item)) ?: findAtTmdb(item, name, plain, token)?.also { tmdbSearchCache.put(cacheKey(item), it) } ?: return null
+        return found.optLong("id").takeIf { it > 0 }?.let { found.optString("media_type", "movie") to it }
+    }
+
     private suspend fun enrichFromTmdbSearch(item: CatalogItem, token: String, pictures: Boolean): CatalogItem {
         if (token.isBlank()) return item
+        if (item.isLive) return item
         val (cleanName, _) = cleanTitleAndYear(item.title)
         if (cleanName.length < 2) return item
         val normTarget = normalize(cleanName)
         if (normTarget.isEmpty()) return item
-        val m = tmdbSearchCache.get(normTarget) ?: run {
-            val encoded = URLEncoder.encode(cleanName, "UTF-8").replace("+", "%20")
-            val results = Online.json("https://api.themoviedb.org/3/search/multi?query=$encoded&include_adult=false", token)
-                ?.optJSONArray("results") ?: return item
-            var best: JSONObject? = null
-            for (i in 0 until results.length()) {
-                val o = results.optJSONObject(i) ?: continue
-                val mt = o.optString("media_type")
-                if (mt != "movie" && mt != "tv") continue
-                val t = o.optString("title", o.optString("name", ""))
-                if (normalize(t) == normTarget) {
-                    best = o
-                    break
-                }
-            }
-            best?.also { tmdbSearchCache.put(normTarget, it) }
-        } ?: return item
+        val m = tmdbSearchCache.get(cacheKey(item)) ?: findAtTmdb(item, cleanName, normTarget, token)?.also { tmdbSearchCache.put(cacheKey(item), it) } ?: return item
         val tmdbId = m.optLong("id", 0L)
         val mediaType = m.optString("media_type", "movie")
         var backdrop = m.optString("backdrop_path").takeIf { it.startsWith("/") }?.let { "https://image.tmdb.org/t/p/w780$it" }
@@ -264,7 +326,7 @@ object CinemetaEnricher {
         if (tmdbId > 0L && (needImages || needDetails)) {
             val detKey = "$mediaType/$tmdbId"
             val det = tmdbDetailCache.get(detKey) ?: run {
-                Online.json("https://api.themoviedb.org/3/$mediaType/$tmdbId?append_to_response=images&include_image_language=en,null", token)
+                Online.json("$tmdbBase/$mediaType/$tmdbId?append_to_response=images&include_image_language=en,null", token)
                     ?.also { tmdbDetailCache.put(detKey, it) }
             }
             if (det != null) {
@@ -387,15 +449,13 @@ object CinemetaEnricher {
     }
 
     private suspend fun lookUp(context: Context, item: CatalogItem, tmdbToken: String, mdblistApiKey: String, pictures: Boolean, now: Boolean): CatalogItem {
+        if (item.isLive) return item
         val base = enrichItem(context, item, now)
         val cachedEntry = readCache(context, cacheKey(item))
         val id = sequenceOf(item.id, item.imdbKey, cachedEntry?.imdbId)
             .filterNotNull().firstOrNull { it.matches(Regex("tt[0-9]+")) }
         val cinemetaDone = if (id != null) {
-            val type = cachedEntry?.type ?: if (item.isSeries) "series" else "movie"
-            val key = "$type/$id"
-            val m = heroCache.get(key) ?: getJson("$BASE/meta/$key.json")?.optJSONObject("meta")
-                ?.also { heroCache.put(key,it) }
+            val m = meta(cachedEntry?.type ?: typesOf(item).first(), id)
             if (m != null) {
                 fun field(vararg keys: String) = keys.map { m.optString(it,"").trim() }
                     .firstOrNull { it.isNotBlank() && it != "null" }.orEmpty()
@@ -443,16 +503,17 @@ object CinemetaEnricher {
     /** Fetches richer Details metadata (cast, director, writer, runtime, synopsis) from Cinemeta when addon meta is sparse. */
     suspend fun enrichFullMeta(context: Context, base: FullMeta): FullMeta {
         val item = base.item
+        if (item.isLive) return base
         return withContext(Dispatchers.IO) {
             val enrichedItem = enrichItem(context, item, now = true)
             val key = cacheKey(item)
             val cached = readCache(context, key)
             val ttId = if (item.id.startsWith("tt")) item.id else cached?.imdbId
-            val metaType = cached?.type ?: if (item.isSeries) "series" else "movie"
+            val metaType = cached?.type ?: typesOf(item).first()
             if (ttId.isNullOrBlank()) {
                 return@withContext base.copy(item = enrichedItem)
             }
-            val json = getJson("$BASE/meta/$metaType/$ttId.json")
+            val json = getJson("$base/meta/$metaType/$ttId.json")
                 ?: return@withContext base.copy(item = enrichedItem)
             val m = json.optJSONObject("meta")
                 ?: return@withContext base.copy(item = enrichedItem)

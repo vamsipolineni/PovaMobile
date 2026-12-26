@@ -11,6 +11,7 @@ import com.pova.ui.data.db.WatchTimeEntity
 import com.pova.ui.data.db.WatchedEntity
 import com.pova.ui.data.db.toEntity
 import com.pova.ui.data.db.toItem
+import com.pova.ui.model.OwnList
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -18,6 +19,12 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
+
+/** What belongs to one person. [titles] are those of each list, by its id. */
+data class OwnLibrary(
+    val saved: List<CatalogItem> = emptyList(), val progress: List<CatalogItem> = emptyList(), val watched: List<String> = emptyList(),
+    val lists: List<OwnList> = emptyList(), val titles: Map<String, List<CatalogItem>> = emptyMap(),
+)
 
 /**
  * Settings live in SharedPreferences; titles, add-ons and watched marks live in Room.
@@ -80,7 +87,7 @@ class PovaStorage(context: Context, private val db: PovaDatabase, scope: Corouti
     }
 
     private fun isLibraryKey(key: String) = key == ADDONS || key == WATCHED || key == WATCH_TIME ||
-        key in setOf("saved_items", "cw_items", "daily_movies", "daily_previous") || key.startsWith("premiere_history_") || key.startsWith("list_")
+        key.substringBefore('@') in setOf("saved_items", "cw_items", "daily_movies", "daily_previous") || key.startsWith("premiere_history_") || key.startsWith("list_")
 
     private fun addonRows(list: List<InstalledAddon>) =
         list.mapIndexed { i, addon -> AddonEntity(addon.manifestUrl, i, encodeAddons(listOf(addon)).getJSONObject(0).toString()) }
@@ -124,6 +131,84 @@ class PovaStorage(context: Context, private val db: PovaDatabase, scope: Corouti
         watched = snapshot
         writes.trySend { library.replaceWatched(watchedRows(snapshot)) }
     }
+
+    // Every profile has a library of its own. One of them keeps the names from before that was so: accounts and backups made then still fit.
+
+    /** The profile whose library has the plain names. */
+    var owner: String
+        get() = getString(OWNER, "")
+        set(value) = saveString(OWNER, value)
+
+    /** Where [person] keeps [key]. */
+    fun ownKey(key: String, person: String) = if (person == owner || owner.isEmpty()) key else "$key@$person"
+
+    /** Who used pova last, for the widget and the shortcuts. */
+    var lastPerson: String
+        get() = getString("last_profile", "").ifEmpty { owner }
+        set(value) = saveString("last_profile", value)
+
+    fun libraryOf(person: String): OwnLibrary {
+        val lists = runCatching {
+            val rows = JSONArray(getString(ownKey(LISTS, person), "[]"))
+            List(rows.length()) { rows.getJSONObject(it) }.map { OwnList(it.getString("id"), it.getString("name")) }
+        }.getOrDefault(emptyList())
+        return OwnLibrary(
+            loadCatalogItems(ownKey(SAVED, person)), loadCatalogItems(ownKey(PROGRESS, person)).filterNot { it.isLive },
+            ownKey(WATCHED, person).let { key -> if (key == WATCHED) watched else getString(key, "").lines().filter { it.isNotBlank() } },
+            lists, lists.associate { it.id to loadCatalogItems("list_" + it.id) },
+        )
+    }
+
+    /** Writes only what is different now. */
+    fun saveLibrary(person: String, now: OwnLibrary) {
+        val before = libraryOf(person)
+        if (now.saved != before.saved) saveCatalogItems(ownKey(SAVED, person), now.saved)
+        if (now.progress != before.progress) saveCatalogItems(ownKey(PROGRESS, person), now.progress)
+        if (now.watched != before.watched) saveWatched(now.watched, person)
+        (before.lists.map { it.id } - now.lists.map { it.id }.toSet()).forEach { saveCatalogItems("list_$it", emptyList()) }
+        now.lists.forEach { list ->
+            val titles = now.titles[list.id].orEmpty()
+            if (titles != before.titles[list.id].orEmpty()) saveCatalogItems("list_" + list.id, titles)
+        }
+        if (now.lists != before.lists) saveLists(now.lists, person)
+    }
+
+    fun saveLists(lists: List<OwnList>, person: String) =
+        saveString(ownKey(LISTS, person), JSONArray(lists.map { JSONObject().put("id", it.id).put("name", it.name) }).toString())
+
+    fun saveWatched(keys: List<String>, person: String) =
+        ownKey(WATCHED, person).let { key -> if (key == WATCHED) saveWatched(keys) else saveString(key, keys.distinct().joinToString("\n")) }
+
+    /** For people who had one library together: everybody goes on with all of it, and nobody misses anything. */
+    fun shareLibrary(person: String) {
+        if (person == owner || libraryOf(person) != OwnLibrary()) return
+        val all = libraryOf(owner)
+        fun named(id: String) = id + "_" + person
+        saveLibrary(person, all.copy(lists = all.lists.map { it.copy(id = named(it.id)) }, titles = all.titles.mapKeys { named(it.key) }))
+    }
+
+    /** [person] gets the plain names, with the library they have. What had those names is gone after this. */
+    fun passNames(person: String) {
+        val kept = libraryOf(person)
+        val recent = getString(ownKey(RECENT, person), "")
+        saveLibrary(person, OwnLibrary())
+        saveString(ownKey(RECENT, person), "")
+        owner = person
+        saveLibrary(person, kept)
+        saveString(RECENT, recent)
+    }
+
+    /** When a profile is deleted. [next] is somebody who stays. */
+    fun forgetLibrary(person: String, next: String) {
+        saveLibrary(person, OwnLibrary())
+        saveString(ownKey(RECENT, person), "")
+        saveCatalogItems("premiere_history_$person", emptyList())
+        if (person == owner) passNames(next)
+    }
+
+    /** Shows and films that anybody here saved. */
+    fun savedByAnyone(): List<CatalogItem> = (listOf(owner) + loadProfiles().map { it.first }).distinct()
+        .flatMap { loadCatalogItems(ownKey(SAVED, it)) }.distinctBy { it.type to it.id }
 
     /** Home rows from the last visit, keyed by add-on base URL and row key. */
     suspend fun loadCachedRows(): Map<Pair<String, String>, CatalogRow> =
@@ -395,6 +480,8 @@ class PovaStorage(context: Context, private val db: PovaDatabase, scope: Corouti
         if (root.optString("app") != "pova") return -1
         val prefsObj = root.optJSONObject("prefs") ?: return -1
         val editor = prefs.edit()
+        // From before every profile had its own library: it is for all of them.
+        if (!prefsObj.has(OWNER)) editor.remove(OWNER)
         var count = 0
         val keys = prefsObj.keys()
         while (keys.hasNext()) {
@@ -434,6 +521,11 @@ class PovaStorage(context: Context, private val db: PovaDatabase, scope: Corouti
         private const val ADDONS = "addons_json"
         private const val WATCHED = "watched_keys"
         private const val WATCH_TIME = "watch_time"
+        private const val OWNER = "library_owner"
+        const val SAVED = "saved_items"
+        const val PROGRESS = "cw_items"
+        const val LISTS = "own_lists"
+        const val RECENT = "recent_searches"
 
         fun isNetworkAvailable(context: Context): Boolean {
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false

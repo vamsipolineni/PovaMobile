@@ -17,16 +17,30 @@ data class WatchOffers(val stream: List<String>, val free: List<String>, val ren
 }
 
 /** What TMDB adds to the page of one title. */
-data class TitleExtras(val similar: List<CatalogItem> = emptyList(), val series: FilmSeries? = null, val offers: WatchOffers? = null)
+data class TitleExtras(
+    val similar: List<CatalogItem> = emptyList(), val series: FilmSeries? = null, val offers: WatchOffers? = null,
+    /** TMDB has this title. */
+    val isKnown: Boolean = false,
+    /** It has the title, but no service in the country does. */
+    val isNowhere: Boolean = false,
+)
 
 /** Picture and story of one episode. */
 data class EpisodeStill(val picture: String?, val story: String)
 
 /** The most popular titles on one streaming service. */
-data class ServiceChart(val id: Int, val name: String, val titles: List<CatalogItem>)
+data class ServiceChart(val id: Int, val name: String, val titles: List<CatalogItem>, val country: String = "")
+
+/** A streaming service, and the country its chart comes from. [isUsual] ones are shown until somebody chooses. */
+data class StreamingService(val id: Int, val name: String, val country: String, val isUsual: Boolean = false)
+
+/** What the Daily Top 10 is made of. No [country] means the whole world. */
+data class TopTen(val kind: Kind = Kind.MOVIES, val week: Boolean = false, val country: String = "") {
+    enum class Kind(val label: String) { MOVIES("Movies"), SERIES("Series"), BOTH("Both") }
+}
 
 /** Asks TMDB, with the token the user entered in Extras. Every answer is kept on the phone by [Online]. */
-class Tmdb(private val token: String, private val base: String = "https://api.themoviedb.org/3") {
+class Tmdb(private val token: String, private val base: String = CinemetaEnricher.tmdbBase) {
     private suspend fun get(path: String, keep: Int = Online.DAY): JSONObject? = if (token.isBlank()) null else Online.json("$base/$path", token, keep)
 
     private fun kind(series: Boolean) = if (series) "tv" else "movie"
@@ -54,24 +68,51 @@ class Tmdb(private val token: String, private val base: String = "https://api.th
         return if (imdb != null && imdb.matches(IMDB)) item.copy(id = imdb, imdbKey = imdb) else item
     }
 
-    private suspend fun numberOf(item: CatalogItem): Long? {
-        if (item.id.startsWith(MARK)) return item.id.removePrefix(MARK).toLongOrNull()
+    /**
+     * "movie" or "tv", and the number there. Add-ons call shows "anime", "show" or "other", so where TMDB knows better, that counts.
+     * Null when it is not sure which title is meant.
+     */
+    private suspend fun placeOf(item: CatalogItem): Pair<String, Long>? {
+        val kind = kind(item.isShow)
+        if (item.id.startsWith(MARK)) return item.id.removePrefix(MARK).toLongOrNull()?.let { kind to it }
         val imdb = listOfNotNull(item.imdbKey, item.id).firstOrNull { it.matches(IMDB) }
-        if (imdb != null) get("find/$imdb?external_source=imdb_id", 30 * Online.DAY)
-            ?.optJSONArray("${kind(item.isSeries)}_results").objects().firstOrNull()?.let { return it.optLong("id") }
-        val words = URLEncoder.encode(item.title, "UTF-8")
-        val year = item.year.take(4).takeIf { it.length == 4 } ?: return null
-        val named = if (item.isSeries) "name" else "title"
-        return get("search/${kind(item.isSeries)}?query=$words&${if (item.isSeries) "first_air_date_year" else "year"}=$year", 7 * Online.DAY)
-            ?.optJSONArray("results").objects().firstOrNull { it.optString(named).equals(item.title, true) }?.optLong("id")
+        if (imdb != null) get("find/$imdb?external_source=imdb_id", 30 * Online.DAY)?.let { found ->
+            for (each in listOf(kind, kind(!item.isShow))) found.optJSONArray("${each}_results").objects().firstOrNull()?.let { return each to it.optLong("id") }
+        }
+        val year = item.year.take(4).takeIf { it.length == 4 }
+        if (year != null) {
+            val words = URLEncoder.encode(item.title, "UTF-8")
+            get("search/$kind?query=$words&${if (item.isShow) "first_air_date_year" else "year"}=$year", 7 * Online.DAY)?.optJSONArray("results").objects()
+                .firstOrNull { it.optString(if (item.isShow) "name" else "title").equals(item.title, true) }?.let { return kind to it.optLong("id") }
+        }
+        return CinemetaEnricher.atTmdb(item, token)
+    }
+
+    /** A wide picture without letters on it, and logos: English ones first, then those in the title's own language. */
+    suspend fun art(item: CatalogItem): TitleArt {
+        if (token.isBlank() || item.isLive) return TitleArt()
+        val (kind, number) = placeOf(item) ?: return TitleArt()
+        val found = get("$kind/$number?append_to_response=images&include_image_language=$ART_LANGUAGES") ?: return TitleArt()
+        val own = found.optString("original_language")
+        val images = found.optJSONObject("images") ?: return TitleArt()
+        fun language(picture: JSONObject) = if (picture.isNull("iso_639_1")) "" else picture.optString("iso_639_1")
+        fun best(field: String) = images.optJSONArray(field).objects().filter { it.optString("file_path").startsWith("/") }.sortedByDescending { it.optDouble("vote_average", 0.0) }
+        val wide = best("backdrops").firstOrNull { language(it).isEmpty() }
+        val logos = best("logos").filterNot { it.optString("file_path").endsWith(".svg", true) }
+        val ordered = listOf("en", own, "").distinct().mapNotNull { wanted -> logos.firstOrNull { language(it) == wanted } }
+        return TitleArt(
+            wide?.let { "https://image.tmdb.org/t/p/w1280${it.optString("file_path")}" },
+            ordered.map { "https://image.tmdb.org/t/p/w500${it.optString("file_path")}" },
+        )
     }
 
     /** Similar titles, the other films of the series and where to watch, mostly from one answer. */
     suspend fun extras(item: CatalogItem, similar: Boolean, series: Boolean, country: String?): TitleExtras {
         if (!similar && !series && country == null) return TitleExtras()
-        val number = numberOf(item) ?: return TitleExtras()
-        val page = get("${kind(item.isSeries)}/$number?append_to_response=recommendations,similar,watch/providers") ?: return TitleExtras()
-        fun titles(field: String) = page.optJSONObject(field)?.optJSONArray("results").objects().mapNotNull { title(it, item.isSeries) }
+        val (kind, number) = placeOf(item) ?: return TitleExtras()
+        val show = kind == "tv"
+        val page = get("$kind/$number?append_to_response=recommendations,similar,watch/providers") ?: return TitleExtras()
+        fun titles(field: String) = page.optJSONObject(field)?.optJSONArray("results").objects().mapNotNull { title(it, show) }
         val alike = if (!similar) emptyList() else titles("recommendations").ifEmpty { titles("similar") }.filter { it.posterUrl != null }.distinctBy { it.id }.take(15)
         val belongs = page.optJSONObject("belongs_to_collection")?.optLong("id")?.takeIf { series && it != 0L }
         val films = belongs?.let { id -> get("collection/$id", 7 * Online.DAY) }?.let { found ->
@@ -80,17 +121,18 @@ class Tmdb(private val token: String, private val base: String = "https://api.th
                 .map { if (it.id == "$MARK$number") it.copy(id = item.id, imdbKey = item.imdbKey) else it }
             if (parts.size < 2) null else FilmSeries(found.optString("name"), parts)
         }
-        val offers = country?.let { page.optJSONObject("watch/providers")?.optJSONObject("results")?.optJSONObject(it) }?.let { here ->
+        val everywhere = page.optJSONObject("watch/providers")?.optJSONObject("results")
+        val offers = country?.let { everywhere?.optJSONObject(it) }?.let { here ->
             fun names(field: String) = here.optJSONArray(field).objects().sortedBy { it.optInt("display_priority", 999) }
                 .map { serviceName(it.optString("provider_name")) }.filter { it.isNotBlank() }.distinct()
             WatchOffers(names("flatrate"), (names("free") + names("ads")).distinct(), names("rent"), names("buy")).takeIf { !it.isEmpty }
         }
-        return TitleExtras(alike, films, offers)
+        return TitleExtras(alike, films, offers, isKnown = true, isNowhere = country != null && everywhere != null && offers == null)
     }
 
     /** By episode number. */
     suspend fun season(item: CatalogItem, season: Int): Map<Int, EpisodeStill> {
-        val number = numberOf(item) ?: return emptyMap()
+        val number = placeOf(item)?.takeIf { it.first == "tv" }?.second ?: return emptyMap()
         return get("tv/$number/season/$season")?.optJSONArray("episodes").objects().associate { found ->
             found.optInt("episode_number") to EpisodeStill(
                 found.optString("still_path").takeIf { it.startsWith("/") }?.let { "https://image.tmdb.org/t/p/w300$it" }, found.optString("overview"),
@@ -98,29 +140,49 @@ class Tmdb(private val token: String, private val base: String = "https://api.th
         }
     }
 
-    /** Today's ten most popular films. One that add-ons cannot find is left out, and the next one moves up. */
-    suspend fun daily(): List<CatalogItem> = coroutineScope {
-        val films = get("trending/movie/day", 3 * Online.HOUR)?.optJSONArray("results").objects().mapNotNull { title(it, false) }.distinctBy { it.id }
-        films.take(16).map { async { withImdb(it) } }.awaitAll().filter { it.imdbKey != null }.take(10)
+    private suspend fun popular(path: String, series: Boolean): List<Pair<CatalogItem, Double>> = get(path, 3 * Online.HOUR)?.optJSONArray("results").objects()
+        .mapNotNull { found -> title(found, series)?.let { it to found.optDouble("popularity", 0.0) } }
+
+    /** The ten most popular titles. One that add-ons cannot find is left out, and the next one moves up. */
+    suspend fun daily(chart: TopTen = TopTen()): List<CatalogItem> = coroutineScope {
+        val kinds = when (chart.kind) { TopTen.Kind.MOVIES -> listOf(false); TopTen.Kind.SERIES -> listOf(true); TopTen.Kind.BOTH -> listOf(false, true) }
+        val found = kinds.map { series ->
+            // Trends are only known for the whole world. For a country these are its own films and series, by how popular they are now.
+            async { popular(if (chart.country.isEmpty()) "trending/${kind(series)}/${if (chart.week) "week" else "day"}" else "discover/${kind(series)}?with_origin_country=${chart.country}&sort_by=popularity.desc", series) }
+        }.awaitAll()
+        val titles = (if (found.size == 1) found[0] else found.flatten().sortedByDescending { it.second }).map { it.first }.distinctBy { it.type to it.id }
+        titles.take(16).map { async { withImdb(it) } }.awaitAll().filter { it.imdbKey != null }.take(10)
     }
 
-    /** What is popular on each streaming service of a country, the most used services first. */
-    suspend fun streaming(country: String, most: Int = 8): List<ServiceChart> = coroutineScope {
-        val known = get("watch/providers/movie?watch_region=$country", 7 * Online.DAY)?.optJSONArray("results").objects()
-            .mapNotNull { found ->
-                val name = found.optString("provider_name")
-                if (SOLD_INSIDE.containsMatchIn(name)) return@mapNotNull null
-                val place = found.optJSONObject("display_priorities")?.optInt(country, 999) ?: found.optInt("display_priority", 999)
-                Triple(found.optInt("provider_id"), serviceName(name), place)
-            }
-            .filter { it.second in SUBSCRIPTIONS }.sortedBy { it.third }.distinctBy { it.second }.take(most)
-        known.map { (id, name, _) ->
+    private suspend fun servicesIn(country: String): List<StreamingService> = get("watch/providers/movie?watch_region=$country", 7 * Online.DAY)?.optJSONArray("results").objects()
+        .mapNotNull { found ->
+            val name = found.optString("provider_name")
+            val id = found.optInt("provider_id")
+            // The shop of Apple had the name that its service has now.
+            if (SOLD_INSIDE.containsMatchIn(name) || id == APPLE_SHOP) return@mapNotNull null
+            StreamingService(id, serviceName(name), country) to (found.optJSONObject("display_priorities")?.optInt(country, 999) ?: found.optInt("display_priority", 999))
+        }
+        .filter { it.first.name in SUBSCRIPTIONS }.sortedBy { it.second }.map { it.first }.distinctBy { it.name }
+
+    /** What one can choose from: the services of a country, the most used first, and then large ones that are only elsewhere. */
+    suspend fun services(country: String): List<StreamingService> = coroutineScope {
+        val abroad = async { if (country == ELSEWHERE) emptyList() else servicesIn(ELSEWHERE) }
+        val here = servicesIn(country)
+        if (here.isEmpty()) return@coroutineScope emptyList()
+        here.mapIndexed { place, service -> service.copy(isUsual = place < 8) } +
+            abroad.await().filter { service -> service.name in FROM_ELSEWHERE && here.none { it.name == service.name } }
+                .sortedBy { FROM_ELSEWHERE.indexOf(it.name) }.map { it.copy(isUsual = it.name in USUAL_FROM_ELSEWHERE) }
+    }
+
+    /** What is popular on each of these services. */
+    suspend fun streaming(services: List<StreamingService>): List<ServiceChart> = coroutineScope {
+        services.map { service ->
             async {
                 val titles = listOf(false, true).flatMap { series ->
-                    get("discover/${kind(series)}?with_watch_providers=$id&watch_region=$country&with_watch_monetization_types=flatrate&sort_by=popularity.desc")
+                    get("discover/${kind(series)}?with_watch_providers=${service.id}&watch_region=${service.country}&with_watch_monetization_types=flatrate&sort_by=popularity.desc")
                         ?.optJSONArray("results").objects().mapNotNull { found -> title(found, series)?.let { it to found.optDouble("popularity", 0.0) } }
                 }
-                ServiceChart(id, name, titles.filter { it.first.posterUrl != null }.sortedByDescending { it.second }.map { it.first }.distinctBy { it.type to it.id }.take(10))
+                ServiceChart(service.id, service.name, titles.filter { it.first.posterUrl != null }.sortedByDescending { it.second }.map { it.first }.distinctBy { it.type to it.id }.take(10), service.country)
             }
         }.awaitAll().filter { it.titles.size >= 3 }
     }
@@ -129,9 +191,15 @@ class Tmdb(private val token: String, private val base: String = "https://api.th
         /** Starts the id of a title that is only known by its TMDB number. */
         const val MARK = "tmdb:"
         private val IMDB = Regex("tt[0-9]+")
-        private val SOLD_INSIDE = Regex("(?i)channel|with ads|premium")
+        /** "null" is TMDB's word for pictures without letters. */
+        private const val ART_LANGUAGES = "en,null,hi,te,ta,ml,kn,bn,mr,pa,gu,ur,ja,ko,zh,th,id,tr,ar,fa,ru,uk,pl,cs,de,fr,es,pt,it,nl,sv,no,da,fi"
+        private val SOLD_INSIDE = Regex("(?i)channel|with ads")
+        private const val APPLE_SHOP = 2
+        private const val ELSEWHERE = "US"
+        private val FROM_ELSEWHERE = listOf("HBO Max", "Hulu", "Apple TV", "Disney+", "Paramount+", "Peacock")
+        private val USUAL_FROM_ELSEWHERE = setOf("HBO Max", "Hulu", "Apple TV")
         private val SUBSCRIPTIONS = setOf(
-            "Netflix", "Prime Video", "JioHotstar", "Disney+", "Apple TV+", "Max", "Hulu", "Paramount+", "Peacock", "ZEE5", "SonyLIV", "Sun NXT", "aha",
+            "Netflix", "Prime Video", "JioHotstar", "Disney+", "Apple TV", "HBO Max", "Hulu", "Paramount+", "Peacock", "ZEE5", "SonyLIV", "Sun NXT", "aha",
             "Lionsgate Play", "Crunchyroll", "MUBI", "Hoichoi", "ManoramaMAX", "Sky Go", "NOW", "Canal+", "Stan", "Crave", "Viu", "Globoplay", "U-NEXT",
         )
 
@@ -145,8 +213,8 @@ class Tmdb(private val token: String, private val base: String = "https://api.th
                 low.startsWith("amazon prime") || low == "prime video" -> "Prime Video"
                 "hotstar" in low -> "JioHotstar"
                 low.startsWith("disney") -> "Disney+"
-                low == "apple tv+" || low == "apple tv plus" -> "Apple TV+"
-                low == "hbo max" || low == "max" -> "Max"
+                low == "apple tv+" || low == "apple tv plus" || low == "apple tv" -> "Apple TV"
+                low == "hbo max" || low == "max" -> "HBO Max"
                 low.startsWith("paramount") -> "Paramount+"
                 low.startsWith("peacock") -> "Peacock"
                 low == "zee5" -> "ZEE5"
@@ -160,10 +228,13 @@ class Tmdb(private val token: String, private val base: String = "https://api.th
         private val GENRES = mapOf(
             28 to "Action", 12 to "Adventure", 16 to "Animation", 35 to "Comedy", 80 to "Crime", 99 to "Documentary", 18 to "Drama", 10751 to "Family",
             14 to "Fantasy", 36 to "History", 27 to "Horror", 10402 to "Music", 9648 to "Mystery", 10749 to "Romance", 878 to "Sci-Fi", 53 to "Thriller",
-            10752 to "War", 37 to "Western", 10759 to "Action", 10762 to "Kids", 10764 to "Reality", 10765 to "Sci-Fi", 10766 to "Soap", 10768 to "War",
+            10752 to "War", 37 to "Western", 10759 to "Action", 10762 to "Kids", 10763 to "News", 10764 to "Reality", 10767 to "Talk Show", 10765 to "Sci-Fi", 10766 to "Soap", 10768 to "War",
         )
     }
 }
+
+/** Pictures for the page of a title. */
+data class TitleArt(val wide: String? = null, val logos: List<String> = emptyList())
 
 /** The countries JustWatch covers best. The phone's own one is chosen at the start. */
 object WatchCountry {

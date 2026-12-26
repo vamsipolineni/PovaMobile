@@ -1,5 +1,11 @@
 package com.pova.ui.screens
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.pova.ui.components.PictureTile
@@ -87,6 +93,9 @@ internal fun PovaAppState.pickForMe() {
 @Composable
 internal fun HelpMeChoose(state: PovaAppState) {
     val rows = state.catalogRows.toList()
+    val saved = state.savedItems.toList()
+    val watched = state.watchedKeys.toSet()
+    LaunchedEffect(rows, saved, watched) { state.discover.prepareMovieNight(saved + rows.flatMap { it.items }, watched) }
     val pictures = remember(rows) { rows.flatMap { it.items }.mapNotNull { it.backgroundUrl ?: it.posterUrl }.distinct().take(12) }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(PovaSpace.medium)) {
         PictureTile(pictures.getOrNull(2) ?: pictures.firstOrNull(), "Pick for me", "One good idea", Icons.Rounded.Casino, Modifier.weight(1f)) { state.pickForMe() }
@@ -164,9 +173,17 @@ internal fun MovieNightScreen(state: PovaAppState) {
     val candidates = remember(rows, saved) { saved + rows.flatMap { it.items } }
     val watched = state.watchedKeys.toSet()
     LaunchedEffect(model.mood, model.time, candidates) { model.measure(context, candidates, watched) }
-    val found = model.matches(candidates, watched)
+    val fresh = model.fitting(candidates, watched)
+    val grid = rememberLazyGridState()
+    var shown by remember { mutableStateOf(fresh) }
+    // Posters never move under a finger: films that turn up meanwhile come in once the page stands still.
+    LaunchedEffect(fresh) { snapshotFlow { grid.isScrollInProgress }.first { !it }; shown = fresh }
+    val fits = shown.orEmpty()
+    // "0 films" is only true once everything was looked at.
+    val looking = shown == null || fits.isEmpty() && (fresh?.isNotEmpty() == true || model.isMeasuring || state.isLoadingHome)
     LazyVerticalGrid(
         columns = if (isWide) GridCells.Adaptive(138.dp) else GridCells.Fixed(3),
+        state = grid,
         modifier = Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = PovaSpace.page),
         horizontalArrangement = Arrangement.spacedBy(PovaSpace.snug),
         verticalArrangement = Arrangement.spacedBy(PovaSpace.roomy),
@@ -183,23 +200,30 @@ internal fun MovieNightScreen(state: PovaAppState) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(PovaSpace.small), verticalArrangement = Arrangement.spacedBy(PovaSpace.small)) {
                     TimeLeft.entries.forEach { time -> OptPill(time.label, model.time == time) { model.time = time } }
                 }
-                Row(Modifier.fillMaxWidth().padding(top = PovaSpace.tight), verticalAlignment = Alignment.CenterVertically) {
+                // While it looks, the loader stands where the films will be.
+                if (looking) Column(
+                    Modifier.fillMaxWidth().padding(top = 48.dp), Arrangement.spacedBy(PovaSpace.medium), Alignment.CenterHorizontally,
+                ) {
+                    PovaInfinityLoader()
+                    Text("Finding films…", color = c.textMuted, fontSize = PovaTextSize.body, fontWeight = FontWeight.SemiBold)
+                } else Row(Modifier.fillMaxWidth().padding(top = PovaSpace.tight), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        if (found.size == 1) "1 film fits" else "${found.size} films fit",
+                        if (fits.size == 1) "1 film fits" else "${fits.size} films fit",
                         Modifier.weight(1f), color = c.textMuted, fontSize = PovaTextSize.body, fontWeight = FontWeight.SemiBold,
                     )
                     if (model.isMeasuring) PovaInfinityLoader(width = 34.dp, height = 14.dp)
-                    else if (found.size > 1) OptPill("Pick one for me", true) {
+                    else if (fits.size > 1) OptPill("Pick one for me", true) {
+                        val found = fits.map { it.item }
                         model.pickAgain(found, saved.filter { s -> found.any { it.id == s.id } }, state.viewingHistory(), watched)
                         if (model.pick != null) model.showPick = true
                     }
                 }
             }
         }
-        items(found, key = { "${it.type}:${it.id}" }) { item ->
-            PosterTile(state, item, model.lengthOf(item)?.let(::minutesText).orEmpty())
+        items(fits, key = { "${it.item.type}:${it.item.id}" }) { film ->
+            PosterTile(state, film.item, film.minutes?.let(::minutesText).orEmpty())
         }
-        if (found.isEmpty() && !model.isMeasuring) item(span = { GridItemSpan(maxLineSpan) }) {
+        if (fits.isEmpty() && !looking) item(span = { GridItemSpan(maxLineSpan) }) {
             EmptyMessageCard("Nothing fits yet", "Try another mood or more time. Films come from the rows on Home and from your saved titles.", "")
         }
     }

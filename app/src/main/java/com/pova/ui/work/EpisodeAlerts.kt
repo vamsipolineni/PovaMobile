@@ -45,7 +45,7 @@ class EpisodeAlertWorker(context: Context, params: WorkerParameters) : Coroutine
         if (!storage.getBool("episode_alerts", true)) return Result.success()
         val today = LocalDate.now().toString()
         val checked = storage.checkedDays()
-        val shows = storage.loadCatalogItems("saved_items").filter { it.isShow }.take(MOST_SHOWS)
+        val shows = storage.savedByAnyone().filter { it.isShow }.take(MOST_SHOWS)
         val kept = mutableMapOf<String, String>()
         for (show in shows) {
             val key = show.alertKey

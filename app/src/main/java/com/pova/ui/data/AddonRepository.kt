@@ -7,6 +7,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Call
 import okhttp3.Callback
@@ -347,6 +348,8 @@ object AddonRepository {
         }.eachOnce()
     }
 
+    private const val OTHERS_PATIENCE_MS = 1_000L
+
     suspend fun fetchMeta(
         addons: List<InstalledAddon>,
         item: CatalogItem,
@@ -372,7 +375,7 @@ object AddonRepository {
                 )
             }
         }
-        val results = candidates.map { addon ->
+        val asked = candidates.map { addon ->
             async(Dispatchers.IO) {
                 withTimeoutOrNull(8000L) {
                     try {
@@ -496,7 +499,12 @@ object AddonRepository {
                     }
                 }
             }
-        }.awaitAll().filterNotNull()
+        }
+        // The first is the add-on the title came from. Once it knows the title, one slow add-on does not hold up the page.
+        val own = asked.firstOrNull()?.await()
+        if (own != null && (own.item.description.isNotBlank() || own.episodes.isNotEmpty())) withTimeoutOrNull(OTHERS_PATIENCE_MS) { asked.joinAll() } else asked.joinAll()
+        val results = asked.filter { it.isCompleted }.mapNotNull { it.await() }
+        asked.forEach { it.cancel() }
 
         if (results.isEmpty()) {
             return@coroutineScope FullMeta(item = item, cast = emptyList(), episodes = emptyList())
@@ -598,8 +606,8 @@ object AddonRepository {
             imdbKey = m.optString("imdb_id", m.optString("imdbId")).takeIf { it.matches(Regex("tt[0-9]+")) },
             title = title,
             posterUrl = m.optString("poster").takeIf { it.startsWith("http") },
-            backgroundUrl = m.optString("background").takeIf { it.startsWith("http") }
-                ?: m.optString("poster").takeIf { it.startsWith("http") },
+            // Without one it stays empty. A poster has the name printed on it, and the page of a title must know the difference.
+            backgroundUrl = m.optString("background").takeIf { it.startsWith("http") },
             logoUrl = m.optString("logo").takeIf { it.startsWith("http") }
                 ?: if (id.startsWith("tt")) "https://images.metahub.space/logo/medium/$id/img" else null,
             posterShape = m.optString("posterShape", "poster").lowercase().ifBlank { "poster" },

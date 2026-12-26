@@ -56,7 +56,7 @@ suspend fun refreshHomeScreenLinks(context: Context) {
 
 internal fun started(storage: PovaStorage): List<CatalogItem> {
     val enabled = storage.loadAddons().filter { it.enabled }.map { it.baseUrl }.toSet()
-    return storage.loadCatalogItems("cw_items").filter { !it.isLive }.filter { it.addonBaseUrl.isBlank() || it.addonBaseUrl in enabled }
+    return storage.libraryOf(storage.lastPerson).progress.filter { it.addonBaseUrl.isBlank() || it.addonBaseUrl in enabled }
 }
 
 private suspend fun updateWidgets(context: Context, storage: PovaStorage) {

@@ -1,5 +1,8 @@
 package com.pova.ui.screens
 
+import androidx.compose.foundation.layout.wrapContentHeight
+import com.pova.ui.components.takesLong
+import com.pova.ui.components.GonePictures
 import android.text.format.DateFormat
 import android.view.KeyEvent
 import androidx.compose.animation.core.Animatable
@@ -471,7 +474,7 @@ private fun HeroArtwork(item: CatalogItem, ambient: Color, alignment: Alignment)
     val backdrops = remember(item.id, item.imdbKey, item.backgroundUrl, item.posterUrl) {
         (item.heroArt("background") + listOfNotNull(item.posterUrl?.takeIf { it.isNotBlank() })).distinct()
     }
-    var artIndex by remember(item.id, backdrops) { mutableIntStateOf(0) }
+    var artIndex by remember(item.id, backdrops) { mutableIntStateOf(GonePictures.next(backdrops)) }
     val backdrop = backdrops.getOrNull(artIndex) ?: item.posterUrl
     AsyncImage(
         model = remember(backdrop) { ImageRequest.Builder(context).data(backdrop).crossfade(260).build() },
@@ -479,7 +482,7 @@ private fun HeroArtwork(item: CatalogItem, ambient: Color, alignment: Alignment)
         contentScale = ContentScale.Crop,
         alignment = alignment,
         modifier = Modifier.fillMaxSize().background(lerp(Color.Black, ambient, .18f)),
-        onError = { if (artIndex < backdrops.lastIndex) artIndex++ },
+        onError = { GonePictures.note(backdrop, it.result.throwable); if (artIndex < backdrops.lastIndex) artIndex = GonePictures.next(backdrops, artIndex + 1) },
     )
 }
 
@@ -521,14 +524,23 @@ private fun play(state: PovaAppState, item: CatalogItem) {
 private fun HeroWords(state: PovaAppState, item: CatalogItem, accent: Color, size: TextUnit, logoHeight: Dp, story: Boolean, centred: Boolean = false) {
     val started = state.started(item)
     val logos = remember(item) { item.heroArt("logo") }
-    var logoIndex by remember(item.id, logos) { mutableIntStateOf(0) }
+    var logoIndex by remember(item.id, logos) { mutableIntStateOf(GonePictures.next(logos)) }
+    var loaded by remember(item.id) { mutableStateOf<String?>(null) }
     val logo = logos.getOrNull(logoIndex)
-    if (logo != null) AsyncImage(
-        model = logo, contentDescription = item.title, contentScale = ContentScale.Fit,
-        alignment = if (centred) Alignment.Center else Alignment.CenterStart,
-        onError = { logoIndex++ },
-        modifier = Modifier.fillMaxWidth(if (centred) .78f else .9f).height(if (started == null) logoHeight else logoHeight * 0.7f),
-    ) else SerifName(item.title, size = size, lines = if (started != null && !centred) 1 else 2, align = if (centred) TextAlign.Center else null)
+    val name = @Composable { place: Modifier -> SerifName(item.title, place, size = size, lines = if (started != null && !centred) 1 else 2, align = if (centred) TextAlign.Center else null) }
+    if (logo != null) Box(
+        Modifier.fillMaxWidth(if (centred) .78f else .9f).height(if (started == null) logoHeight else logoHeight * 0.7f), if (centred) Alignment.Center else Alignment.CenterStart,
+    ) {
+        // The name stands in for a logo that takes its time.
+        if (loaded != logo && takesLong(logo)) name(Modifier.wrapContentHeight(unbounded = true))
+        AsyncImage(
+            model = logo, contentDescription = item.title, contentScale = ContentScale.Fit,
+            alignment = if (centred) Alignment.Center else Alignment.CenterStart,
+            onSuccess = { loaded = logo },
+            onError = { GonePictures.note(logo, it.result.throwable); logoIndex = GonePictures.next(logos, logoIndex + 1) },
+            modifier = Modifier.fillMaxSize(),
+        )
+    } else name(Modifier)
 
     val imdb = (item.imdbKey?.takeIf { it.isNotBlank() } ?: item.id).takeIf { it.matches(Regex("tt[0-9]+")) }
     val wantsMdb = state.mdblistMasterEnabled && state.mdblistApiKey.isNotBlank() && state.mdblistImdbEnabled

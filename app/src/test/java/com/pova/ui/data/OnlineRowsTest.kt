@@ -7,6 +7,7 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -43,6 +44,18 @@ class OnlineRowsTest {
     private fun show(id: Int, name: String, popularity: Double) =
         """{"id":$id,"name":"$name","poster_path":"/p$id.jpg","first_air_date":"2022-02-02","genre_ids":[80],"popularity":$popularity}"""
 
+    @Test fun artHasNoLettersAndLogosComeInOrder() = runBlocking {
+        answers["find/tt1"] = """{"movie_results":[{"id":20}],"tv_results":[]}"""
+        answers["movie/20?"] = """{"id":20,"original_language":"te","images":{
+            "backdrops":[{"file_path":"/named.jpg","iso_639_1":"en","vote_average":9.0},{"file_path":"/plain.jpg","iso_639_1":null,"vote_average":5.0}],
+            "logos":[{"file_path":"/fr.png","iso_639_1":"fr","vote_average":9.0},{"file_path":"/te.png","iso_639_1":"te","vote_average":2.0},{"file_path":"/en.svg","iso_639_1":"en","vote_average":9.0},{"file_path":"/en.png","iso_639_1":"en","vote_average":1.0}]}}"""
+        val art = tmdb.art(film)
+        assertTrue(art.wide!!.endsWith("/plain.jpg"))
+        assertEquals(listOf("en.png", "te.png"), art.logos.map { it.substringAfterLast('/') })
+        assertEquals("Without a key nothing is asked", TitleArt(), Tmdb("", base).art(film))
+        assertEquals("A channel is no film", TitleArt(), tmdb.art(film.copy(type = "tv")))
+    }
+
     @Test fun onePageGivesSimilarTitlesTheSeriesAndWhereToWatch() = runBlocking {
         answers["find/tt1"] = """{"movie_results":[{"id":20}],"tv_results":[]}"""
         answers["movie/20?"] = """{"id":20,"belongs_to_collection":{"id":7,"name":"Harbour Collection"},"recommendations":{"results":[${movie(31, "Alike")}]},"similar":{"results":[]},
@@ -56,6 +69,21 @@ class OnlineRowsTest {
         assertEquals(listOf("Shop"), found.offers!!.buy)
         assertNull("Nothing for another country", tmdb.extras(film, true, true, "FR").offers)
         assertEquals("Switched off means not asked", 0, asked.size.let { before -> tmdb.extras(film, false, false, null); asked.size - before })
+    }
+
+    /** Add-ons call shows many things. TMDB was asked about a film with the number of the show, which is another title or none. */
+    @Test fun whereToWatchFindsShowsUnderEveryName() = runBlocking {
+        answers["find/tt1"] = """{"movie_results":[],"tv_results":[{"id":60}]}"""
+        answers["movie/60?"] = """{"watch/providers":{"results":{"IN":{"flatrate":[{"provider_name":"Wrong"}]}}}}"""
+        answers["tv/60?"] = """{"recommendations":{"results":[${show(61, "Alike", 1.0)}]},"watch/providers":{"results":{"IN":{"flatrate":[{"provider_name":"Crunchyroll"}]}}}}"""
+        for (type in listOf("series", "anime", "show", "other", "movie")) {
+            val found = tmdb.extras(film.copy(type = type), true, true, "IN")
+            assertEquals(type, listOf("Crunchyroll"), found.offers?.stream)
+            assertEquals(type, listOf("Alike" to "series"), found.similar.map { it.title to it.type })
+        }
+        val abroad = tmdb.extras(film.copy(type = "anime"), true, true, "FR")
+        assertTrue("known, but not there", abroad.isKnown && abroad.isNowhere)
+        assertFalse("not found is something else", tmdb.extras(film.copy(id = "x", year = ""), true, true, "IN").run { isKnown || isNowhere })
     }
 
     @Test fun oneFilmWithoutAnImdbNumberDoesNotEmptyTheDailyChart() = runBlocking {
@@ -73,11 +101,37 @@ class OnlineRowsTest {
         answers["discover/movie?with_watch_providers=8"] = """{"results":[${movie(1, "Calm", popularity = 5.0)},${movie(2, "Quiet", popularity = 1.0)}]}"""
         answers["discover/tv?with_watch_providers=8"] = """{"results":[${show(3, "Loud", 9.0)}]}"""
         answers["discover/movie?with_watch_providers=119"] = """{"results":[${movie(4, "Alone")}]}"""
-        val charts = tmdb.streaming("IN")
+        val charts = tmdb.streaming(tmdb.services("IN"))
         assertEquals("One with too few titles is left out", listOf("Netflix"), charts.map { it.name })
         assertEquals(listOf("Loud", "Calm", "Quiet"), charts[0].titles.map { it.title })
         assertEquals("series", charts[0].titles[0].type)
         assertTrue(asked.any { "watch_region=IN" in it && "discover" in it })
+    }
+
+    @Test fun servicesFromElsewhereCanBeChosenToo() = runBlocking {
+        answers["watch/providers/movie?watch_region=IN"] = """{"results":[{"provider_id":8,"provider_name":"Netflix","display_priorities":{"IN":1}},{"provider_id":2,"provider_name":"Apple TV","display_priorities":{"IN":2}},
+            {"provider_id":350,"provider_name":"Apple TV+","display_priorities":{"IN":3}},{"provider_id":232,"provider_name":"Zee5","display_priorities":{"IN":4}}]}"""
+        answers["watch/providers/movie?watch_region=US"] = """{"results":[{"provider_id":8,"provider_name":"Netflix","display_priorities":{"US":1}},{"provider_id":15,"provider_name":"Hulu","display_priorities":{"US":2}},
+            {"provider_id":1899,"provider_name":"HBO Max","display_priorities":{"US":3}},{"provider_id":1825,"provider_name":"HBO Max Amazon Channel","display_priorities":{"US":0}},{"provider_id":386,"provider_name":"Peacock Premium","display_priorities":{"US":5}}]}"""
+        val all = tmdb.services("IN")
+        assertEquals(listOf("Netflix" to "IN", "Apple TV" to "IN", "ZEE5" to "IN", "HBO Max" to "US", "Hulu" to "US", "Peacock" to "US"), all.map { it.name to it.country })
+        assertEquals("the service, not the shop or a channel", listOf(350, 1899), all.filter { it.name == "Apple TV" || it.name == "HBO Max" }.map { it.id })
+        assertEquals("only Peacock waits to be chosen", listOf("Peacock"), all.filterNot { it.isUsual }.map { it.name })
+        assertTrue("nothing from elsewhere there", tmdb.services("US").all { it.country == "US" })
+        answers["discover/movie?with_watch_providers=1899&watch_region=US"] = """{"results":[${movie(1, "One")},${movie(2, "Two")},${movie(3, "Three")}]}"""
+        assertEquals(listOf("HBO Max" to "US"), tmdb.streaming(all.filter { it.name == "HBO Max" }).map { it.name to it.country })
+    }
+
+    @Test fun theTopTenShowsWhatWasChosen() = runBlocking {
+        answers["trending/movie/day"] = """{"results":[${movie(1, "Film", popularity = 5.0)}]}"""
+        answers["trending/tv/day"] = """{"results":[${show(2, "Show", 9.0)}]}"""
+        answers["trending/tv/week"] = """{"results":[${show(3, "Weekly", 9.0)}]}"""
+        answers["discover/movie?with_origin_country=IN"] = """{"results":[${movie(4, "Local")}]}"""
+        for (i in listOf("movie/1", "tv/2", "tv/3", "movie/4")) answers["$i/external_ids"] = """{"imdb_id":"tt9${i.substringAfter('/')}"}"""
+        assertEquals(listOf("Film"), tmdb.daily().map { it.title })
+        assertEquals("the most popular first", listOf("Show" to "series", "Film" to "movie"), tmdb.daily(TopTen(TopTen.Kind.BOTH)).map { it.title to it.type })
+        assertEquals(listOf("Weekly"), tmdb.daily(TopTen(TopTen.Kind.SERIES, week = true)).map { it.title })
+        assertEquals(listOf("Local"), tmdb.daily(TopTen(country = "IN")).map { it.title })
     }
 
     @Test fun aTitleFromTmdbGetsTheNumberThatAddonsKnow() = runBlocking {

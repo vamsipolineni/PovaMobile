@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.selection.toggleable
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Celebration
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Extension
@@ -105,6 +107,7 @@ import com.pova.ui.model.HeroStyle
 import com.pova.ui.model.RowStyle
 import com.pova.ui.model.PosterSize
 import com.pova.ui.model.PovaAppState
+import com.pova.ui.model.TopTenLook
 import com.pova.ui.theme.LocalPovaColors
 import com.pova.ui.theme.PovaMotion
 import com.pova.ui.theme.PovaSpace
@@ -117,6 +120,7 @@ import kotlinx.coroutines.launch
 internal fun settingsParent(route: String?): String? = when {
     route == "subtitles" -> "playback"
     route == "hero" -> "layout"
+    route == "top10" || route == "services" -> "extras"
     route == "extras" || route == "live" || route?.startsWith("addon:") == true -> "discovery"
     route?.startsWith("licence:") == true -> "licences"
     else -> null
@@ -249,11 +253,44 @@ private fun SettingsHome(state: PovaAppState) {
                     }
                 },
                 { GlassRow("Backup & Restore", "Settings and library", Icons.Rounded.Backup, open("backup")) },
+                { ClearCacheRow(state) },
                 { GlassRow("Licences", "TMDB and open source", Icons.Rounded.Description, open("licences")) },
             )
         }
         item { Maker() }
     }
+}
+
+/** Shows how much is kept, and gives the space back. */
+@Composable
+private fun ClearCacheRow(state: PovaAppState) {
+    val context = LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
+    var size by remember { mutableStateOf<Long?>(null) }
+    var asking by remember { mutableStateOf(false) }
+    var working by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { size = com.pova.ui.data.PhoneCache.size(context) }
+    GlassRow("Clear cache", size?.let { "Using ${com.pova.ui.data.PhoneCache.label(it)}" } ?: "Pictures and logos", Icons.Rounded.CleaningServices) {
+        PovaButton(if (working) "Clearing…" else "Clear", main = false) { if (!working) asking = true }
+    }
+    if (asking) com.pova.ui.components.GlassQuestion(
+        "Clear cache?",
+        "Pictures and logos load again the next time you see them. Your add-ons, library, progress, settings and downloads stay.",
+        "Clear",
+        {
+            asking = false
+            working = true
+            scope.launch {
+                com.pova.ui.data.PhoneCache.clear(context)
+                state.details.forgetPages()
+                com.pova.ui.components.GonePictures.forget()
+                size = com.pova.ui.data.PhoneCache.size(context)
+                working = false
+                state.toastMessage = "Cache cleared"
+            }
+        },
+        { asking = false }, risky = false,
+    )
 }
 
 private class Tile(val title: String, val note: String, val icon: ImageVector, val onClick: () -> Unit)
@@ -343,6 +380,8 @@ private fun SettingsPage(route: String, state: PovaAppState) {
                         "hero" -> "Hero shows"
                         "discovery" -> "Sources"
                         "extras" -> "Extras"
+                        "top10" -> "Daily Top 10"
+                        "services" -> "Streaming services"
                         "live" -> "Add a playlist"
                         "subtitles" -> "Subtitles"
                         "account" -> "Your profile"
@@ -366,6 +405,8 @@ private fun SettingsPage(route: String, state: PovaAppState) {
             route == "discovery" -> sourcesPage(state)
             route == "live" -> playlistsPage(state)
             route == "extras" -> item { Extras(state) }
+            route == "top10" -> item { TopTenPage(state) }
+            route == "services" -> item { ServicesPage(state) }
             route == "subtitles" -> item { SubtitlePage(state) }
             route == "account" -> item { ProfilePage(state) }
             route == "profiles" -> item { ProfilesPage(state) }
@@ -390,7 +431,7 @@ private fun LazyListScope.layoutPage(state: PovaAppState) {
     item {
         GlassGroup(
             { SwitchRow("Show hero", "Large film cards at the top", state.showHero) { state.showHero = it; state.persistPrefs() } },
-            { SwitchRow("Colour behind Home", "Soft glow from the film picture", state.heroCinematicBg) { state.heroCinematicBg = it; state.persistPrefs() } },
+            { SwitchRow("Cinematic background", "The film picture, softly, behind the top of Home", state.heroCinematicBg) { state.heroCinematicBg = it; state.persistPrefs() } },
             { SwitchRow("Rating on the cards", "IMDb score", state.showHeroRating) { state.showHeroRating = it; state.persistPrefs() } },
             { SwitchRow("Round buttons", "Pill shape for Play and details", state.pillButtons) { state.pillButtons = it; state.persistPrefs() } },
             { SwitchRow("Dots", "Shows which card you are on", state.showDots) { state.showDots = it; state.persistPrefs() } },
@@ -435,6 +476,15 @@ private fun LazyListScope.layoutPage(state: PovaAppState) {
             { SwitchRow("Short row names", "Hides the add-on name", state.cleanRowTitles) { state.cleanRowTitles = it; state.persistPrefs() } },
         )
     }
+    item { GroupTitle("Daily Top 10") }
+    item {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(PovaSpace.snug)) {
+            TopTenLook.entries.forEach { look ->
+                StylePicture(look.label, state.topTenLook == look, Modifier.weight(1f), { state.topTenLook = look; state.persistPrefs() }) { TopTenDrawing(look) }
+            }
+        }
+    }
+    if (state.catalog.extras.token.isBlank() || !state.tmdbDailyChartEnabled) item { SmallNote("This row comes to Home when it is on in Extras.") }
     item { GroupTitle("Menu") }
     item { GlassGroup({ SwitchRow("Names on the menu", "Home, Search, Library, Settings", state.showNavLabels) { state.showNavLabels = it; state.persistPrefs() } }) }
     item {
@@ -473,6 +523,16 @@ private fun StylePicture(name: String, chosen: Boolean, modifier: Modifier, onCl
 @Composable
 private fun SmallScene(id: Int, x: Int, y: Int, width: Int, height: Int, dark: Boolean = false) =
     Scene(id, Modifier.offset(x.dp, y.dp).requiredSize(width.dp, height.dp).alpha(if (dark) 0.5f else 1f).clip(RoundedCornerShape(9.dp)).border(1.dp, cardRim, RoundedCornerShape(9.dp)))
+
+@Composable
+private fun TopTenDrawing(look: TopTenLook) {
+    @Composable
+    fun Number(place: Int, x: Int, y: Int, size: Int) = PlaceNumber(place, Modifier.offset(x.dp, y.dp).wrapContentSize(unbounded = true), with(androidx.compose.ui.platform.LocalDensity.current) { size.dp.toSp() })
+    when (look) {
+        TopTenLook.WIDE -> { SmallScene(R.drawable.scene_harbour, 0, 0, 124, 72); Number(1, -44, 14, 44) }
+        TopTenLook.NUMBERS -> { Number(1, -56, 14, 72); SmallScene(R.drawable.scene_dunes, -25, -4, 48, 72); Number(2, 16, 14, 72); SmallScene(R.drawable.scene_reef, 48, -4, 48, 72) }
+    }
+}
 
 @Composable
 private fun HeroDrawing(style: HeroStyle) {

@@ -11,7 +11,9 @@ import com.pova.ui.data.ListRow
 import com.pova.ui.data.MdbList
 import com.pova.ui.data.PovaStorage
 import com.pova.ui.data.ServiceChart
+import com.pova.ui.data.StreamingService
 import com.pova.ui.data.Tmdb
+import com.pova.ui.data.TopTen
 import java.time.LocalDate
 
 /** The rows of Home that do not come from add-ons: TMDB's charts and lists from MDBList. They are kept while another page is open. */
@@ -29,16 +31,21 @@ class HomeExtras(private val storage: PovaStorage, private val settings: Setting
     val dailyMatches = Later<Map<String, CatalogItem>>(emptyMap())
     val becauseYouWatched = Later<Pair<CatalogItem, List<CatalogItem>>?>(null)
 
+    /** What the chart should be made of, for somebody in [country]. */
+    fun chart(country: String) = TopTen(settings.topTenKind, settings.topTenWeek && !settings.topTenHere, if (settings.topTenHere) country else "")
+    private fun TopTen.key() = if (this == TopTen()) "" else "$kind $week $country"
+
     /** False when TMDB did not answer. */
-    suspend fun refreshDaily(): Boolean {
+    suspend fun refreshDaily(chart: TopTen = TopTen()): Boolean {
         val today = LocalDate.now()
-        if (dailyDate == today.toString() && daily.isNotEmpty()) return true
-        val fresh = Tmdb(token).daily()
+        if (dailyDate == today.toString() && daily.isNotEmpty() && storage.getString("daily_for", "") == chart.key()) return true
+        val fresh = Tmdb(token).daily(chart)
         if (fresh.isEmpty()) return false
         daily = fresh
         dailyDate = today.toString()
         storage.saveCatalogItems("daily_movies", fresh)
         storage.saveString("daily_date", dailyDate)
+        storage.saveString("daily_for", chart.key())
         return true
     }
 
@@ -47,12 +54,30 @@ class HomeExtras(private val storage: PovaStorage, private val settings: Setting
     var streaming by mutableStateOf<List<ServiceChart>>(emptyList())
     private var streamingFor = ""
 
+    /** What one can choose from. Null while nobody asked or answered. */
+    var services by mutableStateOf<List<StreamingService>?>(null)
+        internal set
+    private var servicesFor = ""
+
+    /** False when TMDB did not answer. */
+    suspend fun refreshServices(country: String): Boolean {
+        if (servicesFor == country && services != null) return true
+        if (servicesFor.isNotEmpty() && servicesFor != country) services = null
+        val found = Tmdb(token).services(country).ifEmpty { return false }
+        services = found
+        servicesFor = country
+        return true
+    }
+
     suspend fun refreshStreaming(country: String) {
-        val wanted = "$country ${LocalDate.now()}"
-        if (streamingFor == wanted && streaming.isNotEmpty()) return
+        if (!refreshServices(country)) return
+        val chosen = services.orEmpty().filter(settings::shows)
+        val wanted = "$country ${LocalDate.now()} ${chosen.map { it.name }}"
+        if (streamingFor == wanted) return
         if (!streamingFor.startsWith(country)) streaming = emptyList()
-        val fresh = Tmdb(token).streaming(country)
-        if (fresh.isEmpty()) return
+        else streaming = streaming.filter { shown -> chosen.any { it.name == shown.name } }
+        val fresh = Tmdb(token).streaming(chosen)
+        if (fresh.isEmpty() && chosen.isNotEmpty()) return
         streaming = fresh
         streamingFor = wanted
     }

@@ -231,7 +231,8 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
         var publishedCount = 0
         fun publish(forceFlush: Boolean = false) {
             val now = android.os.SystemClock.elapsedRealtime()
-            if (!forceFlush && publishedCount >= 2 && (now - lastPublishMs) < 450L) return
+            // New rows below a moving finger make the scroll stutter. They come when it rests.
+            if (!forceFlush && publishedCount >= 2 && (homeMoving || (now - lastPublishMs) < 450L)) return
             val rows = keys.mapNotNull { rowCache[it] }.distinctBy { it.key }
             if (rows == catalogRows.toList() && heroItems.isNotEmpty()) return
             lastPublishMs = now
@@ -285,6 +286,7 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
                     }
                 }
             }
+            snapshotFlow { homeMoving }.first { !it }
         } finally {
             if (kotlinx.coroutines.currentCoroutineContext().isActive) {
                 publish(forceFlush = true)
@@ -332,18 +334,60 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
             snapshotFlow { heroHeld || homeHidden }.first { !it }
             Snapshot.withMutableSnapshot {
                 for ((item, enriched) in found) {
-                    enrichedHeroKeys.add(key(item))
+                    if (!unclear(enriched)) enrichedHeroKeys.add(key(item))
                     val place = heroItems.indexOfFirst { it.id == item.id && it.type == item.type && it.addonBaseUrl == item.addonBaseUrl }
                     if (place >= 0 && enriched != heroItems[place]) heroItems[place] = enriched
                 }
             }
         }
+        // Some lists give only a name, and several films can have it. The add-on's own page has the year, so those are looked up once more.
+        val names = waiting.mapTo(HashSet()) { key(it) }
+        val (nowUnclear, laterUnclear) = heroItems.toList().filter { key(it) in names && unclear(it) }.partition { first != null && key(it) == key(first) }
+        for (group in listOf(nowUnclear, laterUnclear)) {
+            if (group.isEmpty()) continue
+            val found = coroutineScope {
+                group.map { item -> async { permits.withPermit { item to askAddon(context, item, activeTmdbToken, activeMdbKey) } } }.awaitAll()
+            }
+            snapshotFlow { heroHeld || homeHidden }.first { !it }
+            Snapshot.withMutableSnapshot {
+                for ((item, clear) in found) {
+                    enrichedHeroKeys.add(key(item))
+                    val place = heroItems.indexOfFirst { key(it) == key(item) }
+                    if (place >= 0 && clear != heroItems[place]) heroItems[place] = clear
+                }
+            }
+        }
+    }
+
+    /** Only a name is known, and its add-on can say more. */
+    private fun unclear(item: CatalogItem) = !item.isLive && item.year.isBlank() && item.imdbKey == null && !item.id.startsWith("tt") && !item.id.startsWith("tmdb:") &&
+        installedAddons.any { it.enabled && it.baseUrl == item.addonBaseUrl && it.supportsResource("meta") }
+
+    private suspend fun askAddon(context: android.content.Context, item: CatalogItem, tmdbToken: String, mdbKey: String): CatalogItem {
+        val own = installedAddons.filter { it.enabled && it.baseUrl == item.addonBaseUrl }
+        val told = try {
+            kotlinx.coroutines.withTimeoutOrNull(9_000L) { AddonRepository.fetchMeta(own, item) }?.item
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        } ?: return item
+        fun good(url: String?) = url?.takeIf { it.startsWith("http") && it != item.posterUrl }
+        val known = told.copy(
+            posterUrl = item.posterUrl ?: told.posterUrl, backgroundUrl = good(item.backgroundUrl) ?: good(told.backgroundUrl), logoUrl = good(item.logoUrl) ?: good(told.logoUrl),
+            year = told.year, rating = item.rating.ifBlank { told.rating }, genres = item.genres.ifEmpty { told.genres }, description = item.description.ifBlank { told.description },
+        )
+        val more = if (unclear(known)) known else CinemetaEnricher.enrichHero(context, known, tmdbToken, mdbKey, tmdbArtworkEnabled)
+        // It stays the same title of the same add-on, so that playing it still works.
+        return more.copy(id = item.id, type = item.type, title = item.title, addonBaseUrl = item.addonBaseUrl, imdbKey = more.imdbKey ?: told.id.takeIf { it.matches(Regex("tt[0-9]+")) })
     }
 
     /** A finger is moving the large cards. */
     var heroHeld by mutableStateOf(false)
     /** Another page covers Home. It stays ready below, but nothing on it changes by itself. */
     var homeHidden by mutableStateOf(false)
+    /** Home is being scrolled. */
+    var homeMoving by mutableStateOf(false)
 
     fun rebuildHeroFromCurrentRows() {
         val hero = buildHeroFromSources(catalogRows, heroSourceRowKeys)

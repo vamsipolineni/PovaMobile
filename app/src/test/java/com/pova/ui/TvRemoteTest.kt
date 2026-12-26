@@ -130,7 +130,8 @@ class TvRemoteTest {
         press(KeyEvent.KEYCODE_DPAD_RIGHT); on("Film 1"); shot("2")
         press(KeyEvent.KEYCODE_DPAD_DOWN); on("Film"); shot("3")
         press(KeyEvent.KEYCODE_DPAD_RIGHT, 2); shot("4")
-        val film = focused().substringBefore(',')
+        // The film, not the exact place: a card may come back a pixel or two further on.
+        val film = focused().substringBefore(" @").substringBefore(',')
         press(KeyEvent.KEYCODE_DPAD_CENTER); pass(1500); on("Play"); shot("5")
         press(KeyEvent.KEYCODE_DPAD_DOWN); on("Watched"); shot("6")
         press(KeyEvent.KEYCODE_DPAD_LEFT); on("Lists")

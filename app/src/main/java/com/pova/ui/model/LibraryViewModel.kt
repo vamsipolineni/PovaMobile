@@ -6,22 +6,24 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import com.pova.ui.data.CatalogItem
+import com.pova.ui.data.OwnLibrary
 import com.pova.ui.data.PovaStorage
 import com.pova.ui.data.sameTitle
 
-/** Saved titles, Continue Watching, watched marks and each profile's history. */
+/** Saved titles, Continue Watching, watched marks, lists and history of whoever is watching. */
 class LibraryViewModel(private val storage: PovaStorage, profiles: ProfilesViewModel, session: AppSession) : ViewModel() {
     private val tap = session::tap
     private var toastMessage by session::toastMessage
     private val activeProfile by profiles::activeProfile
     // Real persistent Library & Continue Watching
-    val savedItems = mutableStateListOf<CatalogItem>().apply {
-        addAll(storage.loadCatalogItems("saved_items"))
-    }
-    val watchedKeys = mutableStateListOf<String>().apply { addAll(storage.loadWatched()) }
-    val continueWatching = mutableStateListOf<CatalogItem>().apply {
-        addAll(storage.loadCatalogItems("cw_items").filterNot { it.isLive })
-    }
+    private val histories = androidx.compose.runtime.mutableStateMapOf<String,List<CatalogItem>>()
+    val savedItems = mutableStateListOf<CatalogItem>()
+    val watchedKeys = mutableStateListOf<String>()
+    val continueWatching = mutableStateListOf<CatalogItem>()
+
+    private fun keepSaved() = storage.saveCatalogItems(storage.ownKey(PovaStorage.SAVED, activeProfile.id), savedItems)
+    private fun keepProgress() = storage.saveCatalogItems(storage.ownKey(PovaStorage.PROGRESS, activeProfile.id), continueWatching)
+    private fun keepWatched() = storage.saveWatched(watchedKeys, activeProfile.id)
 
     fun toggleSaved(item: CatalogItem) {
         tap()
@@ -33,7 +35,7 @@ class LibraryViewModel(private val storage: PovaStorage, profiles: ProfilesViewM
             savedItems.add(0, item)
             toastMessage = "Saved ${item.title} to Library"
         }
-        storage.saveCatalogItems("saved_items", savedItems)
+        keepSaved()
     }
 
     /** Changes that came from Trakt. */
@@ -42,14 +44,14 @@ class LibraryViewModel(private val storage: PovaStorage, profiles: ProfilesViewM
         val gone = remove.map { it.type to it.id }.toSet()
         savedItems.removeAll { (it.type to it.id) in gone }
         savedItems.addAll(0, add.filterNot(::isSaved))
-        storage.saveCatalogItems("saved_items", savedItems)
+        keepSaved()
     }
 
     fun mergeWatched(keys: List<String>) {
         val fresh = keys.toSet() - watchedKeys.toSet()
         if (fresh.isEmpty()) return
         watchedKeys.addAll(fresh)
-        storage.saveWatched(watchedKeys)
+        keepWatched()
     }
 
     // Own lists
@@ -57,23 +59,21 @@ class LibraryViewModel(private val storage: PovaStorage, profiles: ProfilesViewM
     private val listItems = androidx.compose.runtime.mutableStateMapOf<String, List<CatalogItem>>()
 
     init {
-        loadLists()
+        reload()
+        profiles.onSwitch = ::reload
     }
 
-    private fun loadLists() {
-        val saved = runCatching {
-            val rows = org.json.JSONArray(storage.getString("own_lists", "[]"))
-            List(rows.length()) { rows.getJSONObject(it) }.map { OwnList(it.getString("id"), it.getString("name")) }
-        }.getOrDefault(emptyList())
-        lists.clear()
-        lists.addAll(saved)
-        listItems.clear()
-        saved.forEach { listItems[it.id] = storage.loadCatalogItems("list_" + it.id) }
-    }
+    private fun saveLists() = storage.saveLists(lists, activeProfile.id)
 
-    private fun saveLists() = storage.saveString(
-        "own_lists", org.json.JSONArray(lists.map { org.json.JSONObject().put("id", it.id).put("name", it.name) }).toString(),
-    )
+    /** What [person] has, also when somebody else is watching. */
+    fun of(person: String): OwnLibrary = if (person != activeProfile.id) storage.libraryOf(person)
+        else OwnLibrary(savedItems.toList(), continueWatching.toList(), watchedKeys.toList(), lists.toList(), listItems.toMap())
+
+    /** As somebody's account has it. */
+    fun replace(person: String, now: OwnLibrary) {
+        storage.saveLibrary(person, now)
+        if (person == activeProfile.id) reload()
+    }
 
     fun itemsOf(list: OwnList): List<CatalogItem> = listItems[list.id].orEmpty()
     fun isIn(list: OwnList, item: CatalogItem) = itemsOf(list).any { it.id == item.id && it.type == item.type }
@@ -130,12 +130,11 @@ class LibraryViewModel(private val storage: PovaStorage, profiles: ProfilesViewM
             watchedKeys.add(k)
             recordViewing(item)
             continueWatching.removeAll { it.id == item.id && it.type == item.type }
-            storage.saveCatalogItems("cw_items", continueWatching)
+            keepProgress()
             toastMessage = "Marked as watched"
         }
-        storage.saveWatched(watchedKeys)
+        keepWatched()
     }
-    private val histories = androidx.compose.runtime.mutableStateMapOf<String,List<CatalogItem>>()
 
     fun viewingHistory(): List<CatalogItem> {
         val id=activeProfile.id
@@ -168,7 +167,7 @@ class LibraryViewModel(private val storage: PovaStorage, profiles: ProfilesViewM
         if (durMs <= 0L || posMs < (durMs * 0.96f)) {
             continueWatching.add(0, updated)
         }
-        storage.saveCatalogItems("cw_items", continueWatching)
+        keepProgress()
     }
 
     /** Counts [ms] of real playing time towards this profile's year. */
@@ -182,46 +181,23 @@ class LibraryViewModel(private val storage: PovaStorage, profiles: ProfilesViewM
 
     fun removeFromContinueWatching(item: CatalogItem) {
         continueWatching.removeAll { it.id == item.id && it.type == item.type }
-        storage.saveCatalogItems("cw_items", continueWatching)
+        keepProgress()
         toastMessage = "Removed from Continue Watching"
     }
 
-    // As somebody's account has them.
-    fun replaceSaved(items: List<CatalogItem>) {
-        savedItems.clear()
-        savedItems.addAll(items)
-        storage.saveCatalogItems("saved_items", savedItems)
-    }
-
-    fun replaceProgress(items: List<CatalogItem>) {
-        continueWatching.clear()
-        continueWatching.addAll(items.filterNot { it.isLive })
-        storage.saveCatalogItems("cw_items", continueWatching)
-    }
-
-    fun replaceWatched(keys: List<String>) {
-        watchedKeys.clear()
-        watchedKeys.addAll(keys)
-        storage.saveWatched(watchedKeys)
-    }
-
-    fun replaceLists(all: Map<OwnList, List<CatalogItem>>) {
-        lists.filter { old -> all.keys.none { it.id == old.id } }.forEach { storage.saveCatalogItems("list_" + it.id, emptyList()) }
-        lists.clear()
-        lists.addAll(all.keys)
-        listItems.clear()
-        all.forEach { (list, items) -> listItems[list.id] = items; storage.saveCatalogItems("list_" + list.id, items) }
-        saveLists()
-    }
-
+    /** Reads the library of whoever is watching now. */
     fun reload() {
+        val own = storage.libraryOf(activeProfile.id)
         savedItems.clear()
-        savedItems.addAll(storage.loadCatalogItems("saved_items"))
+        savedItems.addAll(own.saved)
         watchedKeys.clear()
-        watchedKeys.addAll(storage.loadWatched())
+        watchedKeys.addAll(own.watched)
         continueWatching.clear()
-        continueWatching.addAll(storage.loadCatalogItems("cw_items").filterNot { it.isLive })
+        continueWatching.addAll(own.progress)
+        lists.clear()
+        lists.addAll(own.lists)
+        listItems.clear()
+        listItems.putAll(own.titles)
         histories.clear()
-        loadLists()
     }
 }

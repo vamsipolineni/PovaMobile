@@ -64,6 +64,15 @@ private fun easeCos(x: Double): Double {
     return (1.0 - cos(PI * c)) / 2.0
 }
 
+/** One short line of the loader's tail: brighter and thicker towards its head. */
+private class TrailPiece(val color: Color, val width: Float)
+private fun trailOf(steps: Int, color: Color, strength: Float) = List(steps) { n ->
+    val p4 = (n.toFloat() / steps).let { it * it * it * it }
+    TrailPiece(color.copy(alpha = (0.15f + 0.85f * p4 * n / steps) * strength), 1.2f + 2f * p4)
+}
+private val glowTrail = trailOf(96, Color(0xFFFF0029), 0.34f)
+private val coreTrail = trailOf(96, Color(0xFFFF102E), 1f)
+
 /**
  * Exact POVA Infinity Loading Animation from HTML reference:
  * - ~52dp wide x 20dp high on mobile
@@ -94,49 +103,24 @@ fun PovaInfinityLoader(
         val cx = size.width / 2f
         val cy = size.height / 2f
         val tau = (2.0 * PI).toFloat()
-        val steps = 96
 
         fun pt(q: Float): Offset = Offset(
             x = cx + (28f * sin(q)) * u,
             y = cy + (11f * sin(2f * q)) * u,
         )
 
-        val trailColor = Color(0xFFFF102E)
         val glowColor = Color(0xFFFF0029)
-
-        // Soft outer glow pass (approximates shadowBlur 22.5)
-        for (j in 0 until steps) {
-            val p = j.toFloat() / steps
-            val q = phase + p * tau
-            val qNext = q + tau / steps
-            val pPow4 = p * p * p * p
-            val pPow5 = pPow4 * p
-            val alpha = (0.15f + 0.85f * pPow5) * 0.34f
-            drawLine(
-                color = glowColor.copy(alpha = alpha),
-                start = pt(q),
-                end = pt(qNext),
-                strokeWidth = (1.2f + 2f * pPow4) * u * 3.1f,
-                cap = StrokeCap.Round,
-            )
+        // Colours and widths are worked out once, not again for each of the 60 pictures a second.
+        fun trail(pieces: List<TrailPiece>, wider: Float) {
+            var from = pt(phase)
+            for (n in pieces.indices) {
+                val to = pt(phase + (n + 1) * tau / pieces.size)
+                drawLine(pieces[n].color, from, to, pieces[n].width * u * wider, StrokeCap.Round)
+                from = to
+            }
         }
-
-        // Crisp core trail
-        for (j in 0 until steps) {
-            val p = j.toFloat() / steps
-            val q = phase + p * tau
-            val qNext = q + tau / steps
-            val pPow4 = p * p * p * p
-            val pPow5 = pPow4 * p
-            val alpha = 0.15f + 0.85f * pPow5
-            drawLine(
-                color = trailColor.copy(alpha = alpha),
-                start = pt(q),
-                end = pt(qNext),
-                strokeWidth = (1.2f + 2f * pPow4) * u,
-                cap = StrokeCap.Round,
-            )
-        }
+        trail(glowTrail, 3.1f)
+        trail(coreTrail, 1f)
 
         // Leading bright spark
         val head = pt(phase)

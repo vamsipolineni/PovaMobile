@@ -37,26 +37,32 @@ import android.net.Uri
 
 private val povaArtworkSwatchCache = android.util.LruCache<String, Color>(80)
 
+/** [now] is what the page fades to, by drawing alone. [settled] follows once the page stands: it builds everything anew. */
+internal class ArtworkTint(val now: Color, val settled: Color)
+
 /** The colour of the artwork in view. The theme animates towards it. */
 @Composable
-internal fun contentAccent(state: PovaAppState): Color {
+internal fun contentAccent(state: PovaAppState): ArtworkTint {
     val context = LocalContext.current
     val details = state.selectedDetails?.let { selected ->
         state.detailsMeta?.item?.takeIf { it.id == selected.id } ?: selected
     }
     val item = state.streamItem?.takeIf { state.showStreamPicker } ?: details
         ?: state.heroItems.getOrNull(state.heroIndex) ?: state.continueWatching.firstOrNull()
-    val images = remember(item?.id, item?.imdbKey, item?.backgroundUrl, item?.posterUrl, details != null, state.showStreamPicker) {
+    val art = state.details.art.takeIf { details != null }
+    val images = remember(item?.id, item?.imdbKey, item?.backgroundUrl, item?.posterUrl, art, details != null, state.showStreamPicker) {
         if (item == null) emptyList()
         else buildList {
-            addAll(item.heroArt("background"))
+            addAll(item.pagePictures(art))
             item.posterUrl?.takeIf { it.isNotBlank() }?.let { add(it) }
         }.distinct()
     }
     // Pre-warm all hero card swatches so swiping changes theme colors instantaneously
     val heroSnapshot = state.heroItems.toList()
-    LaunchedEffect(heroSnapshot.map { it.id }) {
-        heroSnapshot.forEach { hero ->
+    // By picture, not by film: a film gets a better one while Home is open. The next film first.
+    LaunchedEffect(heroSnapshot.map { it.heroArt("background") }) {
+        val next = state.heroIndex + 1
+        heroSnapshot.indices.map { heroSnapshot[(next + it) % heroSnapshot.size] }.forEach { hero ->
             val candidates = (hero.heroArt("background") + listOfNotNull(hero.posterUrl)).filter { it.isNotBlank() }.distinct()
             for (url in candidates) {
                 if (povaArtworkSwatchCache.get(url) != null) break
@@ -68,24 +74,35 @@ internal fun contentAccent(state: PovaAppState): Color {
     }
     val neutral = Color(0xFFD0D2D6)
     var tint by remember { mutableStateOf(neutral) }
+    val onPage = details != null || state.showStreamPicker
+    val coloured = remember { arrayOfNulls<String>(1) }
     LaunchedEffect(images) {
         if (images.isEmpty()) return@LaunchedEffect
-        // A new colour repaints everything, so it waits until the page or the card has stopped moving.
-        if (tint != neutral || details != null || state.showStreamPicker) delay(450)
+        val title = "${item?.type}:${item?.id}"
+        suspend fun colourOf(url: String): Color? = povaArtworkSwatchCache.get(url)
+            ?: extractHeroAmbientColor(context, url)?.let { premiereTint(it) }?.also { povaArtworkSwatchCache.put(url, it) }
+        // The large picture may still have to be downloaded. The poster was just on the screen, so its colour comes with the page.
+        val poster = item?.posterUrl?.takeIf { onPage && coloured[0] != title && it.isNotBlank() && povaArtworkSwatchCache.get(images.first()) == null }
+        val meanwhile = if (poster == null) null else launch { colourOf(poster)?.let { tint = it; coloured[0] = title } }
         for (url in images) {
-            val cached = povaArtworkSwatchCache.get(url)
-            if (cached != null) {
-                tint = cached
-                return@LaunchedEffect
-            }
-            val extracted = extractHeroAmbientColor(context, url)?.let { premiereTint(it) } ?: continue
+            val found = colourOf(url) ?: continue
             ensureActive()
-            povaArtworkSwatchCache.put(url, extracted)
-            tint = extracted
+            meanwhile?.cancel()
+            tint = found
+            coloured[0] = title
             return@LaunchedEffect
         }
+        // Better no colour than that of the film before.
+        meanwhile?.cancel()
+        tint = neutral
+        coloured[0] = title
     }
-    return tint
+    var settled by remember { mutableStateOf(tint) }
+    LaunchedEffect(tint, onPage) {
+        if (onPage) delay(com.pova.ui.theme.ARTWORK_FADE_MS + 60L)
+        settled = tint
+    }
+    return ArtworkTint(tint, if (onPage) settled else tint)
 }
 
 /** The main colour of a picture. Few are worked out at once: rows are scrolled while this happens. */
