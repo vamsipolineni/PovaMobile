@@ -2,6 +2,8 @@ package com.pova.ui.data
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -16,7 +18,8 @@ object CinemetaEnricher {
     internal var base = "https://v3-cinemeta.strem.io"
     internal var tmdbBase = "https://api.themoviedb.org/3"
     // The second one: the first knew titles only by name, so it also kept facts of another title with that name.
-    internal const val PREFS_NAME = "pova_cinemeta_cache_3"
+    // The third one kept a title as unknown for a week when there was just no answer.
+    internal const val PREFS_NAME = "pova_cinemeta_cache_4"
     private const val DAY_MS = 24L * 60L * 60L * 1000L
     private const val HIT_TTL_MS = 30L * DAY_MS
     private const val MISS_TTL_MS = 7L * DAY_MS
@@ -153,7 +156,8 @@ object CinemetaEnricher {
             .apply()
     }
 
-    private suspend fun searchMatch(item: CatalogItem): CachedEntry? {
+    /** [onNoAnswer] runs when the catalog could not be asked, which does not mean that it lacks the title. */
+    private suspend fun searchMatch(item: CatalogItem, onNoAnswer: () -> Unit): CachedEntry? {
         val (cleanName, _) = cleanTitleAndYear(item.title)
         if (cleanName.length < 2) return null
         val normTarget = normalize(cleanName)
@@ -161,7 +165,7 @@ object CinemetaEnricher {
         val encoded = URLEncoder.encode(cleanName, "UTF-8").replace("+", "%20")
         val named = typesOf(item).associateWith { type ->
             // Without an answer about one type, a title of the other type may be the wrong one.
-            val metas = getJson("$base/catalog/$type/top/search=$encoded.json")?.optJSONArray("metas") ?: return null
+            val metas = getJson("$base/catalog/$type/top/search=$encoded.json")?.optJSONArray("metas") ?: run { onNoAnswer(); return null }
             (0 until metas.length()).mapNotNull { metas.optJSONObject(it) }
                 .filter { it.optString("id").matches(imdb) && normalize(it.optString("name")) == normTarget }.distinctBy { it.optString("id") }
         }
@@ -207,8 +211,11 @@ object CinemetaEnricher {
                 val cached = readCache(context, key)
                 val entry = cached ?: run {
                     val number = imdbOf(item)
-                    // No answer about a known title is not kept: the connection may be back soon.
-                    val found = (if (number != null) byNumber(item, number) ?: return@withPermit item else searchMatch(item)) ?: CachedEntry(
+                    // No answer is not kept as "not there": the connection may be back soon.
+                    var answered = true
+                    val match = if (number != null) byNumber(item, number) ?: return@withPermit item else searchMatch(item) { answered = false }
+                    if (!answered) return@withPermit item
+                    val found = match ?: CachedEntry(
                         ts = System.currentTimeMillis(),
                         imdbId = null,
                         type = null,
@@ -274,6 +281,80 @@ object CinemetaEnricher {
         return withContext(Dispatchers.IO) { readCache(context, cacheKey(item))?.let { found -> found.imdbId?.let { it to found.type } } }
     }
 
+    private val numbered = Regex("(?:episode|ep|e|chapter|part|day)? ?\\d+")
+    private val everywhere = setOf("pilot", "finale", "the finale", "season finale", "the end", "the beginning", "trailer", "teaser")
+
+    /** What tells titles of the same name apart: names of episodes that say something, and who plays in it or made it. */
+    private class Clues(val episodes: Set<Triple<Int, Int, String>>, val people: Set<String>) {
+        /** How many are the same. */
+        infix fun with(other: Clues) = episodes.count { it in other.episodes } + people.count { it in other.people }
+    }
+    private fun clues(title: String, episodes: List<Triple<Int, Int, String>>, people: List<String>): Clues {
+        val own = normalize(title)
+        return Clues(
+            episodes.map { (season, number, name) -> Triple(season, number, normalize(name)) }
+                .filter { (_, _, name) -> name.length >= 4 && name != own && !name.matches(numbered) && name !in everywhere }.toSet(),
+            people.map(::normalize).filter { ' ' in it }.toSet(),
+        )
+    }
+
+    /** The one that has at least two things in common with the page, and clearly more than any other. */
+    private fun <T> clearlyOne(scored: List<Pair<T, Int>>): T? {
+        val best = scored.maxByOrNull { it.second }?.takeIf { it.second >= 2 } ?: return null
+        return best.first.takeIf { scored.all { it === best || it.second * 2 < best.second } }
+    }
+
+    /**
+     * The page with the number and year of its title, where the name alone leaves it open. "Criminal Justice" is a show from
+     * India and one from Britain, and some add-ons do not give the year, but the names of the episodes and the cast tell which
+     * one it is. The page comes back as it was when that is not sure.
+     */
+    suspend fun identified(page: FullMeta, token: String): FullMeta = withContext(Dispatchers.IO) {
+        val item = page.typedItem()
+        if (item.isLive || !item.hasName || imdbOf(item) != null) return@withContext page
+        val name = cleanTitleAndYear(item.title).first
+        val plain = normalize(name)
+        val year = yearOf(item)
+        val own = clues(
+            item.title, page.episodes.map { Triple(it.season, it.episode, it.title.replace(Regex("^\\s*(?:S\\d+\\s*)?E?\\d+\\s*[.:·-]\\s*"), "")) },
+            page.cast + page.castMembers.map { it.name } + page.director + page.writer,
+        )
+        if (plain.length < 2 || own.episodes.size + own.people.size < 2) return@withContext page
+        fun fits(came: Int?, series: Boolean) = year == null || came == null || kotlin.math.abs(came - year) <= 1 || series && came <= year
+        fun told(number: String?, came: Int?) = page.copy(item = page.item.copy(imdbKey = number ?: page.item.imdbKey, year = page.item.year.ifBlank { came?.toString().orEmpty() }))
+        val encoded = URLEncoder.encode(name, "UTF-8").replace("+", "%20")
+
+        fun cameOf(found: JSONObject) = found.optString("releaseInfo", found.optString("year", "")).take(4).toIntOrNull()
+        val listed = typesOf(item).associateWith { type ->
+            getJson("$base/catalog/$type/top/search=$encoded.json")?.optJSONArray("metas").objects()
+                .filter { it.optString("id").matches(imdb) && normalize(it.optString("name")) == plain }.distinctBy { it.optString("id") }
+        }
+        // Found by name, type and year as ever.
+        if (theOne(listed.mapValues { (_, all) -> all.map(::cameOf) }, year, plain) != null) return@withContext page
+        val inCatalog = listed.flatMap { (type, all) -> all.filter { fits(cameOf(it), type == "series") }.map { type to it } }.take(6).map { (type, found) -> async {
+            val full = meta(type, found.optString("id")) ?: return@async found to 0
+            val episodes = full.optJSONArray("videos").objects().map { Triple(it.optInt("season"), it.optInt("episode", it.optInt("number")), it.optString("name", it.optString("title"))) }
+            val people = listOf("cast", "director", "writer").flatMap { full.optJSONArray(it).toStringList() }
+            found to (own with clues(item.title, episodes, people))
+        } }.awaitAll()
+        clearlyOne(inCatalog)?.let { return@withContext told(it.optString("id"), cameOf(it)) }
+
+        if (token.isBlank()) return@withContext page
+        val kinds = typesOf(item).map { if (it == "series") "tv" else "movie" }
+        fun dateOf(found: JSONObject) = found.optString("release_date", found.optString("first_air_date", "")).take(4).toIntOrNull()
+        val season = own.episodes.groupingBy { it.first }.eachCount().maxByOrNull { it.value }?.key ?: 1
+        val atTmdb = Online.json("$tmdbBase/search/multi?query=$encoded&include_adult=false", token)?.optJSONArray("results").objects()
+            .filter { it.optString("media_type") in kinds && normalize(it.optString("title", it.optString("name", ""))) == plain && fits(dateOf(it), it.optString("media_type") == "tv") }
+            .take(6).map { found -> async {
+                val kind = found.optString("media_type")
+                val full = Online.json("$tmdbBase/$kind/${found.optLong("id")}?append_to_response=credits,external_ids${if (kind == "tv") ",season/$season" else ""}", token) ?: return@async Pair(found, null as String?) to 0
+                val episodes = full.optJSONObject("season/$season")?.optJSONArray("episodes").objects().map { Triple(season, it.optInt("episode_number"), it.optString("name")) }
+                val people = full.optJSONObject("credits").let { credits -> listOf("cast", "crew").flatMap { credits?.optJSONArray(it).objects() } }.map { it.optString("name") }
+                Pair(found, full.optJSONObject("external_ids")?.optString("imdb_id")?.takeIf { it.matches(imdb) }) to (own with clues(item.title, episodes, people))
+            } }.awaitAll()
+        clearlyOne(atTmdb)?.let { (found, number) -> told(number, dateOf(found)) } ?: page
+    }
+
     /** Whether a number belongs to a show, and its genres. Null when that is not sure. */
     suspend fun factsOf(number: String): Pair<Boolean, List<String>>? = withContext(Dispatchers.IO) {
         listOf("movie", "series").mapNotNull { type ->
@@ -281,6 +362,34 @@ object CinemetaEnricher {
                 ?.let { (type == "series") to it.optJSONArray("genres").toStringList().ifEmpty { it.optJSONArray("genre").toStringList() } }
         }.singleOrNull()
     }
+
+    /** Popular titles of the same kind that share the most genres. Needs no key. */
+    suspend fun sameGenres(page: FullMeta): List<CatalogItem> = withContext(Dispatchers.IO) {
+        val own = page.item.genres.map { it.trim().lowercase(Locale.ROOT) }.toSet()
+        // The rarer ones say more about a title than "Drama".
+        val asked = LISTED_GENRES.filter { it.lowercase(Locale.ROOT) in own }.take(2)
+        if (page.item.isLive || asked.isEmpty()) return@withContext emptyList()
+        val type = if (page.tellsShow() == true) "series" else "movie"
+        val number = imdbOf(page.item)
+        asked.map { genre -> async { getJson("$base/catalog/$type/top/genre=$genre.json")?.optJSONArray("metas").objects() } }.awaitAll().flatten()
+            .filter { it.optString("id").matches(imdb) && it.optString("id") != number && normalize(it.optString("name")).let { name -> name.isNotEmpty() && name != normalize(page.item.title) } }
+            .distinctBy { it.optString("id") }
+            .map { found ->
+                val facts = entryOf(found, found.optString("id"), type)
+                CatalogItem(
+                    id = found.optString("id"), type = type, title = found.optString("name"), posterUrl = found.optString("poster").takeIf { it.startsWith("http") },
+                    backgroundUrl = facts.backgroundUrl, logoUrl = facts.logoUrl, description = facts.description, year = facts.year, rating = facts.rating,
+                    genres = facts.genres, addonName = "Cinemeta", addonBaseUrl = "", imdbKey = found.optString("id"),
+                )
+            }
+            .filter { it.posterUrl != null }.sortedByDescending { other -> other.genres.count { it.lowercase(Locale.ROOT) in own } }.take(12)
+    }
+
+    /** The genres this catalog can be asked for, the most telling first. */
+    private val LISTED_GENRES = listOf(
+        "Animation", "Documentary", "Horror", "War", "Western", "Sport", "History", "Biography", "Sci-Fi", "Fantasy", "Mystery", "Romance", "Family",
+        "Crime", "Thriller", "Adventure", "Comedy", "Action", "Drama",
+    )
 
     private val heroCache = android.util.LruCache<String, JSONObject>(32)
 
@@ -490,10 +599,12 @@ object CinemetaEnricher {
                     imdbKey = id,
                     certification = base.certification.ifBlank { field("certification","rated","mpaRating") },
                     status = base.status.ifBlank { field("status") },
+                    awards = base.awards.ifBlank { field("awards") },
                     language = base.language.ifBlank { field("language","originalLanguage") },
                     rating = finalRating,
                     addonName = finalSource,
                     year = field("releaseInfo").take(9).ifBlank { base.year },
+                    description = base.description.ifBlank { field("description") },
                     runtime = base.runtime.ifBlank { field("runtime") },
                     genres = base.genres.ifEmpty { m.optJSONArray("genres").toStringList() },
                     backgroundUrl = base.backgroundUrl?.takeIf { it.startsWith("http") && it != base.posterUrl }
@@ -536,10 +647,8 @@ object CinemetaEnricher {
             if (ttId.isNullOrBlank()) {
                 return@withContext base.copy(item = enrichedItem)
             }
-            val json = getJson("$base/meta/$metaType/$ttId.json")
-                ?: return@withContext base.copy(item = enrichedItem)
-            val m = json.optJSONObject("meta")
-                ?: return@withContext base.copy(item = enrichedItem)
+            // Asks through meta(): in here "base" is the page, not the address of the catalog.
+            val m = meta(metaType, ttId) ?: return@withContext base.copy(item = enrichedItem)
 
             val genres = buildList {
                 addAll(m.optJSONArray("genres").toStringList())
@@ -608,6 +717,7 @@ object CinemetaEnricher {
                                 thumbnail = v.optString("thumbnail").takeIf { it.isNotBlank() },
                                 overview = v.optString("overview", v.optString("description", "")),
                                 released = v.optString("released", "").take(10),
+                                score = v.episodeScore(),
                             ),
                         )
                     }

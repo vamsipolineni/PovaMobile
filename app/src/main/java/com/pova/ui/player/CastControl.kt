@@ -29,7 +29,6 @@ import com.google.android.gms.cast.framework.CastOptions
 import com.google.android.gms.cast.framework.OptionsProvider
 import com.google.android.gms.cast.framework.SessionProvider
 import com.pova.ui.model.PlayerSession
-import com.pova.ui.screens.PlayerOption
 
 /** Named in the manifest: Google's ready-made receiver plays the stream. */
 class PovaCastOptions : OptionsProvider {
@@ -48,7 +47,7 @@ class CastControl(
     private val onStarted: () -> Unit,
     private val onEnded: (positionMs: Long) -> Unit,
 ) {
-    private val castContext = if (com.pova.ui.BuildConfig.IS_TV) null else runCatching { CastContext.getSharedInstance(context) }.getOrNull()
+    private val castContext = runCatching { CastContext.getSharedInstance(context) }.getOrNull()
     val player: CastPlayer? = castContext?.let { CastPlayer(it) }
     var isCasting by mutableStateOf(false)
         private set
@@ -127,7 +126,7 @@ internal fun CastDevices(cast: CastControl, hasHeaders: Boolean, router: MediaRo
             routes.isEmpty() -> CastNote("Looking for devices on this Wi-Fi…")
         }
         if (hasHeaders) CastNote("This source needs special access, so it may not play on a TV. Try another source if it fails.")
-        routes.forEach { route -> PlayerOption(route.name, route.isSelected) { route.select() } }
+        routes.forEach { route -> PanelRow(route.name, route.isSelected) { route.select() } }
     }
 }
 

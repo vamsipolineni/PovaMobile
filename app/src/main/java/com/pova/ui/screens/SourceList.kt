@@ -7,7 +7,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.sp
-import com.pova.ui.components.LocalIsTv
 import com.pova.ui.components.MainButton
 import com.pova.ui.components.OptPill
 import com.pova.ui.components.RealPosterImage
@@ -191,7 +190,7 @@ private fun TopPick(row: Listed, state: PovaAppState, onQueued: (() -> Unit)?, c
     val facts = row.facts
     var open by remember(row.source) { mutableStateOf(false) }
     val shape = RoundedCornerShape(24.dp)
-    Box(Modifier.fillMaxWidth().pictureCard(shape).then(if (LocalIsTv.current) Modifier else Modifier.combinedClickable(onLongClick = { open = !open }) { choose(row.source) })) {
+    Box(Modifier.fillMaxWidth().pictureCard(shape).combinedClickable(onLongClick = { open = !open }) { choose(row.source) }) {
         val picture = state.streamItem?.let { it.backgroundUrl?.ifBlank { null } ?: it.posterUrl }
         RealPosterImage(picture, "", Modifier.fillMaxWidth().height(150.dp).meltDown(0.30f))
         Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 74.dp, bottom = 18.dp), Arrangement.spacedBy(PovaSpace.hair)) {

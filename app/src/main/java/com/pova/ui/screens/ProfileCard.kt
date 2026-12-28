@@ -28,8 +28,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DragHandle
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.ManageAccounts
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Text as NameText
@@ -57,7 +55,6 @@ import androidx.compose.ui.zIndex
 import com.pova.ui.components.GlassCard
 import com.pova.ui.components.GlassRow
 import com.pova.ui.components.Icon
-import com.pova.ui.components.LocalIsTv
 import com.pova.ui.components.MainButton
 import com.pova.ui.components.PovaSwitch
 import com.pova.ui.components.ProfileCircle
@@ -162,7 +159,7 @@ internal fun homeRowChoices(state: PovaAppState): List<HomeRowChoice> = remember
 @Composable
 internal fun HomeRowsCard(state: PovaAppState, onClose: () -> Unit) = GlassCard(onClose, "Edit Home rows") { HomeRowsEditor(state, onClose) }
 
-/** Show, hide and move the rows of Home. A finger drags them; a remote gets buttons. */
+/** Show, hide and move the rows of Home. A finger drags them. */
 @Composable
 private fun HomeRowsEditor(state: PovaAppState, onBack: () -> Unit) {
     val choices = homeRowChoices(state).associateBy { it.key }
@@ -170,7 +167,6 @@ private fun HomeRowsEditor(state: PovaAppState, onBack: () -> Unit) {
     val order = state.orderedHomeRowKeys(all)
     val currentOrder by rememberUpdatedState(order)
     val list = rememberLazyListState()
-    val isTv = LocalIsTv.current
     var dragged by remember { mutableStateOf<String?>(null) }
     var shift by remember { mutableFloatStateOf(0f) }
 
@@ -209,7 +205,7 @@ private fun HomeRowsEditor(state: PovaAppState, onBack: () -> Unit) {
             RoundButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack)
             Column(Modifier.weight(1f)) {
                 SerifTitle("Edit Home rows")
-                Text(if (isTv) "Move with the arrows. Switch off to hide" else "Drag to move. Switch off to hide", color = Color.White.copy(alpha = 0.74f), fontSize = PovaTextSize.small)
+                Text("Drag to move. Switch off to hide", color = Color.White.copy(alpha = 0.74f), fontSize = PovaTextSize.small)
             }
         }
         LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().pane(PovaShape.card), list) {
@@ -239,24 +235,19 @@ private fun HomeRowsEditor(state: PovaAppState, onBack: () -> Unit) {
                         Text(row.note, color = Color.White.copy(alpha = 0.66f), fontSize = PovaTextSize.label, maxLines = 1)
                     }
                     PovaSwitch(on, { state.toggleHomeRowVisible(key) })
-                    if (isTv) {
-                        RoundButton(Icons.Rounded.KeyboardArrowUp, "Move up", size = 32.dp) { state.moveHomeRow(key, -1, all) }
-                        RoundButton(Icons.Rounded.KeyboardArrowDown, "Move down", size = 32.dp) { state.moveHomeRow(key, 1, all) }
-                    } else {
-                        Box(
-                            Modifier.size(40.dp, 44.dp).pointerInput(key) {
-                                detectDragGestures(
-                                    onDragStart = { dragged = key; shift = 0f },
-                                    onDragEnd = { dragged = null; shift = 0f },
-                                    onDragCancel = { dragged = null; shift = 0f },
-                                ) { touch, amount ->
-                                    touch.consume()
-                                    if (key in currentOrder) { shift += amount.y; settle() }
-                                }
-                            },
-                            contentAlignment = Alignment.Center,
-                        ) { Icon(Icons.Rounded.DragHandle, "Drag to move", tint = Color.White.copy(alpha = 0.62f), modifier = Modifier.size(22.dp)) }
-                    }
+                    Box(
+                        Modifier.size(40.dp, 44.dp).pointerInput(key) {
+                            detectDragGestures(
+                                onDragStart = { dragged = key; shift = 0f },
+                                onDragEnd = { dragged = null; shift = 0f },
+                                onDragCancel = { dragged = null; shift = 0f },
+                            ) { touch, amount ->
+                                touch.consume()
+                                if (key in currentOrder) { shift += amount.y; settle() }
+                            }
+                        },
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Rounded.DragHandle, "Drag to move", tint = Color.White.copy(alpha = 0.62f), modifier = Modifier.size(22.dp)) }
                 }
             }
         }

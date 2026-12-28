@@ -6,7 +6,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.drawWithContent
 import com.pova.ui.theme.PovaShape
 import com.pova.ui.theme.PovaSpace
@@ -223,12 +222,17 @@ fun PovaBottomBar(
     }
     val glossRim = remember { Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.10f))) }
 
+    // Without names the dock is only as wide as its signs need, each still wide enough for a finger.
+    val widest by androidx.compose.animation.core.animateDpAsState(
+        if (showLabels) 460.dp else 16.dp + 56.dp * items.size, spring(dampingRatio = 0.85f, stiffness = 380f), label = "dock_width",
+    )
+
     // Tinted glass with a glossy pill that slides between the tabs
     Box(
         modifier = modifier
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 12.dp)
-            .widthIn(max = 460.dp)
+            .widthIn(max = widest)
             .fillMaxWidth()
             .shadow(18.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
             .glass(CircleShape)
@@ -370,16 +374,12 @@ fun LongPressPopupContainer(
     val slideEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
-    ReturnToPosterWhenClosed()
-    val isTv = LocalIsTv.current
-    val first = remember { androidx.compose.ui.focus.FocusRequester() }
-    if (isTv) LaunchedEffect(shown) { if (shown) { kotlinx.coroutines.delay(150); runCatching { first.requestFocus() } } }
     AnimatedVisibility(visible = shown, enter = fadeIn(tween(220, easing = slideEase)), exit = fadeOut(tween(170))) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.62f))
-                // Not a place for a remote to stop: Back would only move onto it instead of closing.
+                // Not a place for a keyboard to stop: Back would only move onto it instead of closing.
                 .focusProperties { canFocus = false }
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
             contentAlignment = Alignment.Center,
@@ -427,7 +427,7 @@ fun LongPressPopupContainer(
                         }
                     }
                     Row(
-                        Modifier.fillMaxWidth().height(50.dp).clip(CircleShape).accentFill().focusRequester(first).clickable { onDismiss(); main.second() },
+                        Modifier.fillMaxWidth().height(50.dp).clip(CircleShape).accentFill().clickable { onDismiss(); main.second() },
                         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(Icons.Rounded.PlayArrow, null, tint = c.onAccent, modifier = Modifier.size(22.dp))

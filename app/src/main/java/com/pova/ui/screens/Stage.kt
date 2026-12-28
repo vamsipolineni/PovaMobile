@@ -21,7 +21,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
-import com.pova.ui.components.LocalIsTv
 import com.pova.ui.model.PovaAppState
 import com.pova.ui.theme.LocalPovaColors
 import com.pova.ui.theme.PovaMotion
@@ -38,11 +37,9 @@ internal fun Stage(state: PovaAppState, screenKey: String, modifier: Modifier = 
     val light = LocalPovaColors.current.light
     // Rows are where they were when you come back to a tab.
     val pages = rememberSaveableStateHolder()
-    // A television moves its focus from page to page, so there only the page shown may exist.
-    val keeps = !LocalIsTv.current
     // The tab under an open page stays. Building Home again on the way back takes longer than a frame, which is seen as a jerk.
     val kept = remember { mutableStateListOf<String>() }
-    val mayStay = keeps && !state.showWhoWatching && !state.showAuth
+    val mayStay = !state.showWhoWatching && !state.showAuth
     val now = if (mayStay && screenKey in KEPT) screenKey else null
     if (now != null && now !in kept) kept += now
     if (!mayStay && kept.isNotEmpty()) kept.clear()
@@ -70,7 +67,7 @@ internal fun Stage(state: PovaAppState, screenKey: String, modifier: Modifier = 
             },
             label = "pova_screen_transition",
         ) { key ->
-            if (keeps && key in KEPT) Box(Modifier.fillMaxSize())
+            if (key in KEPT) Box(Modifier.fillMaxSize())
             else pages.SaveableStateProvider(key) {
                 when {
                     key.startsWith("details:") && state.selectedDetails != null -> ContentDetailsScreen(state.selectedDetails!!, state)

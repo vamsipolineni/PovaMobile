@@ -121,6 +121,8 @@ class PovaAccount(
 
     val email: String? get() = own.optString("email").takeIf { isLoggedIn }
     val isLoggedIn get() = own.optString("refresh").isNotEmpty()
+    /** Logged in with Google, so there is no password to ask for. */
+    val isGoogle get() = own.optBoolean("google")
     val lastSync get() = own.optLong("synced")
 
     private fun remember(change: JSONObject.() -> Unit) {
@@ -140,12 +142,23 @@ class PovaAccount(
     suspend fun logIn(email: String, password: String) = enter("accounts:signInWithPassword", email, password)
 
     private suspend fun enter(path: String, email: String, password: String) {
-        val answer = send("POST", "$logins/$path?key=$key", JSONObject().put("email", email.trim()).put("password", password).put("returnSecureToken", true))
+        accept(send("POST", "$logins/$path?key=$key", JSONObject().put("email", email.trim()).put("password", password).put("returnSecureToken", true)), email.trim(), isGoogle = false)
+    }
+
+    /** Makes the account when there is none yet. */
+    suspend fun logInWithGoogle(google: GoogleLogin) {
+        val proof = "id_token=" + java.net.URLEncoder.encode(google.token, "UTF-8") + "&providerId=google.com"
+        val answer = send("POST", "$logins/accounts:signInWithIdp?key=$key", JSONObject().put("postBody", proof).put("requestUri", "http://localhost").put("returnIdpCredential", true).put("returnSecureToken", true))
+        if (answer.optString("idToken").isEmpty()) throw AccountError(400, answer.optString("errorMessage", "GOOGLE_FAILED"))
+        accept(answer, google.email, isGoogle = true)
+    }
+
+    private fun accept(answer: JSONObject, email: String, isGoogle: Boolean) {
         accept(answer.getString("idToken"), answer.optLong("expiresIn", 3600L))
         remember {
             // Somebody else's account: nothing agreed on before counts any more.
             if (optString("uid") != answer.getString("localId")) { remove("base"); remove("synced") }
-            put("uid", answer.getString("localId")).put("email", answer.optString("email", email.trim())).put("refresh", answer.getString("refreshToken"))
+            put("uid", answer.getString("localId")).put("email", answer.optString("email", email)).put("refresh", answer.getString("refreshToken")).put("google", isGoogle)
         }
     }
 
@@ -159,8 +172,17 @@ class PovaAccount(
     }
 
     /** Removes everything online. The password is needed again, so a borrowed phone cannot do it. */
-    suspend fun delete(password: String) = syncing.withLock {
-        logIn(own.getString("email"), password)
+    suspend fun delete(password: String) = syncing.withLock { logIn(own.getString("email"), password); deleteAll() }
+
+    /** The same, for who logs in with Google: they choose their account again. */
+    suspend fun delete(google: GoogleLogin) = syncing.withLock {
+        // Another account must not be made, and certainly not be deleted.
+        if (!google.email.equals(email, ignoreCase = true)) throw AccountError(400, "OTHER_ACCOUNT")
+        logInWithGoogle(google)
+        deleteAll()
+    }
+
+    private suspend fun deleteAll() {
         try { send("DELETE", document, null, token()) } catch (e: AccountError) { if (e.code != 404) throw e }
         send("POST", "$logins/accounts:delete?key=$key", JSONObject().put("idToken", token()))
         logOut()

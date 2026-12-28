@@ -139,6 +139,27 @@ class PlayerEngine(
         player.playWhenReady = true
     }
 
+    /** True while [rest] holds the player still. */
+    var isResting = false
+        private set
+
+    /** Lets go of the decoder and the connection. A paused channel would go on loading for as long as the app exists. The place and the chosen tracks stay. */
+    fun rest() {
+        if (isResting || error != null) return
+        recovery?.cancel()
+        isRecovering = false
+        isResting = true
+        player.stop()
+    }
+
+    /** Ready again after [rest]. A channel goes on with what is on now. */
+    fun wake(toLive: Boolean) {
+        if (!isResting) return
+        isResting = false
+        if (toLive) player.seekToDefaultPosition()
+        player.prepare()
+    }
+
     fun release() {
         recovery?.cancel()
         media?.release()

@@ -3,6 +3,7 @@ package com.pova.ui.screens
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.foundation.shape.CircleShape
+import com.pova.ui.components.untilSeen
 import com.pova.ui.components.pane
 import com.pova.ui.components.fieldColors
 import com.pova.ui.theme.PovaShape
@@ -27,7 +28,6 @@ import com.pova.ui.components.posterSpot
 import com.pova.ui.components.facts
 import com.pova.ui.components.meltLeft
 import com.pova.ui.components.pictureCard
-import com.pova.ui.components.tvPoster
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.pova.ui.data.*
 import com.pova.ui.model.PovaAppState
@@ -45,6 +45,7 @@ internal fun HomeExtrasLoader(state: PovaAppState) {
     val token = extras.token
     val country = watchCountry(state)
     val chart = extras.chart(country)
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(token, state.isOffline, state.tmdbDailyChartEnabled, chart) {
         if (token.isBlank() || state.isOffline || !state.tmdbDailyChartEnabled) return@LaunchedEffect
         var told = false
@@ -55,6 +56,7 @@ internal fun HomeExtrasLoader(state: PovaAppState) {
                 told = true
             }
             delay(900_000L)
+            lifecycle.untilSeen()
         }
     }
     LaunchedEffect(token, state.isOffline, state.tmdbStreamingEnabled, country, state.settings.pickedServices) {
@@ -184,7 +186,6 @@ internal fun Gilded(state: PovaAppState) {
             val match = matches[film.id] ?: film
             Box(
                 Modifier.size(280.dp, 162.dp)
-                    .tvPoster({ "top10:" + film.id }) { state.posterPopupItem = match }
                     .pictureCard(RoundedCornerShape(com.pova.ui.theme.CardCorner.large))
                     .combinedClickable(onLongClick = { state.posterPopupItem = match }) { state.openDetails(match, spot, picture) },
             ) {
@@ -210,9 +211,8 @@ private fun NumberCard(state: PovaAppState, place: Int, film: CatalogItem, match
     val size = with(androidx.compose.ui.platform.LocalDensity.current) { 150.dp.toSp() }
     Box(
         Modifier.size(if (place < 10) 156.dp else 214.dp, 178.dp)
-            .tvPoster({ "top10:" + film.id }) { state.posterPopupItem = match }
             .combinedClickable(
-                interactionSource = null, indication = com.pova.ui.components.posterIndication(),
+                interactionSource = null, indication = androidx.compose.foundation.LocalIndication.current,
                 onLongClick = { state.posterPopupItem = match }, onClick = { state.openDetails(match, spot, picture) },
             ),
     ) {

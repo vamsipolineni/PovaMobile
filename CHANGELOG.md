@@ -1,5 +1,67 @@
 # What changed in pova
 
+## 1.0.4
+
+### Added
+- The page of a title shows soft shapes for the story, episodes, cast and details while they load, instead of one small sign.
+- Many more details: original title, release date, seasons, episodes, creator, network, studio, budget and box office. These come from TMDB and need a TMDB key.
+- Wins, nominations, the age rating and, for a series, whether it goes on, in thin frames below the name. TMDB fills in a missing age rating.
+- "More" and "Less" below a long story, which can now be read to its end.
+- In the player: the picture quality, where the source offers several, a font for subtitles, and a slider for their timing.
+- A rating map for series: the score of every episode of a season in colours, with the best and the lowest. The scores come from TMDB and need a TMDB key. It can be switched off in Extras.
+- A title of the Daily Top 10 says its place, like "#1 in movies today", on the large cards of Home and on its own page.
+- After TMDB is added or switched on, pova offers to restart. "Ignore" goes on without it.
+
+### Changed
+- Home has two styles for its large films: "Top Deck", which a new install starts with, and the new "Full screen", where the picture fills the top of the phone. "Wide" and "Three for tonight" are gone; whoever had one of them now has "Top Deck".
+- The player is new, for films, series and Live TV: plain buttons, the time left at the end of the bar, one menu for "Audio & subtitles" and one for "Settings", with everything else inside. For a channel it also shows when a programme began and when it ends.
+- Continue Watching has smaller cards with everything on the picture. Hold a card for its details, to save it, to mark it as watched or to remove it.
+- On the page of a title, "Download" stands in the row of buttons, in place of "Trailer". Trailers have their own part further down, when the add-on names any.
+- Signing up and logging in: a taller card, bigger fields, and soft movement between "Sign up" and "Log in". A tap anywhere on a field opens it.
+- The scores from MDBList stand beside the logo of each website, in its colour. The digital release stands in a thin frame.
+- At first only the scores of IMDb, Rotten Tomatoes and Popcorn show. The others can be switched on in Extras. Your own choices stay.
+
+### Fixed
+- The whole cast and all trailers are shown, not only the first ones. When no add-on names the cast, TMDB does.
+- "N/A" and "null" no longer stand among the details.
+- Battery: a paused channel went on loading after the app was left, and a paused film kept its decoder. Now a channel stops after two seconds and a film after a minute; both go on where they should when you come back.
+- Battery: while the app is not on the screen, it no longer reloads Home at every change of network, nor the charts every quarter of an hour. The widget is only drawn again when something changed, and new episodes are not looked for while the battery is low.
+- Battery: the line below the large films of Home redraws the screen once a second instead of four times. Home, left alone, is drawn about half as often.
+- With large letters, the names below the round buttons of a title are no longer cut off.
+- In Appearance and Layout, a tap on the name below a picture chooses it too.
+- pova could be open twice, for example after the widget and then the app icon. Now it opens only once, which saves memory and power.
+- In the player, the sound is named in words people know, like "AAC" or "Dolby Digital".
+
+### Removed
+- Everything made for television sets: the separate TV app, its side bar and the remote control. Live TV and "Cast to TV" stay.
+
+## 1.0.3
+
+### Added
+- **Continue with Google** on the login page of phones, when it is set up: see docs/ACCOUNTS.md.
+- New profile pictures in 3D: forty of them. Whoever had one of the old ones has the new one of the same kind.
+- The login page shows a cinema.
+- New pictures in Settings. Every choice for the large cards of Home has one of its own.
+- With "Names on the menu" off, the menu is narrower.
+- The falling snow of Christmas has crystals, depth and wind.
+- Search by voice has a window of its own that shows the words as they are understood. It asks for the microphone; without it, the window of the phone is used as before.
+
+### Fixed
+- "Pick for me" and "Movie night" have photos of their own, instead of cut-off posters.
+- The fields of the login page move softly when they are tapped.
+- The page of a title keeps asking its add-on by itself when the first answer fails or is empty, and waits longer for slow add-ons. Titles whose list has only a picture get their name as soon as the add-on answers.
+- The story and cast are shown when only the name is missing from the answer.
+- The story, cast, trailers and episodes come from the open film catalog again when an add-on does not give them. No TMDB key is needed.
+- Titles that share their name are told apart by the names of their episodes and by their cast, when the add-on gives no year. "Criminal Justice" gets the year, rating and logo of the right one of its two shows.
+- When a page tells more than the list did, the logo of the title is looked for again.
+- A page that lacks only its rating gets one, also when a film and a show have the same name and year.
+- When an add-on gives one rating in its list and another on its page, the page shows the one that stands on the poster.
+- Rating and genres are back under titles and on the large cards of Home, also without TMDB. When nothing comes at first, they are asked for again.
+- "More like this" also works without TMDB: by genre, or else with what stands in the same row.
+- A film catalog that fails once is asked again, so pages without a TMDB key do not stay empty.
+- An open page no longer waits behind what Home and Discover ask TMDB.
+- The Movies and Series filters ask add-ons for less at a time, and leave one alone that does not answer.
+
 ## 1.0.2
 
 ### New

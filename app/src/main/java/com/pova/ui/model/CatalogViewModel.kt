@@ -10,6 +10,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pova.ui.data.AddonRepository
+import com.pova.ui.data.hasName
 import com.pova.ui.data.CatalogItem
 import com.pova.ui.data.CatalogRow
 import com.pova.ui.data.CinemetaEnricher
@@ -43,6 +44,7 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
     private fun persistPrefs() = settings.persistPrefs()
 
     val extras = HomeExtras(storage, settings)
+
     var loadedTmdbHeroFilterKey by mutableStateOf("")
     val enrichedHeroKeys = mutableSetOf<String>()
     var isLoadingHome by mutableStateOf(false)
@@ -330,7 +332,19 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
         }
     }
 
+    /** Facts, logos and pictures for the large films. What came with nothing is asked again after a while. */
     suspend fun enrichHeroItems(context: android.content.Context) {
+        enrichHeroOnce(context)
+        for (pause in HERO_PAUSES) {
+            val bare = heroItems.filter { !it.isLive && it.genres.isEmpty() && it.rating.isBlank() }
+            if (isOffline || bare.isEmpty()) return
+            kotlinx.coroutines.delay(pause)
+            bare.forEach { enrichedHeroKeys.remove("${it.addonBaseUrl}:${it.type}:${it.id}") }
+            enrichHeroOnce(context)
+        }
+    }
+
+    private suspend fun enrichHeroOnce(context: android.content.Context) {
         if (isOffline || heroItems.isEmpty()) return
         val activeTmdbToken = if (tmdbMasterEnabled) storage.getString("daily_token", "") else ""
         val activeMdbKey = if (mdblistMasterEnabled) mdblistApiKey else ""
@@ -358,7 +372,7 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
                 }
             }
         }
-        findLogos(heroItems.filter { item -> waiting.any { key(it) == key(item) } }, activeTmdbToken)
+        kotlinx.coroutines.withContext(com.pova.ui.data.Online.InBackground) { findLogos(heroItems.filter { item -> waiting.any { key(it) == key(item) } }, activeTmdbToken) }
         // Some lists give only a name, and several films can have it. The add-on's own page has the year, so those are looked up once more.
         val names = waiting.mapTo(HashSet()) { key(it) }
         val (nowUnclear, laterUnclear) = heroItems.toList().filter { key(it) in names && unclear(it) }.partition { first != null && key(it) == key(first) }
@@ -375,7 +389,7 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
                     if (place >= 0 && clear != heroItems[place]) heroItems[place] = clear
                 }
             }
-            findLogos(found.map { it.second }, activeTmdbToken)
+            kotlinx.coroutines.withContext(com.pova.ui.data.Online.InBackground) { findLogos(found.map { it.second }, activeTmdbToken) }
         }
     }
 
@@ -407,7 +421,8 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
     private suspend fun askAddon(context: android.content.Context, item: CatalogItem, tmdbToken: String, mdbKey: String, now: Boolean = false): CatalogItem {
         val own = installedAddons.filter { it.enabled && it.baseUrl == item.addonBaseUrl }
         val told = try {
-            kotlinx.coroutines.withTimeoutOrNull(9_000L) { AddonRepository.fetchMeta(own, item) }?.item
+            kotlinx.coroutines.withTimeoutOrNull(9_000L) { AddonRepository.fetchMeta(own, item) }
+                ?.let { page -> kotlinx.coroutines.withTimeoutOrNull(6_000L) { CinemetaEnricher.identified(page, tmdbToken) } ?: page }?.item
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -420,7 +435,7 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
         )
         val more = if (unclear(known)) known else CinemetaEnricher.enrichHero(context, known, tmdbToken, mdbKey, tmdbArtworkEnabled, now = now)
         // It stays the same title of the same add-on, so that playing it still works.
-        return more.copy(id = item.id, type = item.type, title = item.title, addonBaseUrl = item.addonBaseUrl, imdbKey = more.imdbKey ?: told.id.takeIf { it.matches(Regex("tt[0-9]+")) })
+        return more.copy(id = item.id, type = item.type, title = if (item.hasName) item.title else told.title, addonBaseUrl = item.addonBaseUrl, imdbKey = more.imdbKey ?: told.id.takeIf { it.matches(Regex("tt[0-9]+")) })
     }
 
     /** The story, the facts and the logo of one title that somebody looks at, when its row did not have them. */
@@ -503,4 +518,6 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
         installedAddons.addAll(storage.loadAddons())
         syncCatalogs()
     }
+
+    private companion object { val HERO_PAUSES = listOf(5_000L, 20_000L) }
 }

@@ -1,8 +1,6 @@
 package com.pova.ui.player
 
 import androidx.compose.foundation.focusGroup
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -104,7 +102,6 @@ fun NextEpisodeCard(
     secondsLeft: Int?,
     progress: Float,
     modifier: Modifier = Modifier,
-    onFocused: (Boolean) -> Unit = {},
     onPlay: () -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -116,14 +113,8 @@ fun NextEpisodeCard(
         exit = fadeOut(tween(160)) + slideOutHorizontally(tween(200)) { it / 4 },
     ) {
         val next = episode ?: return@AnimatedVisibility
-        val focus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
-        // With a remote, OK plays the next episode right away.
-        if (com.pova.ui.components.LocalIsTv.current) {
-            androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-            androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onFocused(false) } }
-        }
         Box(
-            Modifier.focusRequester(focus).onFocusChanged { onFocused(it.hasFocus) }.focusGroup().width(290.dp)
+            Modifier.focusGroup().width(290.dp)
                 .pictureCard(RoundedCornerShape(24.dp)).clickable(enabled = false) {},
         ) {
             RealPosterImage(next.thumbnail ?: fallbackArt, next.title, Modifier.fillMaxWidth().height(134.dp).meltDown(0.34f))

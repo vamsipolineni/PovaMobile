@@ -40,6 +40,7 @@ internal val licences = listOf(
     Licence("FFmpeg decoder", "GPL 3.0", "GPL-3.0.txt"),
     Licence("Android libraries", "Apache 2.0", "Apache-2.0.txt"),
     Licence("MaterialKolor, Colormath", "MIT", "MaterialKolor-MIT.txt", "Colormath-MIT.txt"),
+    Licence("Fluent Emoji", "MIT · Microsoft", "FluentEmoji-MIT.txt"),
     Licence("Public Suffix List", "MPL 2.0", "MPL-2.0.txt"),
     Licence("Fonts", "SIL Open Font License 1.1", "Fraunces-OFL.txt", "PlusJakartaSans-OFL.txt"),
 )
@@ -76,7 +77,6 @@ internal fun licencePieces(text: String): List<String> = text.replace("\r", "").
 @Composable
 internal fun licenceText(files: List<String>): List<String> {
     val context = LocalContext.current
-    @Suppress("ProduceStateDoesNotAssignValue")
     val pieces by produceState(emptyList<String>(), files) {
         value = withContext(Dispatchers.IO) { files.flatMap { file -> runCatching { licencePieces(context.assets.open("licenses/$file").bufferedReader().use { it.readText() }) }.getOrDefault(emptyList()) } }
     }

@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Celebration
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Info
@@ -55,7 +56,6 @@ import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.Widgets
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -107,6 +107,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import com.pova.ui.model.CardCorners
 import com.pova.ui.model.HeroStyle
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import com.pova.ui.model.RowStyle
 import com.pova.ui.model.PosterSize
 import com.pova.ui.model.PovaAppState
@@ -151,7 +153,7 @@ internal fun GlassGroup(vararg rows: (@Composable () -> Unit)?) = Column(Modifie
 @Composable
 internal fun GroupTitle(text: String) = SerifTitle(text, Modifier.padding(start = 4.dp, top = PovaSpace.small), size = 18.sp)
 
-/** The whole row is the switch, so there is one place to tap or to stop with a remote. */
+/** The whole row is the switch, so there is one place to tap or to stop with a keyboard. */
 @Composable
 internal fun SwitchRow(title: String, note: String, checked: Boolean, icon: ImageVector? = null, onChange: (Boolean) -> Unit) = Box(
     Modifier.toggleable(checked, role = Role.Switch, onValueChange = onChange),
@@ -233,13 +235,13 @@ private fun SettingsHome(state: PovaAppState) {
                         if (it) com.pova.ui.work.askToNotify(activity)
                     }
                 },
-                if (com.pova.ui.components.LocalIsTv.current) null else ({
+                {
                     SwitchRow("Vibration", "A light tap on buttons", state.haptics, Icons.Rounded.Vibration) {
                         state.haptics = it
                         state.persistPrefs()
                         state.tap()
                     }
-                }),
+                },
             )
         }
         item { GroupTitle("App") }
@@ -465,9 +467,9 @@ private fun LazyListScope.layoutPage(state: PovaAppState) {
             RowStyle.entries.forEach { style ->
                 StylePicture(style.label, state.rowStyle == style, Modifier.weight(1f), { state.rowStyle = style; state.persistPrefs() }) {
                     when (style) {
-                        RowStyle.MIDDLE -> { SmallScene(R.drawable.scene_reef, -51, 0, 42, 62, true); SmallScene(R.drawable.scene_forest, 51, 0, 42, 62, true); SmallScene(R.drawable.scene_dunes, 0, 0, 54, 82) }
-                        RowStyle.NAMED -> listOf(R.drawable.scene_dunes to -31, R.drawable.scene_reef to 31).forEach { (scene, x) -> SmallScene(scene, x, 0, 56, 84) }
-                        RowStyle.FRAMED -> listOf(Triple(R.drawable.scene_rose, -31, 0xFF6B2440), Triple(R.drawable.scene_reef, 31, 0xFF0F5D73)).forEach { (scene, x, colour) ->
+                        RowStyle.MIDDLE -> { SmallScene(R.drawable.sample_film, -51, 0, 42, 62, true); SmallScene(R.drawable.sample_tickets, 51, 0, 42, 62, true); SmallScene(R.drawable.sample_masks, 0, 0, 54, 82) }
+                        RowStyle.NAMED -> listOf(R.drawable.sample_masks to -31, R.drawable.sample_film to 31).forEach { (scene, x) -> SmallScene(scene, x, 0, 56, 84) }
+                        RowStyle.FRAMED -> listOf(Triple(R.drawable.sample_music, -31, 0xFF6B2440), Triple(R.drawable.sample_film, 31, 0xFF0F5D73)).forEach { (scene, x, colour) ->
                             Box(Modifier.offset(x.dp, 0.dp).requiredSize(56.dp, 84.dp).background(Color(colour), RoundedCornerShape(10.dp)).border(1.dp, cardRim, RoundedCornerShape(10.dp)))
                             SmallScene(scene, x, 0, 48, 76)
                         }
@@ -524,7 +526,10 @@ private fun StylePicture(name: String, chosen: Boolean, modifier: Modifier, onCl
                 .pictureCard(RoundedCornerShape(18.dp)).semantics { selected = chosen }.clickable(onClickLabel = name, onClick = onClick),
             Alignment.Center, content = drawing,
         )
-        Text(name, color = Color.White.copy(alpha = if (chosen) 1f else 0.72f), fontSize = PovaTextSize.small, fontWeight = FontWeight.SemiBold, maxLines = 2, textAlign = TextAlign.Center)
+        Text(
+            name, Modifier.pointerInput(onClick) { detectTapGestures { onClick() } }, // The name chooses as well as the picture.
+            color = Color.White.copy(alpha = if (chosen) 1f else 0.72f), fontSize = PovaTextSize.small, fontWeight = FontWeight.SemiBold, maxLines = 2, textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -537,8 +542,8 @@ private fun TopTenDrawing(look: TopTenLook) {
     @Composable
     fun Number(place: Int, x: Int, y: Int, size: Int) = PlaceNumber(place, Modifier.offset(x.dp, y.dp).wrapContentSize(unbounded = true), with(androidx.compose.ui.platform.LocalDensity.current) { size.dp.toSp() })
     when (look) {
-        TopTenLook.WIDE -> { SmallScene(R.drawable.scene_harbour, 0, 0, 124, 72); Number(1, -44, 14, 44) }
-        TopTenLook.NUMBERS -> { Number(1, -56, 14, 72); SmallScene(R.drawable.scene_dunes, -25, -4, 48, 72); Number(2, 16, 14, 72); SmallScene(R.drawable.scene_reef, 48, -4, 48, 72) }
+        TopTenLook.WIDE -> { SmallScene(R.drawable.sample_camera, 0, 0, 124, 72); Number(1, -44, 14, 44) }
+        TopTenLook.NUMBERS -> { Number(1, -56, 14, 72); SmallScene(R.drawable.sample_masks, -25, -4, 48, 72); Number(2, 16, 14, 72); SmallScene(R.drawable.sample_film, 48, -4, 48, 72) }
     }
 }
 
@@ -551,9 +556,8 @@ private fun HeroDrawing(style: HeroStyle) {
         Box(Modifier.width(18.dp).height(6.dp).background(LocalPovaColors.current.accent, CircleShape))
     }
     when (style) {
-        HeroStyle.WIDE -> { SmallScene(R.drawable.scene_harbour, 0, 0, 90, 56); Lines(-24, 14) }
-        HeroStyle.THREE -> { SmallScene(R.drawable.scene_harbour, 0, -17, 88, 54); SmallScene(R.drawable.scene_dunes, -23, 31, 42, 34); SmallScene(R.drawable.scene_reef, 23, 31, 42, 34); Lines(-24, -3) }
-        HeroStyle.TOP_DECK -> { SmallScene(R.drawable.scene_reef, 0, -10, 46, 76); SmallScene(R.drawable.scene_dunes, 0, -5, 54, 78); SmallScene(R.drawable.scene_harbour, 0, 3, 62, 82) }
+        HeroStyle.FULL -> { SmallScene(R.drawable.sample_camera, 0, 0, 74, 104); Lines(0, 30) }
+        HeroStyle.TOP_DECK -> { SmallScene(R.drawable.sample_film, 0, -10, 46, 76); SmallScene(R.drawable.sample_masks, 0, -5, 54, 78); SmallScene(R.drawable.sample_camera, 0, 3, 62, 82) }
     }
 }
 
@@ -583,7 +587,7 @@ private fun LazyListScope.playbackPage(state: PovaAppState) {
 @Composable
 private fun SubtitlePage(state: PovaAppState) = Column(verticalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
     Box(Modifier.fillMaxWidth().height(208.dp).clip(RoundedCornerShape(26.dp)).border(1.dp, cardRim, RoundedCornerShape(26.dp)), Alignment.BottomCenter) {
-        Scene(R.drawable.scene_forest, Modifier.fillMaxSize())
+        Scene(R.drawable.sample_ferry, Modifier.fillMaxSize())
         val edge = when (state.subtitleEdgeMode) {
             0 -> Shadow(Color.Black, blurRadius = 5f)
             1 -> Shadow(Color.Black.copy(alpha = 0.85f), androidx.compose.ui.geometry.Offset(4f, 4f), 5f)

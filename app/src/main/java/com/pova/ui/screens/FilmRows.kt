@@ -1,14 +1,11 @@
 package com.pova.ui.screens
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.BringIntoViewSpec
-import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
@@ -33,17 +30,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
@@ -55,16 +48,13 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pova.ui.components.Icon
-import com.pova.ui.components.LocalIsTv
 import com.pova.ui.components.ratingPill
 import com.pova.ui.components.RealPosterImage
 import com.pova.ui.components.Text
 import com.pova.ui.components.cardRim
 import com.pova.ui.components.pane
-import com.pova.ui.components.posterIndication
 import com.pova.ui.components.posterSpot
 import com.pova.ui.components.rememberPosterSpot
-import com.pova.ui.components.tvPoster
 import com.pova.ui.data.eachOnce
 import com.pova.ui.data.CatalogItem
 import com.pova.ui.data.CatalogRow
@@ -162,7 +152,7 @@ private fun Poster(item: CatalogItem, saved: Boolean, rating: Boolean, modifier:
 private fun CardRow(row: CatalogRow, state: PovaAppState, card: @Composable (CatalogItem, Boolean, DpSize, PosterSpot) -> Unit) {
     val items = remember(row.items) { row.items.eachOnce() }
     val high = posterHeight(state)
-    val indication = posterIndication()
+    val indication = LocalIndication.current
     LazyRow(
     contentPadding = PaddingValues(horizontal = PovaSpace.page),
     horizontalArrangement = Arrangement.spacedBy(CardGap),
@@ -170,7 +160,7 @@ private fun CardRow(row: CatalogRow, state: PovaAppState, card: @Composable (Cat
     items(items, key = { "${row.key}:${it.type}:${it.id}" }) { item ->
         val spot = rememberPosterSpot()
         Box(
-            Modifier.tvPoster({ row.key + ":" + item.type + item.id }) { state.posterPopupItem = item }.combinedClickable(
+            Modifier.combinedClickable(
                 interactionSource = null, indication = indication,
                 onClick = { state.openDetails(item, spot, item.rowPicture) }, onLongClick = { state.posterPopupItem = item },
             ),
@@ -192,12 +182,6 @@ private fun FramedCard(item: CatalogItem, saved: Boolean, size: DpSize, spot: Po
     ) { Poster(item, saved, rating, Modifier.fillMaxWidth().height(size.height - 14.dp).posterSpot(spot), CardCorner.framed) }
 }
 
-/** A remote moves the row so that the chosen poster stands in the middle, as far as the row goes. */
-@OptIn(ExperimentalFoundationApi::class)
-private val toTheMiddle = object : BringIntoViewSpec {
-    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) = offset - (containerSize - size) / 2
-}
-
 /** How small the neighbours are, next to the one in the middle. */
 private const val ASIDE = 0.76f
 
@@ -205,53 +189,45 @@ private const val ASIDE = 0.76f
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MiddleRow(row: CatalogRow, state: PovaAppState) = BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val isTv = LocalIsTv.current
     val items = remember(row.items) { row.items.eachOnce() }
     val size = posterSize(row.items.first(), state).let { DpSize(it.width * 1.06f, it.height * 1.06f) }
     // The neighbours stand close together, and the one in the middle pushes them aside.
     val step = size.width * ASIDE + 8.dp
     val push = with(LocalDensity.current) { (size.width * (1f - ASIDE) / 2).toPx() }
     val start = if (items.size > 2) 1 else 0
-    val indication = posterIndication()
-    val list = rememberLazyListState(if (isTv) 0 else start)
-    var chosen by rememberSaveable { mutableIntStateOf(0) }
-    val edge = if (isTv) PovaSpace.page + (size.width - step) / 2 else ((maxWidth - step) / 2).coerceAtLeast(0.dp)
-    CompositionLocalProvider(LocalBringIntoViewSpec provides if (isTv) toTheMiddle else LocalBringIntoViewSpec.current) {
-        LazyRow(
-            state = list, contentPadding = PaddingValues(horizontal = edge),
-            flingBehavior = rememberSnapFlingBehavior(list, SnapPosition.Center),
-        ) {
-            itemsIndexed(items, key = { _, it -> "${row.key}:${it.type}:${it.id}" }) { index, item ->
-                val spot = rememberPosterSpot()
-                val picked by animateFloatAsState((index - chosen).coerceIn(-1, 1).toFloat(), tween(260), label = "picked")
-                // 0 in the middle, 1 from one step to the right, -1 to the left. Read while drawing, so sliding does not rebuild the row.
-                val away = {
-                    val layout = list.layoutInfo
-                    val here = layout.visibleItemsInfo.firstOrNull { it.index == index }
-                    when {
-                        isTv -> picked
-                        here == null -> (index - list.firstVisibleItemIndex).coerceIn(-1, 1).toFloat()
-                        else -> ((here.offset + here.size / 2f - (layout.viewportStartOffset + layout.viewportEndOffset) / 2f) / here.size).coerceIn(-1f, 1f)
-                    }
+    val indication = LocalIndication.current
+    val list = rememberLazyListState(start)
+    val edge = ((maxWidth - step) / 2).coerceAtLeast(0.dp)
+    LazyRow(
+        state = list, contentPadding = PaddingValues(horizontal = edge),
+        flingBehavior = rememberSnapFlingBehavior(list, SnapPosition.Center),
+    ) {
+        itemsIndexed(items, key = { _, it -> "${row.key}:${it.type}:${it.id}" }) { index, item ->
+            val spot = rememberPosterSpot()
+            // 0 in the middle, 1 from one step to the right, -1 to the left. Read while drawing, so sliding does not rebuild the row.
+            val away = {
+                val layout = list.layoutInfo
+                val here = layout.visibleItemsInfo.firstOrNull { it.index == index }
+                when {
+                    here == null -> (index - list.firstVisibleItemIndex).coerceIn(-1, 1).toFloat()
+                    else -> ((here.offset + here.size / 2f - (layout.viewportStartOffset + layout.viewportEndOffset) / 2f) / here.size).coerceIn(-1f, 1f)
                 }
-                Column(Modifier.width(step), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        Modifier.requiredWidth(size.width).height(size.height)
-                            .graphicsLayer {
-                                val side = away()
-                                scaleX = 1f - (1f - ASIDE) * abs(side)
-                                scaleY = scaleX
-                                translationX = push * side
-                            }
-                            .onFocusChanged { if (it.isFocused) chosen = index }
-                            .tvPoster({ row.key + ":" + item.type + item.id }) { state.posterPopupItem = item }
-                            .combinedClickable(
-                                interactionSource = null, indication = indication,
-                                onClick = { state.openDetails(item, spot, item.rowPicture) }, onLongClick = { state.posterPopupItem = item },
-                            ),
-                    ) {
-                        Poster(item, state.isSaved(item), state.showPosterMeta, Modifier.fillMaxSize().posterSpot(spot), CardCorner.poster) { 0.5f * abs(away()) }
-                    }
+            }
+            Column(Modifier.width(step), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    Modifier.requiredWidth(size.width).height(size.height)
+                        .graphicsLayer {
+                            val side = away()
+                            scaleX = 1f - (1f - ASIDE) * abs(side)
+                            scaleY = scaleX
+                            translationX = push * side
+                        }
+                        .combinedClickable(
+                            interactionSource = null, indication = indication,
+                            onClick = { state.openDetails(item, spot, item.rowPicture) }, onLongClick = { state.posterPopupItem = item },
+                        ),
+                ) {
+                    Poster(item, state.isSaved(item), state.showPosterMeta, Modifier.fillMaxSize().posterSpot(spot), CardCorner.poster) { 0.5f * abs(away()) }
                 }
             }
         }

@@ -130,7 +130,12 @@ data class EpisodeItem(
     val thumbnail: String?,
     val overview: String,
     val released: String,
+    /** Out of ten; zero when the add-on names none. */
+    val score: Double = 0.0,
 )
+
+/** The open film catalog writes "0" for an episode without votes. */
+internal fun JSONObject.episodeScore(): Double = optString("rating").toDoubleOrNull()?.takeIf { it > 0 && it <= 10 } ?: 0.0
 
 data class CastMember(
     val name: String,
@@ -203,6 +208,8 @@ object AddonRepository {
     }
 
     private val streamClient = client.newBuilder().readTimeout(18, TimeUnit.SECONDS).build()
+    /** For the page of a title. How long it may take is decided by who asks. */
+    private val pageClient = client.newBuilder().readTimeout(30, TimeUnit.SECONDS).build()
 
     private suspend fun getJson(url: String, http: OkHttpClient = client): JSONObject = suspendCancellableCoroutine { cont ->
         val req = Request.Builder()
@@ -349,12 +356,17 @@ object AddonRepository {
     }
 
     private const val OTHERS_PATIENCE_MS = 1_000L
+    const val META_PATIENCE_MS = 8_000L
 
     suspend fun fetchMeta(
         addons: List<InstalledAddon>,
         item: CatalogItem,
         /** What the title's own add-on says, before the others have answered. */
         first: suspend (FullMeta) -> Unit = {},
+        /** How long the title's own add-on may take. The others get the usual time. */
+        patience: Long = META_PATIENCE_MS,
+        /** The title's own add-on did not answer, or its answer was empty. */
+        onSilent: () -> Unit = {},
     ): FullMeta = coroutineScope {
         val candidates = buildList {
             addons.firstOrNull { it.enabled && it.baseUrl == item.addonBaseUrl && it.supportsResource("meta") }?.let { add(it) }
@@ -379,13 +391,13 @@ object AddonRepository {
         }
         val asked = candidates.map { addon ->
             async(Dispatchers.IO) {
-                withTimeoutOrNull(8000L) {
+                withTimeoutOrNull(if (addon.baseUrl == item.addonBaseUrl) patience else META_PATIENCE_MS) {
                     try {
                         val encodedId = URLEncoder.encode(item.id, "UTF-8").replace("+", "%20")
                         val url = endpoint(addon.baseUrl, "meta/${segment(item.type)}/$encodedId.json")
-                        val json = getJson(url)
-                        val meta = json.optJSONObject("meta") ?: return@withTimeoutOrNull null
-                        val updated = parseMetaSummary(meta, addon, item.type) ?: item
+                        val json = getJson(url, pageClient)
+                        val meta = json.optJSONObject("meta")?.takeIf { it.length() > 0 } ?: return@withTimeoutOrNull null
+                        val updated = parseMetaSummary(meta, addon, item.type, item) ?: item
                         val castArr = meta.optJSONArray("cast")
                         val cast = castArr.toStringList()
                         val director = meta.optJSONArray("director").toStringList()
@@ -476,6 +488,7 @@ object AddonRepository {
                                         thumbnail = v.optString("thumbnail").takeIf { it.isNotBlank() },
                                         overview = v.optString("overview", v.optString("description", "")),
                                         released = v.optString("released", "").take(10),
+                                        score = v.episodeScore(),
                                     ),
                                 )
                             }
@@ -504,6 +517,7 @@ object AddonRepository {
         }
         // The first is the add-on the title came from. Once it knows the title, one slow add-on does not hold up the page.
         val own = asked.firstOrNull()?.await()
+        if (own == null && candidates.firstOrNull()?.baseUrl == item.addonBaseUrl) onSilent()
         if (own != null && (own.item.description.isNotBlank() || own.episodes.isNotEmpty())) {
             if (asked.any { !it.isCompleted }) first(own)
             withTimeoutOrNull(OTHERS_PATIENCE_MS) { asked.joinAll() }
@@ -518,6 +532,7 @@ object AddonRepository {
         results.reduce { acc, next ->
             FullMeta(
                 item = acc.item.copy(
+                    title = if (acc.item.hasName) acc.item.title else next.item.title,
                     posterUrl = acc.item.posterUrl ?: next.item.posterUrl,
                     backgroundUrl = acc.item.backgroundUrl ?: next.item.backgroundUrl,
                     logoUrl = acc.item.logoUrl ?: next.item.logoUrl,
@@ -597,13 +612,20 @@ object AddonRepository {
             .firstOrNull { it.startsWith("https://") || it.startsWith("http://") }
     }
 
+    /** The other place an add-on may have it: a link to IMDb whose name is the rating. */
+    private fun JSONObject.linkedRating(): String = optJSONArray("links").let { links ->
+        (0 until (links?.length() ?: 0)).mapNotNull { links?.optJSONObject(it) }.firstOrNull { it.optString("category").equals("imdb", true) }
+            ?.optString("name")?.trim()?.takeIf { name -> name.toFloatOrNull()?.let { it > 0f && it <= 10f } == true }.orEmpty()
+    }
+
     private val unseen = Regex("[\\p{Cf}&&[^\u200c\u200d]]")
     private val spaces = Regex("\\s+")
 
-    private fun parseMetaSummary(m: JSONObject, addon: InstalledAddon, fallbackType: String): CatalogItem? {
-        val id = m.optString("id", "")
+    private fun parseMetaSummary(m: JSONObject, addon: InstalledAddon, fallbackType: String, /** What is known already. The facts of a page count without its name too. */ known: CatalogItem? = null): CatalogItem? {
+        val id = m.optString("id", "").ifBlank { known?.id.orEmpty() }
         // Line breaks and signs that cannot be seen would leave an empty place where the name belongs.
-        val title = m.optString("name", m.optString("title", "")).replace(unseen, "").replace(spaces, " ").trim()
+        val names = listOf("name", "title").filterNot(m::isNull).map { m.optString(it).replace(unseen, "").replace(spaces, " ").trim() } + known?.title.orEmpty()
+        val title = names.firstOrNull(::isName) ?: names.firstOrNull { it.isNotBlank() }.orEmpty()
         if (id.isBlank() || title.isBlank()) return null
         val genres = buildList {
             addAll(m.optJSONArray("genres").toStringList())
@@ -622,7 +644,7 @@ object AddonRepository {
             posterShape = m.optString("posterShape", "poster").lowercase().ifBlank { "poster" },
             description = m.optString("description", ""),
             year = m.optString("releaseInfo", m.optString("year", "")).take(9),
-            rating = m.optString("imdbRating", ""),
+            rating = m.optString("imdbRating", "").takeIf { it != "null" }.orEmpty().ifBlank { m.linkedRating() },
             genres = genres,
             addonName = addon.name,
             addonBaseUrl = addon.baseUrl,

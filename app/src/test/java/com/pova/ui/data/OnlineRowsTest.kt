@@ -64,8 +64,10 @@ class OnlineRowsTest {
 
     @Test fun onePageGivesSimilarTitlesTheSeriesAndWhereToWatch() = runBlocking {
         answers["find/tt1"] = """{"movie_results":[{"id":20}],"tv_results":[]}"""
-        answers["movie/20?"] = """{"id":20,"belongs_to_collection":{"id":7,"name":"Harbour Collection"},"recommendations":{"results":[${movie(31, "Alike")}]},"similar":{"results":[]},
-            "watch/providers":{"results":{"IN":{"link":"x","flatrate":[{"provider_name":"Netflix Standard with Ads","display_priority":9},{"provider_name":"Amazon Prime Video","display_priority":1},{"provider_name":"Netflix","display_priority":2}],"buy":[{"provider_name":"Shop","display_priority":3}]}}}}"""
+        answers["movie/20?"] = """{"id":20,"status":"Released","release_date":"2021-05-01","original_language":"de","budget":5000000,"production_companies":[{"name":"Lantern"}],
+            "credits":{"cast":[{"name":"Leela","character":"Ada","profile_path":"/l.jpg"}],"crew":[{"name":"Mara Lind","job":"Director"},{"name":"Noor Amin","job":"Writer"},{"name":"Noor Amin","job":"Story"}]},"belongs_to_collection":{"id":7,"name":"Harbour Collection"},"recommendations":{"results":[${movie(31, "Alike")}]},"similar":{"results":[]},
+            "watch/providers":{"results":{"IN":{"link":"x","flatrate":[{"provider_name":"Netflix Standard with Ads","display_priority":9},{"provider_name":"Amazon Prime Video","display_priority":1},{"provider_name":"Netflix","display_priority":2}],"buy":[{"provider_name":"Shop","display_priority":3}]}}},
+            "release_dates":{"results":[{"iso_3166_1":"US","release_dates":[{"certification":""},{"certification":"PG-13"}]},{"iso_3166_1":"IN","release_dates":[{"certification":"UA 13+"}]}]}}"""
         answers["collection/7"] = """{"name":"Harbour Collection","parts":[${movie(20, "Second Harbour", "2021-05-01")},${movie(19, "First Harbour", "2018-05-01")},${movie(21, "Third Harbour", "")}]}"""
         val found = tmdb.extras(film, similar = true, series = true, country = "IN")
         assertEquals(listOf("Alike"), found.similar.map { it.title })
@@ -73,7 +75,15 @@ class OnlineRowsTest {
         assertEquals("The film whose page is open keeps its own id", "tt1", found.series!!.films[1].id)
         assertEquals(listOf("Prime Video", "Netflix"), found.offers!!.stream)
         assertEquals(listOf("Shop"), found.offers!!.buy)
+        assertEquals(
+            TitleFacts(
+                status = "Released", released = "2021-05-01", language = "German", directors = listOf("Mara Lind"), writers = listOf("Noor Amin"), studios = listOf("Lantern"),
+                budget = 5_000_000L, cast = listOf(CastMember("Leela", "Ada", "https://image.tmdb.org/t/p/w185/l.jpg")), age = "UA 13+",
+            ),
+            found.facts,
+        )
         assertNull("Nothing for another country", tmdb.extras(film, true, true, "FR").offers)
+        assertEquals("Where a country has no rating, the American one", "PG-13", tmdb.extras(film, true, true, "FR").facts.age)
         assertEquals("Switched off means not asked", 0, asked.size.let { before -> tmdb.extras(film, false, false, null); asked.size - before })
     }
 
@@ -155,6 +165,17 @@ class OnlineRowsTest {
         assertEquals("https://image.tmdb.org/t/p/w300/s1.jpg", season[1]!!.picture)
         assertEquals("It begins", season[1]!!.story)
         assertNull(season[2]!!.picture)
+    }
+
+    @Test fun episodesGetScoresOnlyFromVotes() = runBlocking {
+        answers["find/tt1"] = """{"tv_results":[{"id":60}]}"""
+        answers["tv/60/season/3"] = """{"episodes":[{"episode_number":1,"vote_average":8.64,"vote_count":120},{"episode_number":2,"vote_average":0.0,"vote_count":0},{"episode_number":3}]}"""
+        assertEquals(mapOf(1 to 8.64, 2 to 0.0, 3 to 0.0), tmdb.season(film.copy(type = "series"), 3).mapValues { it.value.score })
+    }
+
+    @Test fun theOpenCatalogWritesScoresAsWords() {
+        fun score(json: String) = org.json.JSONObject(json).episodeScore()
+        assertEquals(listOf(7.7, 8.1, 0.0, 0.0, 0.0, 0.0), listOf("""{"rating":"7.7"}""", """{"rating":8.1}""", """{"rating":"0"}""", """{"rating":"N/A"}""", """{"rating":"77"}""", "{}").map(::score))
     }
 
     @Test fun mdbListListsByWordsAndByAddress() = runBlocking {

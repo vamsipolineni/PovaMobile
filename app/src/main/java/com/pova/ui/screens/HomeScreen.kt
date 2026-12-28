@@ -41,11 +41,8 @@ import androidx.compose.foundation.shape.CircleShape
 import coil3.imageLoader
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Info
 import com.pova.ui.components.Text
 import androidx.compose.material3.Text as NameText
 import androidx.compose.runtime.Composable
@@ -74,7 +71,6 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.asDrawable
-import com.pova.ui.components.tvPoster
 import com.pova.ui.components.HomeSkeleton
 import com.pova.ui.components.PreloadArtwork
 import kotlinx.coroutines.Dispatchers
@@ -83,13 +79,15 @@ import kotlinx.coroutines.withContext
 import com.pova.ui.R
 import com.pova.ui.components.EmptyMessageCard
 import com.pova.ui.components.RealPosterImage
-import com.pova.ui.components.meltDown
 import com.pova.ui.components.pictureCard
 import com.pova.ui.components.posterSpot
 import com.pova.ui.components.rememberPosterSpot
 import com.pova.ui.data.eachOnce
 import com.pova.ui.data.CatalogItem
 import com.pova.ui.data.PovaStorage
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.foundation.border
+import androidx.compose.material3.Icon
 import com.pova.ui.model.HeroStyle
 import com.pova.ui.model.PovaAppState
 import com.pova.ui.theme.LocalPovaColors
@@ -205,7 +203,7 @@ internal fun CatalogItem.pageLogos(art: com.pova.ui.data.TitleArt?): List<String
 
 /** How long a film stays in the hero, and in how many steps its dot fills. */
 private const val HERO_MS = 6_000L
-private const val HERO_STEPS = 24
+private const val HERO_STEPS = 6
 
 /** Fetches what the large films need. A place of its own, so that an answer changes only the hero. */
 @Composable
@@ -297,7 +295,6 @@ private fun HeroDots(state: PovaAppState, accent: Color, dragging: Boolean) {
             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val onTv = com.pova.ui.components.LocalIsTv.current
             state.heroItems.indices.forEach { i ->
                 val active = i == state.heroIndex
                 val w by animateDpAsState(if (active) 28.dp else 6.dp, label = "dot_w")
@@ -307,7 +304,7 @@ private fun HeroDots(state: PovaAppState, accent: Color, dragging: Boolean) {
                         .width(w)
                         .clip(CircleShape)
                         .background(Color.White.copy(alpha = if (active) 0.28f else 0.22f))
-                        .clickable(enabled = !onTv) { state.heroIndex = i },
+                        .clickable { state.heroIndex = i },
                 ) {
                     if (active) {
                         // Read while drawing: the timer must not recompose the hero 60 times a second.
@@ -403,13 +400,7 @@ fun HomeScreen(state: PovaAppState) {
             )
 
         }
-        LazyColumn(
-            state = scroll,
-            // The background runs on behind the television's side bar.
-            modifier = Modifier.fillMaxSize().padding(start = if (com.pova.ui.components.LocalIsTv.current) com.pova.ui.components.TvRailSpace else 0.dp),
-            contentPadding = PaddingValues(bottom = 108.dp),
-        ) {
-        item(key="halo_header") {
+        val header = @Composable {
             Row(
                 Modifier.fillMaxWidth().statusBarsPadding().christmasLights().padding(start = 18.dp, end = 18.dp, top = if (LocalChristmas.current.isOn) 22.dp else 10.dp, bottom = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -427,6 +418,16 @@ fun HomeScreen(state: PovaAppState) {
                     contentAlignment = Alignment.Center,
                 ) { com.pova.ui.components.ProfileCircle(state.activeProfile, 40.dp) }
             }
+        }
+        // The full-screen picture runs on behind the name of the app, which then lies on the picture and moves with it.
+        val underHeader = state.heroStyle == HeroStyle.FULL && state.showHero && !noHero && state.hasEnabledAddons && !(state.isOffline && state.catalogRows.isEmpty())
+        LazyColumn(
+            state = scroll,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 108.dp),
+        ) {
+        item(key="halo_header") {
+            if (!underHeader) header()
         }
 
         if (state.isOffline && state.catalogRows.isEmpty()) {
@@ -460,7 +461,7 @@ fun HomeScreen(state: PovaAppState) {
 
         if (state.isLoadingHome && noHero) {
             item {
-                rowPosterSize(state).let { HomeSkeleton(it.width, it.height, state.showHero) }
+                rowPosterSize(state).let { HomeSkeleton(it.width, it.height, state.showHero, full = state.heroStyle == HeroStyle.FULL) }
             }
             return@LazyColumn
         }
@@ -484,8 +485,13 @@ fun HomeScreen(state: PovaAppState) {
         // Stacked Hero Deck from REAL addon catalog data (NO long-press menu on hero)
         if (state.showHero && !noHero) {
             item(key = "home-hero") {
-                Spacer(Modifier.height(if (state.heroStyle == HeroStyle.TOP_DECK) 22.dp else 4.dp))
-                Hero(state, animatedAmbient) { dragging=it }
+                if (underHeader) Box {
+                    Hero(state, animatedAmbient) { dragging = it }
+                    header()
+                } else {
+                    Spacer(Modifier.height(22.dp))
+                    Hero(state, animatedAmbient) { dragging = it }
+                }
                 Spacer(Modifier.height(12.dp))
 
                 HeroDots(state, accent, dragging)
@@ -551,7 +557,7 @@ private fun ContinueWatchingRow(state: PovaAppState, cwItems: List<CatalogItem>,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = PovaSpace.page),
         )
-        val cardWidth = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.82f).coerceIn(250f, 330f).dp
+        val cardWidth = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.67f).coerceIn(230f, 300f).dp
         LazyRow(
             contentPadding = PaddingValues(horizontal = PovaSpace.page),
             horizontalArrangement = Arrangement.spacedBy(PovaSpace.medium),
@@ -561,47 +567,48 @@ private fun ContinueWatchingRow(state: PovaAppState, cwItems: List<CatalogItem>,
     }
 }
 
-/** A started title: the picture melts into the card, with everything to go on below it. */
+/** "Season 2 · Episode 4" is long for a small card: "S2 E4" says the same. */
+internal fun shortEpisode(label: String) = label.replace(Regex("Season (\\d+) · Episode (\\d+)"), "S$1 E$2")
+
+/** A started title: its name, what is left and the button to go on, all on the picture. Holding it brings the other choices. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun WatchingCard(state: PovaAppState, item: CatalogItem, width: androidx.compose.ui.unit.Dp) {
     val spot = rememberPosterSpot()
-    val isTv = com.pova.ui.components.LocalIsTv.current
     val picture = item.backgroundUrl ?: item.posterUrl
+    val letters = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.4f)
     val resume = {
         state.openDetails(item, spot, picture)
         state.openStreamPicker(item, item.lastEpisodeId ?: item.id, item.lastEpisodeLabel ?: item.title)
     }
     Box(
         Modifier
-            .width(width)
-            .tvPoster({ "watching:" + item.type + item.id }) { state.cwPopupItem = item }
+            .width(width).height(width * 0.573f * letters)
             .pictureCard(RoundedCornerShape(com.pova.ui.theme.CardCorner.large))
             .christmasSnow(com.pova.ui.theme.CardCorner.large)
             .combinedClickable(
-                onClick = { if (isTv) resume() else state.openDetails(item, spot, picture) },
+                onClick = { state.openDetails(item, spot, picture) },
+                onLongClickLabel = "Options",
                 onLongClick = { state.cwPopupItem = item },
             ),
     ) {
-        RealPosterImage(picture, item.title, Modifier.fillMaxWidth().height(width * 0.62f).posterSpot(spot).meltDown(0.34f))
-        Column(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = width * 0.40f, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(PovaSpace.hair),
-        ) {
-            // The same height with a logo and without, so that all cards end on one line.
-            Box(Modifier.height(52.dp), Alignment.BottomStart) { com.pova.ui.components.TitleLogo(item.title, remember(item.id, item.logoUrl, item.imdbKey) { item.heroArt("logo") }, height = 52.dp) }
-            val left = item.timeLeftLabel.takeIf { state.showCwTime && it.isNotEmpty() }
-            NameText(
-                listOfNotNull(item.lastEpisodeLabel?.takeIf { it.isNotBlank() && it != item.title }, left?.let { com.pova.ui.data.Lang.t(it) }).joinToString(" · "),
-                color = Color.White.copy(alpha = 0.74f), fontSize = PovaTextSize.small, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            if (state.showCwBar && item.progress > 0f) com.pova.ui.components.ProgressLine(item.progress, Modifier.padding(top = 5.dp))
-            // A remote opens the card itself; holding OK brings the rest.
-            if (!isTv) Row(Modifier.padding(top = PovaSpace.snug), Arrangement.spacedBy(PovaSpace.small), Alignment.CenterVertically) {
-                com.pova.ui.components.MainButton("Resume", Modifier.weight(1f), height = 46.dp, onClick = resume)
-                com.pova.ui.components.RoundButton(Icons.Rounded.Info, "Details", size = 46.dp) { state.openDetails(item, spot, picture) }
-                com.pova.ui.components.RoundButton(Icons.Rounded.Close, "Remove from Continue Watching", size = 46.dp) { state.removeFromContinueWatching(item) }
+        RealPosterImage(picture, item.title, Modifier.fillMaxSize().posterSpot(spot))
+        // Dark enough for white letters on a white picture.
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.24f to Color.Transparent, 0.62f to Color.Black.copy(alpha = 0.62f), 1f to Color.Black.copy(alpha = 0.88f))))
+        Column(Modifier.align(Alignment.BottomCenter).padding(start = 13.dp, end = 13.dp, bottom = 13.dp), Arrangement.spacedBy(9.dp)) {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(PovaSpace.small), Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), Arrangement.spacedBy(PovaSpace.micro)) {
+                    NameText(item.title, color = Color.White, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val left = item.timeLeftLabel.takeIf { state.showCwTime && it.isNotEmpty() }
+                    val words = listOfNotNull(item.lastEpisodeLabel?.takeIf { it.isNotBlank() && it != item.title }?.let(::shortEpisode), left?.let { com.pova.ui.data.Lang.t(it) }).joinToString(" · ")
+                    if (words.isNotEmpty()) NameText(words, color = Color.White.copy(alpha = 0.78f), fontSize = PovaTextSize.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Box(
+                    Modifier.size(42.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)).border(1.5.dp, Color.White.copy(alpha = 0.85f), CircleShape).clickable(onClick = resume),
+                    Alignment.Center,
+                ) { Icon(Icons.Rounded.PlayArrow, "Resume", Modifier.size(24.dp), tint = Color.White) }
             }
+            if (state.showCwBar && item.progress > 0f) com.pova.ui.components.ProgressLine(item.progress)
         }
     }
 }

@@ -24,6 +24,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -108,7 +112,8 @@ class ScreenshotTest {
         coil3.SingletonImageLoader.setUnsafe(
             coil3.ImageLoader.Builder(context).components {
                 add(coil3.intercept.Interceptor { chain ->
-                    val drawing = drawings[chain.request.data.toString().removePrefix("art:")]
+                    val art = chain.request.data.toString().removePrefix("art:")
+                    val drawing = if (art == "white") android.graphics.Bitmap.createBitmap(160, 90, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.WHITE) } else drawings[art]
                     // Logos have a real address, or they are not taken for one.
                     val logo = chain.request.data.toString().takeIf { it.startsWith("https://logo.test/") }?.let { android.net.Uri.decode(it.substringAfterLast('/')) }
                     if (chain.request.data == PRINTED) {
@@ -197,8 +202,7 @@ class ScreenshotTest {
         }
     }
     @Test fun profileOpensOverTopDeck() = profileOpens(HeroStyle.TOP_DECK)
-    @Test fun profileOpensOverWide() = profileOpens(HeroStyle.WIDE)
-    @Test fun profileOpensOverThree() = profileOpens(HeroStyle.THREE)
+    @Test fun profileOpensOverFull() = profileOpens(HeroStyle.FULL)
 
     @Test fun premiumDeck() = screen("premium_deck", { fill(it) }) { HomeScreen(it) }
     /** The soft picture behind the top of Home, made by the real picture loader. */
@@ -217,7 +221,7 @@ class ScreenshotTest {
             }.build(),
         )
         screen("home_soft_backdrop", {
-            fill(it, HeroStyle.WIDE)
+            fill(it, HeroStyle.FULL)
             it.catalog.heroItems.clear()
             it.catalog.heroItems.addAll(gallery.take(5).map { film -> film.copy(posterUrl = "https://art.test/${film.id}", backgroundUrl = "https://art.test/${film.id}/wide") })
         }, act = {
@@ -230,13 +234,86 @@ class ScreenshotTest {
         org.junit.Assert.assertTrue("the backdrop was made small", softened > 0)
     }
 
-    @Test fun premiumWide() = screen("premium_wide", { fill(it, HeroStyle.WIDE) }) { HomeScreen(it) }
-    @Test fun premiumThree() = screen("premium_three", { fill(it, HeroStyle.THREE) }) { HomeScreen(it) }
-    @Test @Config(qualifiers = "w844dp-h390dp-land-xhdpi") fun wideSideways() = screen("hero_wide_sideways", { fill(it, HeroStyle.WIDE) }) { HomeScreen(it) }
-    @Test @Config(qualifiers = "w844dp-h390dp-land-xhdpi") fun threeSideways() = screen("hero_three_sideways", { fill(it, HeroStyle.THREE) }) { HomeScreen(it) }
-    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi") fun wideTv() = tv("hero_wide_tv", { fill(it, HeroStyle.WIDE) }, inset = false) { HomeScreen(it) }
-    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi") fun threeTv() = tv("hero_three_tv", { fill(it, HeroStyle.THREE) }, inset = false) { HomeScreen(it) }
-    @Test fun wideStarted() = screen("hero_wide_started", { fill(it, HeroStyle.WIDE); it.library.continueWatching.add(gallery[0].copy(positionMs = 3_000_000, durationMs = 5_520_000)) }) { HomeScreen(it) }
+    /** The first large card is the first of the chart. */
+    private fun chart(s: PovaAppState, day: java.time.LocalDate = java.time.LocalDate.now()) { s.catalog.extras.daily = gallery; s.catalog.extras.dailyDate = day.toString() }
+    private fun started(s: PovaAppState) { s.library.continueWatching.add(gallery[0].copy(positionMs = 3_000_000, durationMs = 5_520_000)) }
+    private fun says(words: String) = { rule.onAllNodesWithText(words)[0].assertExists(); Unit }
+    private val silent = { rule.onNodeWithText("#1 in", substring = true).assertDoesNotExist(); Unit }
+    @Test fun placeOnDeck() = screen("place_deck", { fill(it); chart(it) }, act = { says("#1 in movies today")() }) { HomeScreen(it) }
+    @Test fun placeOnFull() = screen("place_full", { fill(it, HeroStyle.FULL); chart(it) }, act = { says("#1 in movies today")() }) { HomeScreen(it) }
+    @Test fun placeOnStartedDeck() = screen("place_deck_started", { fill(it); chart(it); started(it) }) { HomeScreen(it) }
+    @Test fun placeOnStartedFull() = screen("place_full_started", { fill(it, HeroStyle.FULL); chart(it); started(it) }) { HomeScreen(it) }
+    @Test @Config(qualifiers = "w320dp-h700dp-xhdpi", fontScale = 1.3f) fun placeNarrow() = screen("place_narrow", { fill(it, HeroStyle.FULL); chart(it); it.settings.topTenWeek = true }) { HomeScreen(it) }
+    @Test @Config(qualifiers = "w844dp-h390dp-land-xhdpi") fun placeSideways() = screen("place_sideways", { fill(it, HeroStyle.FULL); chart(it) }) { HomeScreen(it) }
+    @Test fun placeOnPage() = scoresPage("place_page", false, all = false) { chart(it) }
+    @Test fun noPlaceFromYesterday() = screen("place_yesterday", { fill(it); chart(it, java.time.LocalDate.of(2024, 5, 1)) }, act = { silent() }) { HomeScreen(it) }
+    @Test fun noPlaceWhenTheChartIsOff() = screen("place_off", { fill(it); chart(it); it.tmdbDailyChartEnabled = false }, act = { silent() }) { HomeScreen(it) }
+    @Test fun placeSaysWhatTheChartIsMadeOf() {
+        fun words(kind: com.pova.ui.data.TopTen.Kind, week: Boolean) = placeWords(3, com.pova.ui.data.TopTen(kind, week))
+        assertEquals("#3 in movies today", words(com.pova.ui.data.TopTen.Kind.MOVIES, false))
+        assertEquals("#3 in series this week", words(com.pova.ui.data.TopTen.Kind.SERIES, true))
+        assertEquals("#3 today", words(com.pova.ui.data.TopTen.Kind.BOTH, false))
+    }
+    /** The words and the name of the app must be readable on the brightest picture there can be. */
+    @Test fun fullOnWhite() = screen("hero_full_white", { fill(it, HeroStyle.FULL); it.catalog.heroItems[0] = gallery[0].copy(posterUrl = "art:white", backgroundUrl = "art:white"); chart(it) }) { HomeScreen(it) }
+    @Test fun fullBlack() = screen("hero_full_midnight", { fill(it, HeroStyle.FULL) }, look = PovaLook.MIDNIGHT) { HomeScreen(it) }
+    @Test @Config(qualifiers = "w800dp-h1280dp-xhdpi") fun fullTablet() = screen("hero_full_tablet", { fill(it, HeroStyle.FULL) }) { HomeScreen(it) }
+    @Test fun fullWaits() = screen("home_loading_full", { fill(it, HeroStyle.FULL); it.catalog.heroItems.clear(); it.catalog.isLoadingHome = true }) { HomeScreen(it) }
+    /** Whoever had one of the two styles that are gone gets the new one; Top Deck stays. */
+    @Test fun topDeckIsTheDefault() {
+        val storage = storage()
+        fun style() = com.pova.ui.model.SettingsViewModel(storage, com.pova.ui.model.AppSession(storage)).heroStyle
+        assertEquals("a new install", HeroStyle.TOP_DECK, style())
+        for ((was, now) in listOf("WIDE" to HeroStyle.TOP_DECK, "THREE" to HeroStyle.TOP_DECK, "FULL" to HeroStyle.FULL, "TOP_DECK" to HeroStyle.TOP_DECK)) {
+            storage.saveString("hero_style", was)
+            assertEquals(was, now, style())
+        }
+    }
+    private fun lift() { rule.onRoot().performTouchInput { down(center); moveBy(androidx.compose.ui.geometry.Offset(0f, -430.dp.toPx())); advanceEventTime(400); up() }; rule.mainClock.advanceTimeBy(600) }
+    private fun watchingCard(name: String) = rule.onNode(androidx.compose.ui.test.SemanticsMatcher("card of $name") { node ->
+        node.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnLongClick)?.label == "Options" &&
+            node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().any { it.text == name }
+    })
+    @Test fun watchingCards() = screen("watching_cards", { fill(it, HeroStyle.FULL); chart(it) }, act = { lift(); rule.onNodeWithText("S2 E4", substring = true).assertExists() }) { HomeScreen(it) }
+    @Test @Config(qualifiers = "w320dp-h700dp-xhdpi", fontScale = 1.4f) fun watchingNarrow() = screen("watching_narrow", { fill(it); it.showHero = false; it.library.continueWatching[1] = gallery[6].copy(title = "The Very Long Way Round the World", posterUrl = "art:white", backgroundUrl = "art:white", positionMs = 3_000_000, durationMs = 5_520_000) }, act = { rule.onRoot().performTouchInput { down(androidx.compose.ui.geometry.Offset(width * .8f, 190.dp.toPx())); moveBy(androidx.compose.ui.geometry.Offset(-width * .72f, 0f)); advanceEventTime(400); up() } }) { HomeScreen(it) }
+    private val onPicture: androidx.compose.ui.test.TouchInjectionScope.() -> androidx.compose.ui.geometry.Offset = { androidx.compose.ui.geometry.Offset(width * .3f, height * .3f) }
+    /** The choices that holding a card brings, over Home. */
+    @Test fun watchingOptions() {
+        lateinit var state: PovaAppState
+        screen("watching_options", { state = it; fill(it, HeroStyle.FULL); chart(it) }, act = {
+            lift()
+            watchingCard("Northern Pines").performTouchInput { longClick(onPicture()) }
+            rule.mainClock.advanceTimeBy(700)
+            assertEquals("Northern Pines", state.cwPopupItem?.title)
+        }) { s ->
+            HomeScreen(s)
+            s.cwPopupItem?.let { com.pova.ui.components.LongPressPopupContainer(it.title, it.lastEpisodeLabel + " · " + it.timeLeftLabel, it.backgroundUrl, {}, "Resume" to {}, options(false, true), it.progress, "Remove from Continue Watching", {}) }
+        }
+    }
+    /** Holding a card opens nothing by itself, a tap opens the page, and the button goes on. */
+    @Test fun watchingCardAnswers() {
+        lateinit var state: PovaAppState
+        screen("watching_cards", { state = it; fill(it, HeroStyle.FULL); chart(it) }, act = {
+            lift()
+            watchingCard("Northern Pines").performTouchInput { longClick(onPicture()) }
+            rule.mainClock.advanceTimeBy(300)
+            assertEquals("Northern Pines", state.cwPopupItem?.title); org.junit.Assert.assertNull("holding opens no page", state.selectedDetails)
+            rule.runOnUiThread { state.cwPopupItem = null }; rule.mainClock.advanceTimeBy(300)
+            watchingCard("Northern Pines").performTouchInput { click(onPicture()) }
+            rule.mainClock.advanceTimeBy(300)
+            assertEquals("a tap opens the page", "Northern Pines", state.selectedDetails?.title); org.junit.Assert.assertFalse(state.showStreamPicker)
+            rule.runOnUiThread { state.selectedDetails = null }; rule.mainClock.advanceTimeBy(300)
+            rule.onAllNodes(androidx.compose.ui.test.hasContentDescription("Resume"))[0].performTouchInput { click() }
+            rule.mainClock.advanceTimeBy(300)
+            assertTrue("the button goes on", state.showStreamPicker)
+            rule.runOnUiThread { state.showStreamPicker = false; state.selectedDetails = null }; rule.mainClock.advanceTimeBy(300)
+        }) { HomeScreen(it) }
+    }
+    /** Home with the style nobody chose yet. */
+    @Test fun homeOfANewInstall() = screen("home_new_install", { val own = it.heroStyle; fill(it); it.heroStyle = own; chart(it) }) { HomeScreen(it) }
+    @Test fun premiumFull() = screen("premium_full", { fill(it, HeroStyle.FULL) }) { HomeScreen(it) }
+    @Test @Config(qualifiers = "w844dp-h390dp-land-xhdpi") fun fullSideways() = screen("hero_full_sideways", { fill(it, HeroStyle.FULL) }) { HomeScreen(it) }
+    @Test fun fullStarted() = screen("hero_full_started", { fill(it, HeroStyle.FULL); it.library.continueWatching.add(gallery[0].copy(positionMs = 3_000_000, durationMs = 5_520_000)) }) { HomeScreen(it) }
 
     /** The next film arriving, and the one before coming back: moments side by side. */
     private fun moving(style: HeroStyle) {
@@ -259,10 +336,9 @@ class ScreenshotTest {
         rule.runOnUiThread { state.heroIndex = 0 }
         repeat(2) { rule.mainClock.advanceTimeBy(80); keep() }
     }
-    @Test fun wideMoves() = moving(HeroStyle.WIDE)
-    @Test fun threeMoves() = moving(HeroStyle.THREE)
+    @Test fun fullMoves() = moving(HeroStyle.FULL)
 
-    /** A finger on a small card brings it forward; a pull on the wide card turns it, also past the last film. */
+    /** A pull on the full-screen picture turns it, also past the last film. */
     @Test fun heroFollowsTheFinger() {
         lateinit var state: PovaAppState
         val storage = storage()
@@ -270,20 +346,10 @@ class ScreenshotTest {
         rule.setContent {
             PovaTheme(Color(0xFF48B861), PovaLook.ARTWORK, 1f) {
                 state = rememberPovaAppState(storage)
-                remember { fill(state, HeroStyle.THREE); true }
+                remember { fill(state, HeroStyle.FULL); true }
                 HomeScreen(state)
             }
         }
-        rule.mainClock.advanceTimeBy(700)
-        fun small(name: String) = rule.onNode(androidx.compose.ui.test.SemanticsMatcher("small $name") { node ->
-            node.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.label == "Show larger" &&
-                node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().any { it.text == name }
-        })
-        small("Glass Reef").performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.4f, height * 0.6f)) }
-        rule.mainClock.advanceTimeBy(700)
-        assertEquals(2, state.heroIndex)
-        small("A Quiet Harbour").assertExists()
-        rule.runOnUiThread { state.heroStyle = HeroStyle.WIDE; state.heroIndex = 0 }
         rule.mainClock.advanceTimeBy(700)
         fun pull(from: Float, to: Float) {
             rule.onRoot().performTouchInput {
@@ -307,7 +373,7 @@ class ScreenshotTest {
             com.pova.ui.data.ServiceChart(i, name, List(10) { n -> gallery[(from + n) % gallery.size].copy(id = "tmdb:$i$n") }, if (i == 0) "US" else "IN")
         }
     }) { HomeScreen(it) }
-    @Test fun wideHeroHalfTurned() = screen("hero_wide_half_turned", { fill(it, HeroStyle.WIDE) }, act = {
+    @Test fun fullHeroHalfTurned() = screen("hero_full_half_turned", { fill(it, HeroStyle.FULL) }, act = {
         rule.onRoot().performTouchInput { down(androidx.compose.ui.geometry.Offset(width * 0.8f, height * 0.22f)); repeat(9) { moveBy(androidx.compose.ui.geometry.Offset(-width * 0.05f, 0f)) } }
     }) { HomeScreen(it) }
     @Test fun filmPageExtras() = screen("film_extras", { s ->
@@ -442,7 +508,6 @@ class ScreenshotTest {
         s.mdblistMasterEnabled = true; s.mdblistApiKey = "key"
         s.catalog.extras.lists.addAll(listOf(com.pova.ui.data.ListRow(1, "Films by the sea", "ann", 48), com.pova.ui.data.ListRow(2, "Quiet thrillers", "bo", 120)))
     }) { Box(Modifier.padding(16.dp)) { ListsOnHome(it) } }
-    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi") fun rowsTv() = tv("rows_tv", { fill(it); it.showHero = false; it.showCwRow = false }, inset = false) { HomeScreen(it) }
 
     /** A finger slides along the dock: the light follows, and the page opens when it lets go. */
     @Test fun dockFollowsTheFinger() {
@@ -543,6 +608,9 @@ class ScreenshotTest {
         }
         screen("discover_microphone", { fill(it) }) { SearchScreen(it) }
     }
+    @Test fun voiceListening() = screen("voice_listening", { fill(it) }) { SearchScreen(it); VoiceSheet(remember { VoiceState().apply { words = "A Quiet Harbour"; level = 0.8f } }, {}) {} }
+    @Test fun voiceStarts() = screen("voice_starts", { fill(it) }, look = PovaLook.MIDNIGHT, glass = null) { SearchScreen(it); VoiceSheet(remember { VoiceState() }, {}) {} }
+    @Test fun voiceProblem() = screen("voice_problem", { fill(it) }) { SearchScreen(it); VoiceSheet(remember { VoiceState().apply { problem = Ears.NOTHING_HEARD } }, {}) {} }
     /** An add-on that calls everything "other": a show that is known as one is not here, and what nobody knows is said below. */
     @Test fun discoverMovies() = screen("discover_movies", { s ->
         fill(s); s.catalog.catalogRows.clear(); s.searchFilter = "Movies"
@@ -625,6 +693,58 @@ class ScreenshotTest {
         val reef = gallery[2].copy(description = "A diver finds a drowned town that is not on any map, and somebody who has been waiting there.", rating = "7.6")
         page("premium_film", reef, com.pova.ui.data.FullMeta(reef, emptyList(), emptyList(), castMembers = cast, director = listOf("Mara Lind")))
     }
+    private val bare get() = gallery[2].copy(description = "", year = "", genres = emptyList(), rating = "", runtime = "")
+    /** Nothing is known yet but the name and the picture. The page is never opened, so it goes on waiting. */
+    @Test @Config(qualifiers = "w390dp-h1240dp-xhdpi") fun filmLoading() = screen("film_loading", { fill(it) }) { ContentDetailsScreen(bare, it) }
+    @Test @Config(qualifiers = "w390dp-h1440dp-xhdpi") fun seriesLoading() = screen("series_loading", { fill(it) }) { ContentDetailsScreen(pines.copy(description = "", year = "", genres = emptyList(), rating = "", runtime = ""), it) }
+    /** A tap on the name below a picture chooses it, not only one on the picture. */
+    @Test fun nameChoosesTheHomeStyle() {
+        lateinit var app: PovaAppState
+        screen("layout_by_name", { it.settingsSubRoute = "layout"; app = it }, act = { rule.onNodeWithText("Full screen").performTouchInput { click() } }) { SettingsScreen(it) }
+        org.junit.Assert.assertEquals(com.pova.ui.model.HeroStyle.FULL, app.heroStyle)
+    }
+
+    @Test fun nameChoosesTheTheme() {
+        lateinit var app: PovaAppState
+        screen("theme_by_name", { it.settingsSubRoute = "appearance"; app = it }, act = { rule.onNodeWithText("Aurora").performTouchInput { click() } }) { SettingsScreen(it) }
+        org.junit.Assert.assertEquals(PovaLook.AURORA, app.look)
+    }
+
+    /** With large letters every name below the round buttons of a page still stands there in full. */
+    private fun namesFit(name: String, words: List<String>) {
+        screen(name) { ContentDetailsScreen(title("m1", "A Quiet Harbour"), it) }
+        words.forEach { word ->
+            val seen = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            rule.onNodeWithText(word, useUnmergedTree = true).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(seen)
+            org.junit.Assert.assertFalse("$word is cut off", seen.first().isLineEllipsized(0) || seen.first().getLineEnd(0, visibleEnd = true) < word.length)
+        }
+    }
+
+    @Test @Config(qualifiers = "w360dp-h780dp-xhdpi", fontScale = 1.3f) fun buttonNamesBig() = namesFit("button_names_big", listOf("Save", "Watched", "Download", "Share"))
+    @Test @Config(qualifiers = "w320dp-h700dp-xhdpi", fontScale = 1.5f) fun buttonNamesBiggest() = namesFit("button_names_biggest", listOf("Save", "Watched", "Download", "Share"))
+    @Test @Config(qualifiers = "w320dp-h700dp-xhdpi", fontScale = 1.5f) fun buttonNamesHindi() = speaking(com.pova.ui.data.AppLanguage.HINDI) { namesFit("button_names_hindi", listOf("डाउनलोड")) }
+    @Test @Config(qualifiers = "w320dp-h700dp-xhdpi", fontScale = 1.5f) fun buttonNamesTelugu() = speaking(com.pova.ui.data.AppLanguage.TELUGU) { namesFit("button_names_telugu", listOf("డౌన్‌లోడ్")) }
+
+    @Test @Config(qualifiers = "w390dp-h1900dp-xhdpi") fun filmAllDetails() {
+        val reef = gallery[2].copy(
+            description = "A diver finds a drowned town that is not on any map, and somebody who has been waiting there. ".repeat(3).trim(), rating = "7.6",
+            genres = listOf("Thriller", "Mystery"), certification = "UA 13+", awards = "2 wins & 5 nominations",
+        )
+        screen("film_all_details", { s ->
+            fill(s)
+            s.details.extras = com.pova.ui.data.TitleExtras(facts = com.pova.ui.data.TitleFacts(
+                originalTitle = "Glasriff", status = "Released", released = "2024-05-17", countries = listOf("Germany", "India"), language = "German",
+                writers = listOf("Jonas Weil", "Noor Amin"), studios = listOf("Lantern Pictures", "Tidewater Films"), budget = 18_000_000, revenue = 64_250_000,
+            ))
+        }) { s ->
+            ContentDetailsScreen(reef, s)
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                kotlinx.coroutines.delay(300)
+                s.detailsMeta = com.pova.ui.data.FullMeta(reef, emptyList(), emptyList(), castMembers = cast, director = listOf("Mara Lind"))
+                s.details.isLoadingDetails = false
+            }
+        }
+    }
     @Test fun printedNameDoesNotShowThrough() {
         val item = gallery[5].copy(type = "series", backgroundUrl = PRINTED, year = "2026", rating = "5.8", description = "An accountant takes another name and is found all the same.")
         page("premium_printed_name", item, com.pova.ui.data.FullMeta(item, emptyList(), emptyList(), castMembers = cast))
@@ -640,6 +760,151 @@ class ScreenshotTest {
             androidx.compose.runtime.LaunchedEffect(Unit) {
                 kotlinx.coroutines.delay(300)
                 s.detailsMeta = com.pova.ui.data.FullMeta(pines, emptyList(), pinesEpisodes, castMembers = cast)
+                s.details.isLoadingDetails = false
+            }
+        }
+    }
+    /** The longest words on the narrowest phone go below each other. */
+    @Test @Config(qualifiers = "w360dp-h600dp-xhdpi") fun highlightsNarrow() = screen("highlights_narrow") {
+        HighlightFrames(listOf(listOf("UA 16+", "In production"), listOf("172 wins", "1269 nominations")), Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 60.dp))
+    }
+    /** The answer of MDBList takes its real way to the page. */
+    private fun scoresPage(name: String, series: Boolean, all: Boolean = true, prepare: (PovaAppState) -> Unit = {}) {
+        val answer = """{"score_average":85,"released_digital":"2024-05-14","ratings":[{"source":"imdb","value":8.6},{"source":"tomatoes","value":94},{"source":"popcorn","value":88},
+            {"source":"metacritic","value":81},{"source":"letterboxd","value":4.1},{"source":"tmdb","value":84},{"source":"trakt","value":86}]}"""
+        val server = okhttp3.mockwebserver.MockWebServer().apply {
+            dispatcher = object : okhttp3.mockwebserver.Dispatcher() { override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest) = okhttp3.mockwebserver.MockResponse().setBody(answer) }
+            start()
+        }
+        val real = com.pova.ui.data.MdbList.address
+        com.pova.ui.data.MdbList.address = server.url("").toString().trimEnd('/')
+        val one = (if (series) pines else gallery[1]).copy(imdbKey = "tt0000001", awards = "4 wins & 9 nominations", certification = "UA 16+")
+        try {
+            screen(name, { s ->
+                fill(s); s.mdblistMasterEnabled = true; s.mdblistApiKey = "key"
+                if (all) { s.mdblistTmdbEnabled = true; s.mdblistTraktEnabled = true; s.mdblistMetacriticEnabled = true; s.mdblistLetterboxdEnabled = true; s.mdblistAvgEnabled = true; s.mdblistDigitalEnabled = true }
+                prepare(s)
+            }, act = until("8.6")) { s ->
+                ContentDetailsScreen(one, s)
+                androidx.compose.runtime.LaunchedEffect(Unit) {
+                    kotlinx.coroutines.delay(300)
+                    s.detailsMeta = com.pova.ui.data.FullMeta(one, emptyList(), if (series) pinesEpisodes else emptyList(), castMembers = cast, director = listOf("Mara Lind"))
+                    s.details.isLoadingDetails = false
+                }
+            }
+        } finally {
+            com.pova.ui.data.MdbList.address = real
+            server.shutdown()
+        }
+    }
+    @Test fun scoresSeries() = scoresPage("scores_series", true)
+    private val mapScores = listOf(
+        listOf(8.4, 7.9, 8.1, 7.6, 8.3, 8.0, 8.8, 9.1), listOf(8.2, 8.5, 7.8, 8.6, 8.9, 8.1, 9.0, 8.7, 9.3, 9.5), listOf(8.0, 7.4, 6.8, 7.1, 7.9, 8.2, 7.7, 8.4, 8.8, 9.2),
+        listOf(7.2, 6.6, 6.1, 5.4, 6.9, 7.3, 6.4, 0.0), List(8) { 0.0 },
+    )
+    private val mapEpisodes = mapScores.flatMapIndexed { n, row -> row.indices.map { e ->
+        EpisodeItem("s${n + 1}e${e + 1}", listOf("Arrival", "Two Lanterns", "The Long Path", "Cold Harbour", "Low Water", "What the Map Hid", "Salt", "The Ferryman", "A Lamp Left On", "Snow Line")[e], n + 1, e + 1,
+            thumbnail = "art:" + listOf("forest", "harbour", "city", "reef")[e % 4], overview = "", released = "${e + 5} May ${2019 + n}")
+    } }
+    /** The scores come the real way, from a pretended TMDB. */
+    private fun mapPage(name: String, isOn: Boolean = true, hasScores: Boolean = true, act: (() -> Unit)? = null) {
+        val show = pines.copy(year = "2019-", imdbKey = "tt0000001")
+        val server = okhttp3.mockwebserver.MockWebServer().apply {
+            dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+                override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): okhttp3.mockwebserver.MockResponse {
+                    val path = request.path.orEmpty()
+                    val season = Regex("tv/60/season/([0-9]+)").find(path)?.groupValues?.get(1)?.toInt()
+                    return when {
+                        season != null -> okhttp3.mockwebserver.MockResponse().setBody(mapScores.getOrNull(season - 1).orEmpty().mapIndexed { e, score ->
+                            """{"episode_number":${e + 1},"vote_average":$score,"vote_count":${if (score > 0 && hasScores) 40 else 0}}"""
+                        }.joinToString(",", """{"episodes":[""", "]}"))
+                        "find/tt0000001" in path -> okhttp3.mockwebserver.MockResponse().setBody("""{"tv_results":[{"id":60}]}""")
+                        else -> okhttp3.mockwebserver.MockResponse().setResponseCode(404)
+                    }
+                }
+            }
+            start()
+        }
+        val real = com.pova.ui.data.CinemetaEnricher.tmdbBase
+        com.pova.ui.data.CinemetaEnricher.tmdbBase = server.url("").toString().trimEnd('/')
+        try {
+            screen(name, { s -> fill(s); s.library.continueWatching.clear(); s.tmdbRatingMapEnabled = isOn; s.storage.saveString("daily_token", "token") }, act = act) { s ->
+                ContentDetailsScreen(show, s)
+                androidx.compose.runtime.LaunchedEffect(Unit) {
+                    kotlinx.coroutines.delay(300)
+                    s.detailsMeta = com.pova.ui.data.FullMeta(show, emptyList(), mapEpisodes, castMembers = cast)
+                    s.details.isLoadingDetails = false
+                }
+            }
+        } finally {
+            com.pova.ui.data.CinemetaEnricher.tmdbBase = real
+            server.shutdown()
+        }
+    }
+    private fun tap(text: String, last: Boolean = false) { rule.onAllNodesWithText(text).let { if (last) it[it.fetchSemanticsNodes().size - 1] else it[0] }.performClick(); rule.mainClock.advanceTimeBy(600); rule.waitForIdle() }
+    @Test @Config(qualifiers = "w390dp-h1100dp-xhdpi") fun ratingMapClosed() = mapPage("rating_map_closed") { until("Rating map")(); rule.onNodeWithText("Best", substring = true).assertDoesNotExist() }
+    @Test @Config(qualifiers = "w390dp-h1100dp-xhdpi") fun ratingMapOpen() = mapPage("rating_map_open") { until("Rating map")(); tap("Rating map"); rule.onNodeWithText("Best E8 · 9.1").assertExists(); rule.onNodeWithText("Lowest E4 · 7.6").assertExists() }
+    /** The button of the list moves the map too. An episode without votes is grey, and does not count. */
+    @Test @Config(qualifiers = "w390dp-h1100dp-xhdpi") fun ratingMapFollowsTheSeason() = mapPage("rating_map_season") {
+        until("Rating map")(); tap("Rating map"); tap("Season 4", last = true); until("7 episodes rated")(); rule.onNodeWithText("7 episodes rated", substring = true).assertExists(); tap("5.4")
+        rule.onNodeWithText("E4 · Cold Harbour").assertExists()
+    }
+    /** And the menu of the map moves the list. */
+    @Test @Config(qualifiers = "w390dp-h1100dp-xhdpi") fun ratingMapMenu() = mapPage("rating_map_menu") {
+        until("Rating map")(); tap("Rating map"); tap("Season 1"); tap("Season 2", last = true); until("Best E10")()
+        rule.onNodeWithText("Best E10 · 9.5").assertExists()
+    }
+    @Test @Config(qualifiers = "w390dp-h1100dp-xhdpi") fun ratingMapWithoutScores() = mapPage("rating_map_no_scores") {
+        until("Rating map")(); tap("Rating map"); tap("Season 1"); tap("Season 5", last = true); until("No scores yet")(); rule.onNodeWithText("No scores yet for this season.").assertExists()
+    }
+    @Test @Config(qualifiers = "w320dp-h1900dp-xhdpi", fontScale = 1.5f) fun ratingMapNarrow() = mapPage("rating_map_narrow") { until("Rating map")(); tap("Rating map") }
+    @Test @Config(qualifiers = "w1280dp-h1000dp-xhdpi") fun ratingMapTablet() = mapPage("rating_map_tablet") { until("Rating map")(); tap("Rating map") }
+    @Test fun noRatingMapWhenSwitchedOff() = mapPage("rating_map_off", isOn = false) { until("Arrival")(); rule.onNodeWithText("Rating map").assertDoesNotExist() }
+    @Test @Config(qualifiers = "w390dp-h1100dp-xhdpi") fun noRatingMapWithoutAnyScore() = mapPage("rating_map_none", hasScores = false) { until("Arrival")(); rule.onNodeWithText("Rating map").assertDoesNotExist() }
+    @Test fun scoresOfAnotherNumberingAreLeftOut() {
+        fun season(count: Int, own: Double = 0.0) = List(count) { EpisodeItem("e$it", "x", 1, it + 1, thumbnail = null, overview = "", released = "", score = own) }
+        assertEquals("fits", mapOf(1 to 8.0, 3 to 7.0), episodeScores(season(3), mapOf(1 to 8.0, 2 to 0.0, 3 to 7.0)))
+        assertEquals("60 against 24", emptyMap<Int, Double>(), episodeScores(season(60), (1..24).associateWith { 8.0 }))
+        assertEquals("the add-on's own", mapOf(1 to 6.5, 2 to 6.5), episodeScores(season(2, 6.5), null))
+        assertEquals("TMDB counts first", mapOf(1 to 8.0, 2 to 6.5), episodeScores(season(2, 6.5), mapOf(1 to 8.0, 2 to 0.0)))
+    }
+    /** The frame stands level with the logos beside it. */
+    @Test @Config(qualifiers = "w390dp-h200dp-xhdpi") fun scoresWithFrame() = screen("scores_with_frame") {
+        ScoreLogos(listOf(ScoreSite.IMDB to "8.6", ScoreSite.TOMATOES to "94%"), "2024-05", Modifier.fillMaxSize().padding(18.dp))
+    }
+    @Test fun scoresAtFirst() = scoresPage("scores_at_first", true, all = false)
+    @Test fun scoresFilm() = scoresPage("scores_film", false)
+    @Test @Config(qualifiers = "w1280dp-h800dp-xhdpi") fun scoresTablet() = scoresPage("scores_tablet", false)
+    /** The smallest phone with the biggest letters. */
+    @Test @Config(qualifiers = "w320dp-h700dp-xhdpi", fontScale = 1.5f) fun scoresNarrow() = screen("scores_narrow") {
+        ScoreLogos(ScoreSite.entries.map { site -> site to if (site.ordinal % 2 == 0) "8.6" else "100%" }, "2024-05", Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 60.dp))
+    }
+    @Test fun scoresFollowSettings() {
+        val ratings = com.pova.ui.data.MdbListRatings(imdb = "8.6", tomatoes = "94%", metacritic = " ", trakt = "86%", avgScore = "85")
+        rule.setContent {
+            val s = rememberPovaAppState(storage())
+            s.mdblistRtEnabled = false; s.mdblistTraktEnabled = true; s.mdblistMetacriticEnabled = true; s.mdblistAvgEnabled = true
+            assertEquals(listOf(ScoreSite.IMDB to "8.6", ScoreSite.TRAKT to "86%", ScoreSite.AVERAGE to "85"), scoresToShow(ratings, s))
+        }
+    }
+    @Test @Config(qualifiers = "w390dp-h2360dp-xhdpi") fun seriesAllDetails() {
+        val show = pines.copy(
+            description = "A ranger comes home to a valley where every map is wrong, and where the trees remember who has walked below them. ".repeat(3).trim(),
+            year = "2023-", genres = listOf("Mystery", "Drama"), certification = "UA 16+", runtime = "45 min", awards = "4 wins & 9 nominations",
+            lastEpisodeId = "s2e4", lastEpisodeLabel = "S2 · E4 · The Ferryman", positionMs = 1_600_000, durationMs = 2_700_000,
+        )
+        screen("series_all_details", { s ->
+            fill(s)
+            s.library.continueWatching[0] = show
+            s.details.extras = com.pova.ui.data.TitleExtras(facts = com.pova.ui.data.TitleFacts(
+                originalTitle = "Nordfuru", status = "Returning Series", released = "2023-10-06", countries = listOf("Norway"), language = "Norwegian", seasons = 2, episodes = 14,
+                creators = listOf("Ines Dahl"), writers = listOf("Ines Dahl", "Tomas Berg"), networks = listOf("Lantern TV"), studios = listOf("Tidewater Films"),
+            ))
+        }) { s ->
+            ContentDetailsScreen(show, s)
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                kotlinx.coroutines.delay(300)
+                s.detailsMeta = com.pova.ui.data.FullMeta(show, emptyList(), pinesEpisodes, castMembers = cast, director = listOf("Mara Lind"))
                 s.details.isLoadingDetails = false
             }
         }
@@ -664,32 +929,97 @@ class ScreenshotTest {
         com.pova.ui.components.RealPosterImage(if (buttons) "art:reef" else "art:forest", "", Modifier.fillMaxSize())
         over()
     }
-    @Test @Config(qualifiers = "w844dp-h390dp-land-xhdpi") fun premiumPlayer() = shoot("premium_player") {
-        drawnPlayer(true) {
-            com.pova.ui.player.PlayerCentre(true, androidx.compose.ui.focus.FocusRequester(), Modifier.align(androidx.compose.ui.Alignment.Center), onStep = {}) {}
-            val icons = androidx.compose.material.icons.Icons.Rounded
-            com.pova.ui.player.PlayerTitleRow(
-                "Glass Reef", "1080p · Harbor · Ends 21:40", true,
-                listOf(icons.Subtitles, icons.GraphicEq, icons.Speed, icons.HighQuality, icons.AspectRatio, icons.MoreHoriz).mapIndexed { n, icon -> com.pova.ui.player.PlayerButton("B$n", icon, text = "1.5×".takeIf { n == 2 }) {} },
-                Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(18.dp, 48.dp),
+    /** The player of a film as it stands over the picture. */
+    @Composable private fun androidx.compose.foundation.layout.BoxScope.filmPlayer() {
+        val icons = androidx.compose.material.icons.Icons.Rounded
+        fun button(name: String, icon: androidx.compose.ui.graphics.vector.ImageVector) = com.pova.ui.player.PlayerButton(name, icon) {}
+        Box(Modifier.fillMaxSize().background(com.pova.ui.player.PlayerShade))
+        com.pova.ui.player.PlayerTop("Northern Pines", "S2 · E5", Modifier.padding(horizontal = 18.dp, vertical = 12.dp), onFacts = {}) {}
+        com.pova.ui.player.PlayerCentre(true, Modifier.align(androidx.compose.ui.Alignment.Center), onStep = {}) {}
+        androidx.compose.foundation.layout.Column(Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(horizontal = 18.dp, vertical = 8.dp)) {
+            com.pova.ui.player.PlayerTimeBar(1_104_000, 3_070_000, 1_260_000, null, { null }, {}, {}, {}, Modifier.padding(horizontal = 9.dp)) {}
+            com.pova.ui.player.PlayerFoot(
+                button("Mute", icons.GraphicEq), listOf(button("Next episode", icons.SkipNext), button("Audio & subtitles", icons.Subtitles), button("Settings", icons.Settings)),
+                listOf(icons.Lock, icons.PictureInPictureAlt, icons.Cast, icons.Fullscreen).map { button("B", it) },
             )
         }
     }
-    private fun solidPlayer(name: String, look: PovaLook, seed: Color) = shoot(name) {
-        PovaTheme(seed, look, null) {
-            drawnPlayer(true) {
-                com.pova.ui.player.PlayerCentre(true, androidx.compose.ui.focus.FocusRequester(), Modifier.align(androidx.compose.ui.Alignment.Center), onStep = {}) {}
-                val icons = androidx.compose.material.icons.Icons.Rounded
-                com.pova.ui.player.PlayerTitleRow(
-                    "Glass Reef", "1080p · Harbor · Ends 21:40", true,
-                    listOf(icons.Subtitles, icons.GraphicEq, icons.Speed, icons.HighQuality, icons.AspectRatio, icons.MoreHoriz).mapIndexed { n, icon -> com.pova.ui.player.PlayerButton("B$n", icon, text = "1.5×".takeIf { n == 2 }) {} },
-                    Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(18.dp, 48.dp),
-                )
-            }
-        }
-    }
+    @Test @Config(qualifiers = "w844dp-h390dp-land-xhdpi") fun premiumPlayer() = shoot("premium_player") { drawnPlayer(true) { filmPlayer() } }
+    @Test @Config(qualifiers = "w640dp-h360dp-land-xhdpi") fun playerSmallPhone() = shoot("player_small") { drawnPlayer(true) { filmPlayer() } }
+    @Test @Config(qualifiers = "w640dp-h360dp-land-xhdpi") fun playerSmallHindi() = speaking(com.pova.ui.data.AppLanguage.HINDI) { shoot("player_small_hindi") { drawnPlayer(true) { filmPlayer() } } }
+    private fun solidPlayer(name: String, look: PovaLook, seed: Color) = shoot(name) { PovaTheme(seed, look, null) { drawnPlayer(true) { filmPlayer() } } }
     @Test @Config(qualifiers = "w844dp-h390dp-land-xhdpi") fun solidMidnight() = solidPlayer("solid_midnight", PovaLook.MIDNIGHT, Color.White)
     @Test @Config(qualifiers = "w844dp-h390dp-land-xhdpi") fun solidArtwork() = solidPlayer("solid_artwork", PovaLook.ARTWORK, Color(0xFFE0A050))
+    // The player itself, with a server that never answers: it goes on loading, and its buttons work.
+    private fun press(name: String) { rule.onAllNodesWithText(name)[0].performTouchInput { click() }; rule.mainClock.advanceTimeBy(700) }
+    private fun touch(name: String) { rule.onAllNodes(androidx.compose.ui.test.hasContentDescription(name)).run { get(fetchSemanticsNodes().lastIndex) }.performTouchInput { click() }; rule.mainClock.advanceTimeBy(700) }
+    private fun shows(vararg names: String) = names.forEach { assertTrue("$it is missing", rule.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty()) }
+    private fun hides(vararg names: String) = names.forEach { assertTrue("$it is there", rule.onAllNodesWithText(it).fetchSemanticsNodes().isEmpty()) }
+    private fun playing(name: String, live: Boolean = false, act: (PovaAppState) -> Unit = {}) {
+        val silent = okhttp3.mockwebserver.MockWebServer().apply { start() }
+        lateinit var app: PovaAppState
+        try {
+            screen(name, { state ->
+                app = state
+                if (live) liveTv(state) else {
+                    fill(state)
+                    state.streamResults.addAll(sources); state.streamItem = pines; state.playback.streamTargetVideoId = "s2e5"; state.playback.streamTargetLabel = "S2 E5 · Low Water"
+                    state.detailsMeta = com.pova.ui.data.FullMeta(pines, emptyList(), pinesEpisodes.sortedWith(compareBy({ if (it.season == 0) 9 else it.season }, { it.episode })))
+                }
+            }, act = { rule.mainClock.advanceTimeBy(500); act(app); rule.mainClock.advanceTimeBy(500) }) { state ->
+                val address = silent.url("/film.mp4").toString()
+                val started = remember {
+                    if (live) state.live.play(state.live.channels[2].copy(url = address))
+                    else state.activePlayer = com.pova.ui.model.PlayerSession(pines, "s2e5", "S2 E5 · Low Water", com.pova.ui.data.StreamSource("Harbor", "x", address, "Harbor"))
+                    state.activePlayer!!.run { item.id + "|" + videoId }
+                }
+                com.pova.ui.player.PovaPlayerHost(state, started)
+            }
+        } finally { silent.shutdown() }
+    }
+    private fun player(name: String) = "player_$name"
+    @Test @Config(qualifiers = "w806dp-h360dp-land-xhdpi") fun playerSettings() = playing(player("settings")) {
+        press("Settings"); shows("Quality", "Source", "Harbor", "Speed", "Sleep timer")
+        press("Speed"); press("1.5×"); touch("Back"); shows("Settings", "1.5×")
+        press("Sleep timer"); press("30 min"); touch("Back"); shows("30 min")
+        press("Source"); shows("S2 E5 · Low Water"); touch("Back")
+    }
+    @Test @Config(qualifiers = "w806dp-h360dp-land-xhdpi") fun playerAudio() = playing(player("audio")) {
+        press("Audio & subtitles"); shows("Audio", "Subtitles", "Off", "Style", "Timing")
+        val foot = rule.onNodeWithText("Timing").fetchSemanticsNode().boundsInRoot
+        rule.onNodeWithText("Off").performTouchInput { swipe(center, center.copy(y = center.y - 400f), 200) }; rule.mainClock.advanceTimeBy(900)
+        assertEquals("Style and Timing stay where they are", foot, rule.onNodeWithText("Timing").fetchSemanticsNode().boundsInRoot)
+    }
+    @Test @Config(qualifiers = "w806dp-h360dp-land-xhdpi") fun playerTiming() = playing(player("timing")) {
+        press("Audio & subtitles"); press("Timing"); repeat(3) { press("Later") }; shows("+0.3 s"); press("Reset"); shows("0.0 s"); press("Earlier"); shows("-0.1 s")
+    }
+    @Test @Config(qualifiers = "w806dp-h360dp-land-xhdpi") fun playerStyle() = playing(player("style")) { app ->
+        press("Audio & subtitles"); press("Style"); press("Serif")
+        rule.onNodeWithText("Font").performTouchInput { swipe(center, center.copy(y = center.y - 900f), 200) }; rule.mainClock.advanceTimeBy(900)
+        press("Solid"); press("Shadow")
+        assertEquals(2 to 1, app.subtitleBgMode to app.subtitleEdgeMode)
+    }
+    @Test @Config(qualifiers = "w806dp-h360dp-land-xhdpi") fun playerEpisodes() = playing(player("episodes")) {
+        press("S2 · E5"); shows("Episodes", "Playing now"); touch("Close"); hides("Playing now"); press("S2 · E5")
+    }
+    @Test @Config(qualifiers = "w806dp-h360dp-land-xhdpi") fun playerNext() = playing(player("next")) { app ->
+        press("Next episode"); shows("Source"); assertEquals("s2e6", app.playback.streamTargetVideoId)
+    }
+    /** Live TV has the same player, with what a channel needs. */
+    @Test @Config(qualifiers = "w806dp-h360dp-land-xhdpi") fun playerLive() = playing(player("live"), live = true) { app ->
+        shows("Channels", "Audio & subtitles", "Settings", "The Long Way Round", "Saffron Sky"); hides("Next episode")
+        val channel = app.live.channels[2]
+        val saved = app.live.isFavourite(channel)
+        touch("Favourite"); assertEquals(!saved, app.live.isFavourite(channel)); touch("Favourite"); assertEquals(saved, app.live.isFavourite(channel))
+    }
+    /** A phone with picture in picture has one button more: every name must still be whole. */
+    @Test @Config(qualifiers = "w780dp-h360dp-land-xhdpi") fun playerLiveWithEveryButton() {
+        org.robolectric.Shadows.shadowOf(ApplicationProvider.getApplicationContext<Context>().packageManager).setSystemFeature("android.software.picture_in_picture", true)
+        playing(player("live_every_button"), live = true) { shows("Channels", "Audio & subtitles", "Settings") }
+    }
+    @Test @Config(qualifiers = "w806dp-h360dp-land-xhdpi") fun playerLiveChannels() = playing(player("live_channels"), live = true) { press("Channels"); until("Pip")(); shows("Sport One", "Watching now") }
+    @Test @Config(qualifiers = "w806dp-h360dp-land-xhdpi") fun playerLiveAudio() = playing(player("live_audio"), live = true) { press("Audio & subtitles"); shows("Off", "Style", "Timing") }
+    @Test @Config(qualifiers = "w806dp-h360dp-land-xhdpi") fun playerLiveSettings() = playing(player("live_settings"), live = true) { press("Settings"); shows("Quality", "Subtitles", "Sleep timer", "More options"); hides("Speed", "Source", "Episodes") }
     @Test @Config(qualifiers = "w844dp-h390dp-land-xhdpi") fun premiumNext() = shoot("premium_next") {
         drawnPlayer(false) {
             NextEpisodeCard(pinesEpisodes[1], null, 8, 0.7f, Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(24.dp), onPlay = {}, onCancel = {})
@@ -719,7 +1049,6 @@ class ScreenshotTest {
     private fun PovaAppState.link(site: com.pova.ui.data.Site) = storage.saveString("${site.key}_access@${activeProfile.id}", "x")
 
     @Test fun premiumWho() = screen("premium_who", { settle(it) }) { WhoIsWatchingScreen(it, {}, {}) }
-    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi") fun premiumWhoTv() = tv("premium_who_tv", { settle(it) }, inset = false) { WhoIsWatchingScreen(it, {}, {}) }
     private fun PovaAppState.lock(n: Int, pin: String = "1234") = profilesModel.lock(profiles[n], pin)
     private fun see(text: String) = rule.onNodeWithText(text).assertExists()
     /** Frames, and what the main thread does between them. */
@@ -764,7 +1093,6 @@ class ScreenshotTest {
         "1234".forEach { rule.onNodeWithText("$it").performClick() }; pass(300)
         assertTrue(it.shell.choosingPin)
     }
-    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi") fun whoPinTv() = tv("who_pin_tv", { settle(it); faces(it); it.showWhoWatching = true; it.lock(0); it.switchTo(it.profiles[0]) {} }, inset = false) { PinQuestions(it) }
     @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi") fun profilesLocked() = settingsPage("profiles_locked", "profiles") { faces(it); it.lock(0) }
     @Test @Config(qualifiers = "w390dp-h960dp-xhdpi") fun profileEditLocked() = screen("profile_edit_locked", { settle(it, "profiles"); faces(it); it.lock(0) }) { SettingsScreen(it); ProfileEditor(it, it.profiles[0]) {} }
     @Test fun choosingAnOwnPin() = screen("pin_own", { settle(it); it.shell.choosingPinOf = it.profiles[0] }) { SettingsScreen(it); PinQuestions(it) }
@@ -777,14 +1105,21 @@ class ScreenshotTest {
     @Test fun facesWho() = screen("faces_who", { settle(it); faces(it) }, ) { WhoIsWatchingScreen(it, {}, {}) }
     @Test fun facesProfiles() = screen("faces_profiles", { settle(it, "profiles"); faces(it) }) { SettingsScreen(it) }
     @Test fun facesCard() = screen("faces_card", { fill(it); faces(it) }) { HomeScreen(it); ProfilePopup(it) }
+    @Test fun toysEdit() = screen("toys_edit", { settle(it, "profiles"); faces(it); it.profiles[1] = it.profiles[1].copy(picture = "tiger") }) { SettingsScreen(it); ProfileEditor(it, it.profiles[1]) {} }
     @Test fun facesEdit() = screen("faces_edit", { settle(it, "profiles"); faces(it) }) { SettingsScreen(it); ProfileEditor(it, it.profiles[1]) {} }
-    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi") fun facesEditTv() = tv("faces_edit_tv", { settle(it, "profiles"); faces(it) }) { SettingsScreen(it); ProfileEditor(it, it.profiles[0]) {} }
     private fun account(state: PovaAppState, setter: String, value: Any) = state.account.javaClass.declaredMethods.first { it.name == setter }.run { isAccessible = true; invoke(state.account, value) }
-    @Test fun accountLogIn() = screen("account_login", { settle(it) }) { AccountScreen(it, 0) {} }
-    @Test fun accountSignUp() = screen("account_signup", { settle(it) }, act = { rule.onNodeWithText("Sign up").performClick() }) { AccountScreen(it, 1) {} }
-    @Test fun accountProblem() = screen("account_problem", { settle(it) }, act = { rule.onAllNodesWithText("Log in")[1].performClick() }) { AccountScreen(it, 4) {} }
-    @Test @Config(qualifiers = "w360dp-h600dp-xhdpi") fun accountSmall() = screen("account_small", { settle(it) }) { AccountScreen(it, 2) {} }
-    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi") fun accountTv() = tv("account_tv", { settle(it) }, inset = false) { AccountScreen(it, 0) {} }
+    @Test fun accountLogIn() = screen("account_login", { settle(it) }) { AccountScreen(it) {} }
+    @Test fun accountGoogle() = screen("account_google", { settle(it) }) { AccountScreen(it, hasGoogle = true) {} }
+    @Test fun accountTyping() = screen("account_typing", { settle(it) }, act = { rule.onNodeWithContentDescription("Email").performClick(); rule.onNodeWithContentDescription("Email").performTextInput("asha@example.com") }) { AccountScreen(it, hasGoogle = true) {} }
+    /** The icon and the edge of a field open it too. */
+    @Test fun accountFieldOpensAtItsEdge() = screen("account_edge", { settle(it) }, act = {
+        rule.onNodeWithContentDescription("Email").performTouchInput { click(androidx.compose.ui.geometry.Offset(-60f, centerY)) }
+        rule.mainClock.advanceTimeBy(400)
+        rule.onNode(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasContentDescription("Email")).assertExists()
+    }) { AccountScreen(it) {} }
+    @Test fun accountSignUp() = screen("account_signup", { settle(it) }, act = { rule.onNodeWithText("Sign up").performClick() }) { AccountScreen(it) {} }
+    @Test fun accountProblem() = screen("account_problem", { settle(it) }, act = { rule.onAllNodesWithText("Log in")[1].performClick() }) { AccountScreen(it) {} }
+    @Test @Config(qualifiers = "w360dp-h600dp-xhdpi") fun accountSmall() = screen("account_small", { settle(it) }) { AccountScreen(it) {} }
     @Test fun accountPageOut() = settingsPage("account_out", "login")
     @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi") fun accountPageIn() = settingsPage("account_in", "login") { account(it, "setEmail", "asha@example.com"); account(it, "setLastSync", System.currentTimeMillis() - 300_000L) }
     @Test fun premiumProfileEdit() = screen("premium_profile_edit", { settle(it, "profiles") }) { SettingsScreen(it); ProfileEditor(it, it.profiles[1]) {} }
@@ -799,6 +1134,40 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi") fun premiumAddon() = settingsPage("addon", "addon:https://north.test/manifest.json")
     @Test fun premiumExtras() = settingsPage("extras", "extras")
     @Test @Config(qualifiers = "w390dp-h1100dp-xhdpi") fun extrasWithAKey() = settingsPage("extras_key", "extras") { it.watchCountry = "IN"; it.storage.saveString("daily_token", "key") }
+    /** The page with the TMDB switch, off and with a key. */
+    private fun restart(name: String, act: () -> Unit = {}, done: (PovaAppState) -> Unit = {}, onRestart: (PovaAppState) -> Unit = {}) {
+        var state: PovaAppState? = null
+        screen(name, { settle(it, "extras"); it.storage.saveString("daily_token", "key"); it.tmdbMasterEnabled = false; state = it }, act = {
+            assertFalse(state!!.shell.asksRestart)
+            rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("a switch") { it.config.contains(androidx.compose.ui.semantics.SemanticsActions.OnClick) && it.size == androidx.compose.ui.unit.IntSize(80, 46) })[0].performClick()
+            rule.mainClock.advanceTimeBy(500)
+            see("Restart pova?")
+            act()
+            rule.mainClock.advanceTimeBy(500)
+        }) { s -> SettingsScreen(s); RestartQuestion(s) { onRestart(s) } }
+        done(state!!)
+    }
+    @Test fun restartAsked() = restart("restart_question")
+    @Test fun restartIgnored() = restart("restart_ignored", { rule.onNodeWithText("Ignore").performClick() }, {
+        assertFalse(it.shell.asksRestart)
+        assertTrue("TMDB stays on", it.tmdbMasterEnabled)
+    }, { throw AssertionError("ignored, and started again all the same") })
+    @Test fun restartChosen() {
+        val saved = java.util.concurrent.CompletableFuture<Boolean>()
+        restart("restart_chosen", {
+            rule.onNodeWithText("Restart").performClick()
+            val until = System.currentTimeMillis() + 10_000
+            while (!saved.isDone && System.currentTimeMillis() < until) { rule.mainClock.advanceTimeBy(50); org.robolectric.shadows.ShadowLooper.idleMainLooper(); Thread.sleep(10) }
+        }, onRestart = { saved.complete(it.storage.getBool("tmdb_master_on", false)) })
+        assertTrue("TMDB was saved before", saved.getNow(false))
+    }
+    @Test fun restartOnlyWhenTmdbComesOn() = screen("restart_not_asked", { s ->
+        settle(s, "extras")
+        fun asked(on: Boolean, newKey: Boolean = false) = s.shell.run { setTmdb(s, on, newKey); asksRestart.also { asksRestart = false } }
+        s.storage.saveString("daily_token", ""); assertFalse("no key", asked(true, newKey = true)); asked(false)
+        s.storage.saveString("daily_token", "key"); assertTrue("switched on", asked(true))
+        assertFalse("was on already", asked(true)); assertTrue("another key", asked(true, newKey = true)); assertFalse("switched off", asked(false))
+    }) { SettingsScreen(it) }
     @Test @Config(qualifiers = "w390dp-h1320dp-xhdpi") fun licencesPage() = screen("licences", { it.settingsSubRoute = "licences" }, look = PovaLook.MIDNIGHT, glass = null) { SettingsScreen(it) }
     @Test fun licenceText() = screen("licence_text", { it.settingsSubRoute = "licence:GPL-3.0.txt" }, look = PovaLook.MIDNIGHT, glass = null, act = until("GNU GENERAL PUBLIC LICENSE")) { SettingsScreen(it) }
     @Test fun everyLicenceIsInTheApp() = licences.flatMap { it.files.asList() }.forEach {
@@ -875,9 +1244,8 @@ class ScreenshotTest {
         }
     }
 
-    @Test fun homeWide() = home(HeroStyle.WIDE)
+    @Test fun homeFull() = home(HeroStyle.FULL)
     @Test fun homeTopDeck() = home(HeroStyle.TOP_DECK)
-    @Test fun homeThree() = home(HeroStyle.THREE)
 
     @Test fun loadingHome() = shoot("home_loading") {
         Box(Modifier.fillMaxSize().background(LocalPovaColors.current.background).padding(top = 60.dp)) {
@@ -937,8 +1305,7 @@ class ScreenshotTest {
         val bottom = with(androidx.compose.ui.platform.LocalDensity.current) { 475.dp.toPx() }
         com.pova.ui.components.FallingFlakes(androidx.compose.runtime.remember { com.pova.ui.components.Snowfall().apply { seconds = 6f; strength = 1f; this.bottom = bottom } })
     }
-    @Test fun christmasWide() = christmas("christmas_wide", { fill(it, HeroStyle.WIDE) }, PovaLook.AURORA) { HomeScreen(it) }
-    @Test fun christmasThree() = christmas("christmas_three", { fill(it, HeroStyle.THREE) }, PovaLook.FROST) { HomeScreen(it) }
+    @Test fun christmasFull() = christmas("christmas_full", { fill(it, HeroStyle.FULL) }, PovaLook.AURORA) { HomeScreen(it) }
     @Test fun christmasArtwork() = christmas("christmas_artwork", { fill(it) }, PovaLook.ARTWORK) { HomeScreen(it) }
     @Test fun christmasSettings() = christmas("christmas_settings", {}, PovaLook.EMBER) { SettingsScreen(it) }
     @Test @Config(qualifiers = "w390dp-h1160dp-xhdpi") fun christmasSwitch() = christmas("christmas_switch", { it.settingsSubRoute = "appearance" }, PovaLook.CUSTOM) { SettingsScreen(it) }
@@ -991,6 +1358,14 @@ class ScreenshotTest {
         }
     }
 
+    /** Without names the dock is narrower, in the middle of the screen. */
+    @Test fun dockWithoutNames() = shoot("dock_no_names") { namelessDock(false) }
+    @Test fun dockWithoutNamesLive() = shoot("dock_no_names_live") { namelessDock(true) }
+    @Composable private fun namelessDock(live: Boolean) =
+        Box(Modifier.width(390.dp).background(Brush.horizontalGradient(listOf(Color(0xFFE04A6A), Color(0xFFE79A3C), Color(0xFF2FA7A0)))).padding(vertical = 24.dp), androidx.compose.ui.Alignment.Center) {
+            PovaBottomBar(MainTab.HOME, showLabels = false, onSelect = {}, showLive = live)
+        }
+
     // New in 1.7
     @Test fun dockWithLive() = shoot("dock_live") {
         Box(Modifier.background(Brush.horizontalGradient(listOf(Color(0xFFE04A6A), Color(0xFFE79A3C), Color(0xFF2FA7A0)))).padding(vertical = 24.dp)) {
@@ -1017,12 +1392,12 @@ class ScreenshotTest {
     /** A channel of an add-on: no time bar, nothing to skip, and no list of channels. */
     @Test @Config(qualifiers = "w806dp-h360dp-land-xhdpi") fun addonChannel() = shoot("live_addon") {
         drawnPlayer(true) {
-            com.pova.ui.player.PlayerCentre(true, androidx.compose.ui.focus.FocusRequester(), Modifier.align(androidx.compose.ui.Alignment.Center), steps = false, onStep = {}) {}
-            val icons = androidx.compose.material.icons.Icons.Rounded
-            com.pova.ui.player.PlayerTitleRow(
-                "Nova News", "1080p · Harbor", true, listOf(icons.Subtitles, icons.GraphicEq, icons.HighQuality, icons.AspectRatio, icons.MoreHoriz).map { com.pova.ui.player.PlayerButton("B", it) {} },
-                Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(18.dp), onAir = true,
-            )
+            com.pova.ui.player.PlayerCentre(true, Modifier.align(androidx.compose.ui.Alignment.Center), steps = false, onStep = {}) {}
+            androidx.compose.foundation.layout.Column(Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(18.dp)) {
+                LiveBadge()
+                val icons = androidx.compose.material.icons.Icons.Rounded
+                com.pova.ui.player.PlayerFoot(com.pova.ui.player.PlayerButton("Mute", icons.GraphicEq) {}, listOf(com.pova.ui.player.PlayerButton("Audio & subtitles", icons.Subtitles) {}, com.pova.ui.player.PlayerButton("Settings", icons.Settings) {}), emptyList())
+            }
         }
     }
     @Test @Config(qualifiers = "w806dp-h360dp-land-xhdpi") fun channelProblem() = screen("live_problem", { liveTv(it) }) { s ->
@@ -1095,19 +1470,23 @@ class ScreenshotTest {
     @Test fun liveGroup() = screen("live_group", { liveTv(it); it.live.group = "Documentaries" }, act = until("Into the Pines")) { LiveScreen(it) }
     @Test fun liveGuide() = screen("live_guide", { liveTv(it); it.live.showGuide = true }, act = until("Evening Report", "Cup Final", "The Long Way Round", "Into the Pines", "Pip", "Street Kitchens", "Live Lounge", "No programme information")) { LiveScreen(it) }
     @Test fun livePlaylists() = screen("live_playlists", { settle(it, "live"); liveTv(it) }) { SettingsScreen(it) }
-    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi") fun liveTelevision() = screen("live_tv", { liveTv(it) }, act = until("Into the Pines")) { s -> com.pova.ui.components.TvSupport(true) { LiveScreen(s) } }
     @Test fun liveTelugu() = speaking(com.pova.ui.data.AppLanguage.TELUGU) { screen("live_telugu", { liveTv(it) }, act = until("Evening Report", "Cup Final", "The Long Way Round", "Into the Pines")) { LiveScreen(it) } }
     @Test @Config(qualifiers = "w844dp-h390dp-land-xhdpi") fun livePlayer() = screen("live_player", { liveTv(it) }, act = until("The Long Way Round")) { s ->
         drawnPlayer(true) {
             val channel = s.live.channels[2]
             remember { s.live.play(channel); s.activePlayer = null; true }
+            Box(Modifier.fillMaxSize().background(com.pova.ui.player.PlayerShade))
             com.pova.ui.player.ChannelHead(s.live, channel, Modifier.padding(start = 70.dp, top = 12.dp))
-            com.pova.ui.player.PlayerCentre(true, androidx.compose.ui.focus.FocusRequester(), Modifier.align(androidx.compose.ui.Alignment.Center), channels = true, onStep = {}) {}
+            com.pova.ui.player.PlayerCentre(true, Modifier.align(androidx.compose.ui.Alignment.Center), channels = true, onStep = {}) {}
             val icons = androidx.compose.material.icons.Icons.Rounded
-            com.pova.ui.player.ChannelFoot(
-                s.live, channel, true, Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(18.dp),
-                listOf(icons.Subtitles, icons.GraphicEq, icons.AspectRatio, icons.MoreHoriz).map { com.pova.ui.player.PlayerButton("B", it) {} }, false,
-            ) {}
+            fun button(name: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color? = null) = com.pova.ui.player.PlayerButton(name, icon, tint = tint) {}
+            androidx.compose.foundation.layout.Column(Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(horizontal = 18.dp, vertical = 8.dp)) {
+                com.pova.ui.player.ChannelNow(s.live, channel, Modifier.padding(horizontal = 9.dp))
+                com.pova.ui.player.PlayerFoot(
+                    button("Mute", icons.GraphicEq), listOf(button("Channels", icons.List), button("Audio & subtitles", icons.Subtitles), button("Settings", icons.Settings)),
+                    listOf(button("Favourite", icons.Star, com.pova.ui.components.RatingGold)) + listOf(icons.Lock, icons.PictureInPictureAlt, icons.Cast, icons.Fullscreen).map { button("B", it) },
+                )
+            }
         }
     }
     @Test @Config(qualifiers = "w844dp-h390dp-land-xhdpi") fun liveList() = screen("live_list", { liveTv(it) }, act = until("Evening Report", "Cup Final")) { s ->
@@ -1253,19 +1632,6 @@ class ScreenshotTest {
     @Test fun teluguMovieNight() = speaking(com.pova.ui.data.AppLanguage.TELUGU) { screen("telugu_movie_night", tonight) { MovieNightScreen(it) } }
     @Test fun teluguLibrary() = speaking(com.pova.ui.data.AppLanguage.TELUGU) { screen("telugu_library", { lists(it); it.librarySubTab = "Lists" }) { LibraryScreen(it) } }
     @Test fun teluguHome() = speaking(com.pova.ui.data.AppLanguage.TELUGU) { screen("telugu_home", tonight) { HomeScreen(it) } }
-
-    /** A television, with the bar on the left and something chosen by the remote. */
-    private fun tv(name: String, prepare: (PovaAppState) -> Unit = {}, inset: Boolean = true, content: @Composable (PovaAppState) -> Unit) = screen(name, prepare) { state ->
-        com.pova.ui.components.TvSupport(true) { Box(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().padding(start = if (inset) com.pova.ui.components.TvRailSpace else 0.dp)) { content(state) }
-            com.pova.ui.components.PovaSideRail(state.currentTab, {}, Modifier.align(androidx.compose.ui.Alignment.CenterStart))
-        } }
-    }
-    private val tvHeroes: (PovaAppState) -> Unit = { tonight(it); it.catalog.heroItems.addAll(films) }
-    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi") fun tvHome() = tv("tv_home", tvHeroes, inset = false) { HomeScreen(it) }
-    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi") fun tvSettings() = tv("tv_settings") { SettingsScreen(it) }
-    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi") fun tvLibrary() = tv("tv_library", { it.currentTab = MainTab.LIBRARY; it.library.savedItems.addAll(films) }) { LibraryScreen(it) }
-    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi") fun tvDetails() = screen("tv_details") { s -> com.pova.ui.components.TvSupport(true) { ContentDetailsScreen(films[0], s) } }
 
     private fun options(saved: Boolean, resume: Boolean) = listOfNotNull(
         com.pova.ui.components.PopupAction("Details", androidx.compose.material.icons.Icons.Rounded.Info) {},

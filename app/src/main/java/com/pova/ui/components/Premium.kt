@@ -153,7 +153,8 @@ fun Modifier.ratingPill(item: CatalogItem): Modifier {
     val fonts = LocalFontFamilyResolver.current
     val density = LocalDensity.current
     val family = LocalTextStyle.current.fontFamily
-    val words = remember(item.rating, fonts, density, family) { ratingWords(item.rating, fonts, density, family) } ?: return this
+    val rating = item.rating
+    val words = remember(rating, fonts, density, family) { ratingWords(rating, fonts, density, family) } ?: return this
     // Not a description: that would take the place of the name when both are on one picture.
     return semantics { stateDescription = words.layoutInput.text.text }.drawWithContent {
         drawContent()
@@ -356,7 +357,6 @@ fun RowLine() = Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.
 
 /**
  * The large card of a page: a picture that melts into glass, what it is, and what to do with it.
- * With a remote the buttons are the places to stop, not the card around them.
  */
 @Composable
 fun BigCard(
@@ -364,10 +364,9 @@ fun BigCard(
     progress: Float? = null, artHeight: Dp = 210.dp, spot: PosterSpot? = null, logos: List<String> = emptyList(), onClick: (() -> Unit)? = null,
     buttons: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = null,
 ) {
-    val isTv = LocalIsTv.current
     Box(
         modifier.fillMaxWidth().pictureCard(androidx.compose.foundation.shape.RoundedCornerShape(CardCorner.large))
-            .then(if (onClick != null && !(isTv && buttons != null)) Modifier.clickable(onClick = onClick) else Modifier),
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
     ) {
         RealPosterImage(
             picture, name,
@@ -386,11 +385,14 @@ fun BigCard(
     }
 }
 
-/** A picture with a name on it, for choices such as Movie night. */
+/** A scene drawn for pova with a name on it, for choices such as Movie night. Posters of add-ons have words on them, and are cut off here. */
 @Composable
-fun PictureTile(picture: String?, title: String, note: String?, icon: ImageVector?, modifier: Modifier = Modifier, height: Dp = 128.dp, onClick: () -> Unit) {
+fun PictureTile(@androidx.annotation.DrawableRes scene: Int, title: String, note: String?, icon: ImageVector?, modifier: Modifier = Modifier, height: Dp = 128.dp, onClick: () -> Unit) {
     Box(modifier.height(height).pictureCard(androidx.compose.foundation.shape.RoundedCornerShape(CardCorner.large)).clickable(onClick = onClick)) {
-        if (picture != null) RealPosterImage(picture, "", Modifier.matchParentSize())
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(scene), null, Modifier.matchParentSize(),
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop, alignment = androidx.compose.ui.BiasAlignment(0f, -0.4f),
+        )
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.25f to Color.Black.copy(alpha = 0.10f), 1f to Color.Black.copy(alpha = 0.72f))))
         if (icon != null) Box(
             Modifier.padding(12.dp).size(34.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.36f)).border(1.dp, cardRim, CircleShape),

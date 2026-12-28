@@ -55,6 +55,7 @@ class AccountTest {
                 return when {
                     "signUp" in path -> if ("taken@" in body) fail(400, "EMAIL_EXISTS") else MockResponse().setBody(entered())
                     "signInWithPassword" in path -> if ("\"right-one\"" in body) MockResponse().setBody(entered()) else fail(400, "INVALID_LOGIN_CREDENTIALS")
+                    "signInWithIdp" in path -> if ("id_token=good" in body && "providerId=google.com" in body) MockResponse().setBody(entered()) else fail(400, "INVALID_IDP_RESPONSE : Bad token")
                     "sendOobCode" in path -> fail(400, "EMAIL_NOT_FOUND")
                     "accounts:delete" in path -> MockResponse().setBody("{}")
                     path.startsWith("/token") -> if (refreshAnswer == 200) MockResponse().setBody("""{"id_token":"T2","refresh_token":"R2","expires_in":"3600"}""") else fail(400, "TOKEN_EXPIRED")
@@ -101,6 +102,25 @@ class AccountTest {
         fun sync() = runBlocking { model.quietly() }
         val saved get() = library.savedItems.map { it.id }
         val progress get() = library.continueWatching.map { it.id to it.positionMs }
+    }
+
+    /** The same person, however they log in. Without a password, Google's window is what protects deleting. */
+    @Test fun googleOpensTheAccountToo() {
+        val phone = Device("phone"); val tv = Device("tv")
+        tv.logIn(); tv.library.toggleSaved(title("tt1")); tv.sync()
+        runBlocking { phone.account.logInWithGoogle(GoogleLogin("asha@example.com", "good")) }
+        phone.sync()
+        assertEquals(listOf("tt1"), phone.saved)
+        assertTrue(phone.open().isGoogle); assertFalse(tv.account.isGoogle)
+
+        fun why(block: suspend () -> Unit) = runBlocking { try { block(); "" } catch (e: AccountError) { e.reason } }
+        assertEquals("INVALID_IDP_RESPONSE", why { Device("other").account.logInWithGoogle(GoogleLogin("asha@example.com", "bad")) })
+        val before = asked.size
+        assertEquals("OTHER_ACCOUNT", why { phone.account.delete(GoogleLogin("ravi@example.com", "good")) })
+        assertEquals("Nothing may be asked for another account", before, asked.size)
+        assertTrue(stored != null)
+        assertEquals("", why { phone.account.delete(GoogleLogin("Asha@example.com", "good")) })
+        assertEquals(null, stored); assertFalse(phone.account.isLoggedIn)
     }
 
     @Test fun twoDevicesEndUpTheSame() {

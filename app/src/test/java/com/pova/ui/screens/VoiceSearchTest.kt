@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.room.Room
 import com.pova.ui.data.InstalledAddon
@@ -69,6 +70,32 @@ class VoiceSearchTest {
         assertEquals("Baahubali", state.searchQuery)
         repeat(5) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.mainClock.advanceTimeBy(100) }
         rule.onNodeWithContentDescription("Clear").assertIsDisplayed()
+    }
+
+    /** With the microphone allowed, pova listens in its own window, and the one of the phone stays closed. */
+    @Test fun povaListensInItsOwnWindow() {
+        val service = ComponentName("speech", "speech.Service")
+        shadowOf(rule.activity.packageManager).run {
+            addServiceIfNotPresent(service)
+            addIntentFilterForService(service, IntentFilter(android.speech.RecognitionService.SERVICE_INTERFACE))
+        }
+        shadowOf(rule.activity.application).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
+        open(canListen = true)
+        fun settle() = repeat(8) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.mainClock.advanceTimeBy(100) }
+        fun words(text: String) = android.os.Bundle().apply { putStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION, arrayListOf(text)) }
+        rule.onNodeWithContentDescription("Search by voice").performClick()
+        settle()
+        rule.onNodeWithText("Listening…").assertIsDisplayed()
+        val ears = shadowOf(org.robolectric.shadows.ShadowSpeechRecognizer.getLatestSpeechRecognizer())
+        ears.triggerOnError(android.speech.SpeechRecognizer.ERROR_NO_MATCH); settle()
+        rule.onNodeWithText("Nothing was heard.").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Try again").performClick(); settle()
+        ears.triggerOnPartialResults(words("Baahu")); settle()
+        rule.onNodeWithText("Baahu").assertIsDisplayed()
+        ears.triggerOnResults(words("Baahubali.")); settle()
+        assertEquals("Baahubali", state.searchQuery)
+        rule.onNodeWithText("Listening…").assertDoesNotExist()
+        assertNull(shadowOf(rule.activity).nextStartedActivityForResult)
     }
 
     @Test fun sayingNothingChangesNothing() {

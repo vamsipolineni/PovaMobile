@@ -23,7 +23,7 @@ data class MdbListRatings(
 )
 
 /** Asks MDBList with the user's own key. A free key allows 1,000 questions a day, so answers are kept long. */
-class MdbList(private val key: String, private val base: String = "https://api.mdblist.com") {
+class MdbList(private val key: String, private val base: String = address) {
     private fun url(path: String, vararg query: Pair<String, String>) =
         "$base/$path?" + (query.toList() + ("apikey" to key.trim())).joinToString("&") { (name, value) -> "$name=${URLEncoder.encode(value, "UTF-8")}" }
 
@@ -78,6 +78,8 @@ class MdbList(private val key: String, private val base: String = "https://api.m
     companion object {
         /** So that a mistake cannot use up the daily limit. */
         const val MOST_LISTS = 10
+        /** Tests put their own server here. */
+        internal var address = "https://api.mdblist.com"
         private const val MOST = 60
         private val ADDRESS = Regex("""(?i)mdblist\.com/lists/([^/\s?#]+)/([^/\s?#]+)""")
 

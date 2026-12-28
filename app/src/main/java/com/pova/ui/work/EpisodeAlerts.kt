@@ -38,7 +38,7 @@ private const val MOST_SHOWS = 60
 fun episodesToAnnounce(episodes: List<EpisodeItem>, lastChecked: String?, today: String): List<EpisodeItem> =
     if (lastChecked == null) emptyList() else releasedSince(episodes, lastChecked, today)
 
-/** Looks twice a day for new episodes of saved shows. */
+/** Looks twice a day for new episodes of saved shows, unless the battery is low. */
 class EpisodeAlertWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val storage = PovaApp.ready().storage
@@ -73,10 +73,10 @@ class EpisodeAlertWorker(context: Context, params: WorkerParameters) : Coroutine
         fun schedule(context: Context) {
             val request = PeriodicWorkRequestBuilder<EpisodeAlertWorker>(12, TimeUnit.HOURS)
                 .setInitialDelay(30, TimeUnit.MINUTES)
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresBatteryNotLow(true).build())
                 .build()
             WorkManager.getInstance(context)
-                .enqueueUniquePeriodicWork("episode_alerts", ExistingPeriodicWorkPolicy.KEEP, request)
+                .enqueueUniquePeriodicWork("episode_alerts", ExistingPeriodicWorkPolicy.UPDATE, request)
         }
     }
 }

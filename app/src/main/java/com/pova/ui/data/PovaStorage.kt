@@ -69,6 +69,13 @@ class PovaStorage(context: Context, private val db: PovaDatabase, scope: Corouti
         done.await()
     }
 
+    /** Returns once everything, also the settings, is on the phone. For just before the app ends itself. */
+    suspend fun settle() {
+        flush()
+        // Settings are written in the background. This one waits for all that came before it.
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { prefs.edit().commit() }
+    }
+
     /** Moves lists that older versions (and their backups) kept as JSON preferences into Room. */
     private suspend fun importLegacy() {
         val moved = prefs.all.keys.filter(::isLibraryKey)

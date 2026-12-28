@@ -39,34 +39,53 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-enum class PictureKind(val label: String) { LETTER("Letter"), CHARACTERS("Characters"), ANIMALS("Animals"), SCENES("Scenes") }
+enum class PictureKind(val label: String) { LETTER("Letter"), ANIMALS("Animals"), CHARACTERS("Characters"), THINGS("Things") }
 
-/** The pictures a profile can have. All of them were drawn for pova. The key is what gets saved, so it must never change. */
+/**
+ * The pictures a profile can have, from Microsoft's Fluent Emoji (see NOTICE.md). The key is what gets saved, so it must never change:
+ * that is why the boat is still called "harbour".
+ */
 enum class ProfilePicture(val key: String, val label: String, val kind: PictureKind, @DrawableRes val image: Int, val colour: Color) {
-    ASTRONAUT("astronaut", "Astronaut", PictureKind.CHARACTERS, R.drawable.face_astronaut, Color(0xFF39407F)),
-    DETECTIVE("detective", "Detective", PictureKind.CHARACTERS, R.drawable.face_detective, Color(0xFFA67A4A)),
-    PIRATE("pirate", "Pirate", PictureKind.CHARACTERS, R.drawable.face_pirate, Color(0xFF2F9692)),
-    ROBOT("robot", "Robot", PictureKind.CHARACTERS, R.drawable.face_robot, Color(0xFFE88A45)),
-    WIZARD("wizard", "Wizard", PictureKind.CHARACTERS, R.drawable.face_wizard, Color(0xFF7452C8)),
-    QUEEN("queen", "Queen", PictureKind.CHARACTERS, R.drawable.face_queen, Color(0xFFCB5584)),
-    GHOST("ghost", "Ghost", PictureKind.CHARACTERS, R.drawable.face_ghost, Color(0xFF4A67B4)),
-    COWBOY("cowboy", "Cowboy", PictureKind.CHARACTERS, R.drawable.face_cowboy, Color(0xFFD37844)),
-    FOX("fox", "Fox", PictureKind.ANIMALS, R.drawable.face_fox, Color(0xFF55A680)),
-    CAT("cat", "Cat", PictureKind.ANIMALS, R.drawable.face_cat, Color(0xFFD587A2)),
-    OWL("owl", "Owl", PictureKind.ANIMALS, R.drawable.face_owl, Color(0xFF464CA0)),
-    BEAR("bear", "Bear", PictureKind.ANIMALS, R.drawable.face_bear, Color(0xFFE6A854)),
-    PANDA("panda", "Panda", PictureKind.ANIMALS, R.drawable.face_panda, Color(0xFF6BB56E)),
-    RABBIT("rabbit", "Rabbit", PictureKind.ANIMALS, R.drawable.face_rabbit, Color(0xFF7BAAE6)),
-    PENGUIN("penguin", "Penguin", PictureKind.ANIMALS, R.drawable.face_penguin, Color(0xFF7CBDE2)),
-    LION("lion", "Lion", PictureKind.ANIMALS, R.drawable.face_lion, Color(0xFFD67268)),
-    HARBOUR("harbour", "Harbour", PictureKind.SCENES, R.drawable.scene_harbour, Color(0xFF3F8A6C)),
-    DESERT("desert", "Desert", PictureKind.SCENES, R.drawable.scene_dunes, Color(0xFFC65A41)),
-    SEA("sea", "Sea", PictureKind.SCENES, R.drawable.scene_reef, Color(0xFF1C8CB0)),
-    SPACE("space", "Space", PictureKind.SCENES, R.drawable.scene_space, Color(0xFF5B3A86)),
-    FOREST("forest", "Forest", PictureKind.SCENES, R.drawable.scene_forest, Color(0xFF4F7F8E)),
-    CITY("city", "City", PictureKind.SCENES, R.drawable.scene_city, Color(0xFF4B2C8C)),
-    ROAD("road", "Road", PictureKind.SCENES, R.drawable.scene_road, Color(0xFFD98058)),
-    ROSE("rose", "Rose", PictureKind.SCENES, R.drawable.scene_rose, Color(0xFFB0527A)),
+    FOX("fox", "Fox", PictureKind.ANIMALS, R.drawable.toy_fox, Color(0xFF2F7D6B)),
+    CAT("cat", "Cat", PictureKind.ANIMALS, R.drawable.toy_cat, Color(0xFFB5638A)),
+    OWL("owl", "Owl", PictureKind.ANIMALS, R.drawable.toy_owl, Color(0xFF464CA0)),
+    BEAR("bear", "Bear", PictureKind.ANIMALS, R.drawable.toy_bear, Color(0xFFD9964A)),
+    PANDA("panda", "Panda", PictureKind.ANIMALS, R.drawable.toy_panda, Color(0xFF5DA562)),
+    RABBIT("rabbit", "Rabbit", PictureKind.ANIMALS, R.drawable.toy_rabbit, Color(0xFF6A97D6)),
+    PENGUIN("penguin", "Penguin", PictureKind.ANIMALS, R.drawable.toy_penguin, Color(0xFF6FAFD6)),
+    LION("lion", "Lion", PictureKind.ANIMALS, R.drawable.toy_lion, Color(0xFFB94F5E)),
+    TIGER("tiger", "Tiger", PictureKind.ANIMALS, R.drawable.toy_tiger, Color(0xFF7452C8)),
+    FROG("frog", "Frog", PictureKind.ANIMALS, R.drawable.toy_frog, Color(0xFFCB5584)),
+    MONKEY("monkey", "Monkey", PictureKind.ANIMALS, R.drawable.toy_monkey, Color(0xFF4A67B4)),
+    UNICORN("unicorn", "Unicorn", PictureKind.ANIMALS, R.drawable.toy_unicorn, Color(0xFF2F9692)),
+    KOALA("koala", "Koala", PictureKind.ANIMALS, R.drawable.toy_koala, Color(0xFFD37844)),
+    DRAGON("dragon", "Dragon", PictureKind.ANIMALS, R.drawable.toy_dragon, Color(0xFF39407F)),
+    OCTOPUS("octopus", "Octopus", PictureKind.ANIMALS, R.drawable.toy_octopus, Color(0xFF2C8FB5)),
+    DOG("dog", "Dog", PictureKind.ANIMALS, R.drawable.toy_dog, Color(0xFF55A680)),
+    ASTRONAUT("astronaut", "Astronaut", PictureKind.CHARACTERS, R.drawable.toy_astronaut, Color(0xFF39407F)),
+    DETECTIVE("detective", "Detective", PictureKind.CHARACTERS, R.drawable.toy_detective, Color(0xFF8E6A40)),
+    PIRATE("pirate", "Pirate", PictureKind.CHARACTERS, R.drawable.toy_pirate, Color(0xFF2F9692)),
+    ROBOT("robot", "Robot", PictureKind.CHARACTERS, R.drawable.toy_robot, Color(0xFFE88A45)),
+    WIZARD("wizard", "Wizard", PictureKind.CHARACTERS, R.drawable.toy_wizard, Color(0xFF7452C8)),
+    QUEEN("queen", "Queen", PictureKind.CHARACTERS, R.drawable.toy_queen, Color(0xFFCB5584)),
+    GHOST("ghost", "Ghost", PictureKind.CHARACTERS, R.drawable.toy_ghost, Color(0xFF4A67B4)),
+    COWBOY("cowboy", "Cowboy", PictureKind.CHARACTERS, R.drawable.toy_cowboy, Color(0xFFA8553A)),
+    ALIEN("alien", "Alien", PictureKind.CHARACTERS, R.drawable.toy_alien, Color(0xFF5B3A86)),
+    NINJA("ninja", "Ninja", PictureKind.CHARACTERS, R.drawable.toy_ninja, Color(0xFFB8475F)),
+    VAMPIRE("vampire", "Vampire", PictureKind.CHARACTERS, R.drawable.toy_vampire, Color(0xFF3D5A9E)),
+    PUMPKIN("pumpkin", "Pumpkin", PictureKind.CHARACTERS, R.drawable.toy_pumpkin, Color(0xFF3A7D68)),
+    DINOSAUR("dinosaur", "Dinosaur", PictureKind.CHARACTERS, R.drawable.toy_dinosaur, Color(0xFFC9743A)),
+    SNOWMAN("snowman", "Snowman", PictureKind.CHARACTERS, R.drawable.toy_snowman, Color(0xFF4B84C4)),
+    GENIE("genie", "Genie", PictureKind.CHARACTERS, R.drawable.toy_genie, Color(0xFFA2508F)),
+    SUPERHERO("superhero", "Superhero", PictureKind.CHARACTERS, R.drawable.toy_superhero, Color(0xFFD9A23B)),
+    HARBOUR("harbour", "Boat", PictureKind.THINGS, R.drawable.toy_harbour, Color(0xFF3F8A6C)),
+    DESERT("desert", "Desert", PictureKind.THINGS, R.drawable.toy_desert, Color(0xFFC65A41)),
+    SEA("sea", "Wave", PictureKind.THINGS, R.drawable.toy_sea, Color(0xFF274B8F)),
+    SPACE("space", "Planet", PictureKind.THINGS, R.drawable.toy_space, Color(0xFF5B3A86)),
+    FOREST("forest", "Tree", PictureKind.THINGS, R.drawable.toy_forest, Color(0xFF6E8F4F)),
+    CITY("city", "City", PictureKind.THINGS, R.drawable.toy_city, Color(0xFF4B2C8C)),
+    ROAD("road", "Car", PictureKind.THINGS, R.drawable.toy_road, Color(0xFF3C7FA8)),
+    ROSE("rose", "Rose", PictureKind.THINGS, R.drawable.toy_rose, Color(0xFFD98AA8)),
     ;
 
     companion object {

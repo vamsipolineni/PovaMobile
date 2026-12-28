@@ -2,10 +2,11 @@
 
 package com.pova.ui.player
 
-import com.pova.ui.components.accentFill
-import androidx.compose.material3.Button
+import com.pova.ui.theme.PovaSpace
+import com.pova.ui.screens.LiveBadge
+import com.pova.ui.components.RatingGold
+import com.pova.ui.components.pictureCard
 
-import android.app.Activity
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.media.AudioManager
@@ -16,19 +17,16 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.rounded.*
-import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.rounded.List
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -50,13 +48,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.foundation.border
-import com.pova.ui.components.Icon
-import androidx.compose.material3.Slider
 import com.pova.ui.components.Text
 import androidx.compose.material3.Text as NameText
 import androidx.compose.runtime.Composable
@@ -73,22 +66,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -106,18 +92,12 @@ import com.pova.ui.components.RealPosterImage
 import com.pova.ui.components.glass
 import com.pova.ui.model.PlayerSession
 import com.pova.ui.model.PovaAppState
-import com.pova.ui.screens.PlayerOption
 import com.pova.ui.screens.SourceList
 import com.pova.ui.screens.prepareOrbitCaption
 import com.pova.ui.theme.LocalPovaColors
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.focusable
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -128,7 +108,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-private fun formatTimeMs(ms: Long): String {
+internal fun formatTimeMs(ms: Long): String {
     val totalSec = (ms / 1000L).coerceAtLeast(0L)
     val h = totalSec / 3600L
     val m = (totalSec % 3600L) / 60L
@@ -138,13 +118,13 @@ private fun formatTimeMs(ms: Long): String {
 
 /** Shows the player while something plays. Changing source swaps the player but keeps the window set up. */
 @Composable
-fun PovaPlayerHost(state: PovaAppState) {
+fun PovaPlayerHost(state: PovaAppState, shown: String = "") {
     val session = state.activePlayer ?: return
     PlayerWindow()
     // Video cannot be captured, so the player's glass is the plain tinted kind.
     androidx.compose.runtime.CompositionLocalProvider(LocalGlassBackdrop provides null) {
-        // A film shows its picture and logo until it starts. Another source for the same film goes on where it was, so then it does not.
-        val started = remember { arrayOf("") }
+        // [shown] is a film that is on already. A film shows its picture and logo until it starts. Another source for the same film goes on where it was, so then it does not.
+        val started = remember { arrayOf(shown) }
         val film = session.item.id + "|" + session.videoId
         key(session) { PlayerScreen(session, state, isStart = started[0] != film) { started[0] = film } }
     }
@@ -200,13 +180,10 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
     var isMuted by remember { mutableStateOf(false) }
     var currentPosMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
-    var isScrubbing by remember { mutableStateOf(false) }
-    var scrubPosMs by remember { mutableLongStateOf(0L) }
     var speedIdx by remember { mutableIntStateOf(state.defaultSpeedIdx.coerceIn(0, 4)) }
     val speeds = remember { listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f, 0.5f, 1.75f) }
     var panel by remember { mutableStateOf("") }
     var sleepMinutes by remember { mutableIntStateOf(0) }
-    var showTimeLeft by remember { mutableStateOf(true) }
     var resizeModeIdx by remember { mutableIntStateOf(state.defaultResizeMode.coerceIn(0, 2)) }
     val resizeModes = remember {
         listOf(
@@ -244,6 +221,11 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
     var ended by remember { mutableStateOf(false) }
     val orbit = LocalPovaColors.current.accent
     var captionColor by remember { mutableIntStateOf(0) }
+    var captionFont by remember { mutableIntStateOf(0) }
+    var bufferedMs by remember { mutableLongStateOf(0L) }
+    var videoTracks by remember { mutableStateOf<List<Triple<Int, Tracks.Group, Int>>>(emptyList()) }
+    var pickedHeight by remember { mutableStateOf<Int?>(null) }
+    var openLanguage by remember { mutableStateOf("") }
     var captionBold by remember { mutableStateOf(true) }
     var captionBottom by remember { mutableIntStateOf(8) }
     var soundMode by remember { mutableStateOf("Original") }
@@ -290,6 +272,7 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
                     // A channel has no end: the server only closed the connection.
                     if (playbackState == Player.STATE_ENDED && onAir) engineScope.launch {
                         delay(1_500)
+                        if (engine.isResting) return@launch
                         seekToDefaultPosition()
                         prepare()
                     }
@@ -320,7 +303,7 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
                                 val variant=1+sList.count { it.first==base || it.first.startsWith("$base · Track ") }
                                 if(variant==1) base else "$base · Track $variant"
                             } else {
-                                val codec=fmt.sampleMimeType?.substringAfter("/")?.uppercase().orEmpty()
+                                val codec=formatName(fmt.sampleMimeType)
                                 listOf(lang,codec).filter { it.isNotBlank() }.joinToString(" · ")
                             }
                             if (group.type == C.TRACK_TYPE_AUDIO) {
@@ -335,6 +318,8 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
                         }
                     }
                     audioTracks = aList
+                    videoTracks = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }.flatMap { g -> (0 until g.length).filter(g::isTrackSupported).map { Triple(g.getTrackFormat(it).height, g, it) } }
+                        .filter { it.first > 0 }.sortedByDescending { it.first }.distinctBy { it.first }
                     subtitleTracks = sList
                 }
             })
@@ -438,8 +423,9 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
             lastLook = look
             if (watchedMs[0] >= 30_000L) saveWatchTime()
             if (cast.isCasting) cast.rememberPosition(active.currentPosition)
-            if (!isScrubbing) currentPosMs = active.currentPosition.coerceAtLeast(0L)
+            currentPosMs = active.currentPosition.coerceAtLeast(0L)
             if (active.duration > 0L) durationMs = active.duration
+            bufferedMs = active.bufferedPosition
             if (look - lastSave >= 15_000L && currentPosMs != savedPos) {
                 lastSave = look
                 savedPos = currentPosMs
@@ -449,7 +435,7 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
     }
 
     // Apply live subtitle styling whenever settings change
-    LaunchedEffect(playerViewRef, state.subtitleSizeLevel, state.subtitleBgMode, state.subtitleEdgeMode,captionColor,captionBottom,captionBold) {
+    LaunchedEffect(playerViewRef, state.subtitleSizeLevel, state.subtitleBgMode, state.subtitleEdgeMode,captionColor,captionBottom,captionBold,captionFont) {
         playerViewRef?.subtitleView?.let { sv ->
             val fracSizes = floatArrayOf(0.042f, 0.055f, 0.068f, 0.082f)
             val bgColors = intArrayOf(android.graphics.Color.TRANSPARENT, 0x99000000.toInt(), android.graphics.Color.BLACK)
@@ -469,7 +455,7 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
                     android.graphics.Color.TRANSPARENT,
                     edgeTypes[state.subtitleEdgeMode.coerceIn(0, 2)],
                     android.graphics.Color.BLACK,
-                    if(captionBold) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT,
+                    android.graphics.Typeface.create(listOf(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.SERIF, android.graphics.Typeface.MONOSPACE)[captionFont], if (captionBold) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL),
                 ),
             )
         }
@@ -538,18 +524,24 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
             engine.release()
         }
     }
+    val resting = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
     // Leaving the app pauses; picture-in-picture does not count as leaving.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         exoPlayer.pause()
         if (!cast.isCasting) currentPosMs = exoPlayer.currentPosition.coerceAtLeast(0L)
         savePlace()
+        resting[0]?.cancel()
+        // A short look at another app costs a film nothing. A channel goes on loading while it is paused, so it stops at once.
+        if (!cast.isCasting) resting[0] = engineScope.launch {
+            delay(if (onAir) 2_000L else 60_000L)
+            engine.rest()
+        }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        resting[0]?.cancel()
+        engine.wake(toLive = onAir)
     }
 
-    // A remote: the picture takes the keys while nothing is shown, otherwise the buttons do.
-    val isTv = com.pova.ui.components.LocalIsTv.current
-    val pictureFocus = remember { FocusRequester() }
-    val playFocus = remember { FocusRequester() }
-    val panelFocus = remember { FocusRequester() }
     fun togglePlay() {
         if (isPlaying) exoPlayer.pause() else {
             if (exoPlayer.playbackState == Player.STATE_ENDED) exoPlayer.seekTo(0)
@@ -568,48 +560,11 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
         seekBadge = if (byMs < 0) "« 10s" else "10s »"
         interactionTick++
     }
-    var offerFocused by remember { mutableStateOf(false) }
-    val onRemote: (android.view.KeyEvent) -> Boolean = onRemote@{ key ->
-        val down = key.action == android.view.KeyEvent.ACTION_DOWN
-        val action: (() -> Unit)? = when (key.keyCode) {
-            android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, android.view.KeyEvent.KEYCODE_SPACE -> if (panel.isEmpty()) ({ togglePlay() }) else null
-            android.view.KeyEvent.KEYCODE_CHANNEL_UP, android.view.KeyEvent.KEYCODE_MEDIA_NEXT -> if (channel != null) ({ state.live.step(channel, 1) }) else null
-            android.view.KeyEvent.KEYCODE_CHANNEL_DOWN, android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS -> if (channel != null) ({ state.live.step(channel, -1) }) else null
-            android.view.KeyEvent.KEYCODE_MEDIA_PLAY -> ({ exoPlayer.play() })
-            android.view.KeyEvent.KEYCODE_MEDIA_PAUSE -> ({ exoPlayer.pause() })
-            android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> ({ jump(10_000L) })
-            android.view.KeyEvent.KEYCODE_MEDIA_REWIND -> ({ jump(-10_000L) })
-            android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> if (showControls || offerFocused) null
-                else ({ jump(if (key.keyCode == android.view.KeyEvent.KEYCODE_DPAD_LEFT) -10_000L else 10_000L) })
-            android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER -> if (showControls || offerFocused) null
-                else ({ togglePlay(); showControls = true })
-            android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_DOWN -> if (showControls) null else ({ showControls = true })
-            else -> null
-        }
-        if (action == null) {
-            if (down) interactionTick++
-            return@onRemote false
-        }
-        if (down) action()
-        true
-    }
-    if (isTv) LaunchedEffect(showControls, panel, isBuffering, errorMsg) {
-        delay(120)
-        runCatching {
-            when {
-                !showControls && !offerFocused -> pictureFocus.requestFocus()
-                panel.isNotEmpty() -> panelFocus.requestFocus()
-                showControls && !isBuffering && errorMsg == null -> playFocus.requestFocus()
-            }
-        }
-    }
-    androidx.activity.compose.BackHandler(enabled = isTv && showControls && isPlaying && panel.isEmpty()) { showControls = false }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
-            .then(if (isTv) Modifier.onPreviewKeyEvent { onRemote(it.nativeKeyEvent) }.focusRequester(pictureFocus).focusable() else Modifier),
+            .background(Color.Black),
     ) {
         AndroidView(
             factory = { ctx ->
@@ -747,402 +702,264 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
             }
         }
 
+        // The menus that led to the one on show, so that the way back goes through them.
+        val trail = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+        val lastPanel = remember { arrayOf("") }
+        LaunchedEffect(panel) { if (panel.isEmpty()) trail.clear() }
+        fun go(name: String) {
+            if (panel.isEmpty() || name.isEmpty()) trail.clear() else trail.add(panel)
+            panel = name
+            interactionTick++
+        }
+        fun goBack() { panel = trail.removeLastOrNull().orEmpty(); interactionTick++ }
         androidx.activity.compose.BackHandler(enabled=panel.isNotEmpty() || isLocked) {
-            if (panel.isNotEmpty()) panel="" else isLocked=false
+            if (panel.isNotEmpty()) goBack() else isLocked=false
             showControls=true
             interactionTick++
         }
         LaunchedEffect(errorMsg) { if (errorMsg != null) { isLocked = false; showControls = true } }
+        fun findSubtitles() {
+                if(!fetching) captionScope.launch {
+                    fetching=true
+                    captionError=null
+                    var problem: String? = null
+                    try {
+                        if (state.subtitles.isReady) try {
+                            val some = state.subtitles.find(session.item, spot)
+                            foundSubtitles.clear()
+                            foundSubtitles.addAll(some)
+                        } catch (e: com.pova.ui.data.SubtitleProblem) { problem = e.message }
+                        val providers=state.installedAddons.filter { it.enabled && it.supportsResource("subtitles") }
+                        for(provider in providers){
+                            val results=try {
+                                com.pova.ui.data.AddonRepository.fetchCaptions(provider,session.item.type,session.videoId)
+                            } catch(e:kotlinx.coroutines.CancellationException){throw e}
+                            catch(e:Exception){emptyList()}
+                            results.forEach { candidate -> if(onlineTracks.none { it.second==candidate.second }) onlineTracks.add(candidate) }
+                        }
+                        captionError = problem ?: when {
+                            onlineTracks.isNotEmpty() || foundSubtitles.isNotEmpty() -> null
+                            state.subtitles.isReady -> "No subtitles found in your languages."
+                            else -> "No subtitles found. Add an OpenSubtitles key in Settings, under Sources, to find more."
+                        }
+                    } finally {fetching=false}
+                }
+        }
+        fun off() {
+            exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+            selectedSub = null
+        }
+        fun read(g: Tracks.Group, i: Int) {
+            exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i)).build()
+            selectedSub = g to i
+        }
+        fun language(label: String) = label.substringBefore(" · ")
+        @Composable
+        fun AudioList() {
+            if (audioTracks.isEmpty()) PanelRow("Original", true) {}
+            audioTracks.forEach { (label, g, i) ->
+                PanelRow(label, selectedAudio == (g to i)) {
+                    exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon().setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i)).build()
+                    selectedAudio = g to i
+                }
+            }
+        }
+        @Composable
+        fun SubtitleList() {
+            PanelRow("Off", selectedSub == null) { off() }
+            // One line for each language; where it has several, they open on a page of their own.
+            subtitleTracks.groupBy { language(it.first) }.forEach { (name, all) ->
+                PanelRow(name, all.any { selectedSub == (it.second to it.third) }, "${all.size}".takeIf { all.size > 1 }) {
+                    if (all.size == 1) read(all[0].second, all[0].third) else { openLanguage = name; go("Language") }
+                }
+            }
+            foundSubtitles.forEach { one ->
+                val about = listOfNotNull(com.pova.ui.data.OpenSubtitles.names[one.language], one.release.ifEmpty { null }, if (one.forDeaf) "With sound notes" else null)
+                PanelRow(about.joinToString(" · "), pickedSubtitle == one.file) {
+                    if (!fetching && pickedSubtitle != one.file) captionScope.launch {
+                        fetching = true
+                        captionError = null
+                        try { attachCaption(state.subtitles.linkOf(one), one.file) }
+                        catch (e: com.pova.ui.data.SubtitleProblem) { captionError = e.message }
+                        finally { fetching = false }
+                    }
+                }
+            }
+            onlineTracks.forEachIndexed { n, (lang, url) -> PanelRow("Online · $lang · ${n + 1}", captionInput == url) { attachCaption(url) } }
+            captionError?.let { Text(it, Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = Color.White, fontSize = 13.sp) }
+            PanelRow(if (fetching) "Searching…" else "Find subtitles") { findSubtitles() }
+            PanelRow("Upload subtitles") { picker.launch(arrayOf("*/*")) }
+        }
         AnimatedVisibility(visible=showControls && !isLocked && (errorMsg == null || panel.isNotEmpty()),enter=fadeIn(),exit=fadeOut(),modifier=Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().background(if (starting && panel.isEmpty()) Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)) else Brush.verticalGradient(0f to Color.Black.copy(.84f),.36f to Color.Transparent,.55f to Color.Transparent,1f to Color.Black.copy(.94f)))
+            Box(Modifier.fillMaxSize().background(if (starting && panel.isEmpty()) Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)) else PlayerShade)
                 .padding(horizontal=18.dp)) {
-                if(panel.isEmpty()){
-                    val http=session.stream.url?.startsWith("http")==true
-                    Row(Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(top=12.dp),Arrangement.spacedBy(9.dp),Alignment.CenterVertically){
-                        if(!isTv) PlayerRound(PlayerButton("Back",Icons.AutoMirrored.Rounded.ArrowBack){state.activePlayer=null},below=true)
-                        if (channel != null && !starting) ChannelHead(state.live, channel, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
-                        if(http && !isTv && !starting) PlayerRound(PlayerButton("Cast to TV",Icons.Rounded.Cast){panel="Cast";interactionTick++},below=true)
-                        if(!isTv && !starting && context.packageManager.hasSystemFeature("android.software.picture_in_picture"))
-                            PlayerRound(PlayerButton("Picture in picture",Icons.Rounded.PictureInPictureAlt){showControls=false;runCatching { activity?.enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().build()) }},below=true)
-                        if(!isTv && !starting) PlayerRound(PlayerButton("Lock",Icons.Rounded.Lock){isLocked=true;showControls=false},below=true)
-                    }
-                    if(errorMsg==null && !isBuffering) PlayerCentre(isPlaying,playFocus,Modifier.align(Alignment.Center),channels=channel!=null,steps=channel!=null || !onAir,onStep={ step ->
-                        if (channel != null) { state.tap(); state.live.step(channel, if (step < 0) -1 else 1); return@PlayerCentre }
-                        exoPlayer.seekTo((exoPlayer.currentPosition+step).coerceIn(0,durationMs.coerceAtLeast(0)))
-                        state.tap()
-                        interactionTick++
-                    }){togglePlay()}
-                }
-                if (channel != null) {
-                    if (!starting || panel.isNotEmpty()) ChannelFoot(
-                        state.live, channel, showTitle = panel.isEmpty(), Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
-                        buttons = listOf(
-                            PlayerButton("Subtitles", Icons.Rounded.Subtitles, panel == "Subtitles") { panel = if (panel == "Subtitles") "" else "Subtitles"; interactionTick++ },
-                            PlayerButton("Audio", Icons.Rounded.GraphicEq, panel == "Audio") { panel = if (panel == "Audio") "" else "Audio"; interactionTick++ },
-                            PlayerButton(resizeModes[resizeModeIdx].second, Icons.Rounded.AspectRatio) { resizeModeIdx = (resizeModeIdx + 1) % 3; interactionTick++ },
-                            PlayerButton("More", Icons.Rounded.MoreHoriz, panel == "More") { panel = if (panel == "More") "" else "More"; interactionTick++ },
-                        ),
-                        listOpen = panel == "Channels",
-                    ) { panel = if (panel == "Channels") "" else "Channels"; interactionTick++ }
-                } else if (!starting || panel.isNotEmpty()) Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    val facts = run {
-                        val resolution = exoPlayer.videoFormat?.height?.takeIf { it > 0 }?.let { "${it}p" }
-                        val finish = if (durationMs > 0 && !onAir) {
-                            val end = System.currentTimeMillis() + ((durationMs - currentPosMs).coerceAtLeast(0) / speeds[speedIdx]).toLong()
-                            "Ends " + android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(end))
-                        } else null
-                        listOfNotNull(session.episodeLabel.takeIf { series }, resolution, session.stream.addonName, finish).joinToString(" · ")
-                    }
-                    fun toggle(name: String) {
-                        panel = if (panel == name) "" else name
-                        interactionTick++
-                    }
-                    PlayerTitleRow(
-                        session.item.title, facts, showTitle = panel.isEmpty(),
-                        buttons = buildList {
-                            if (series && following != null) add(PlayerButton("Next episode", Icons.Rounded.SkipNext) {
-                                state.openStreamPicker(session.item, following.id, following.label, true)
-                                panel = "Sources"
-                                interactionTick++
-                            })
-                            if (series) add(PlayerButton("Episodes", Icons.Rounded.VideoLibrary, panel == "Episodes") { toggle("Episodes") })
-                            add(PlayerButton("Subtitles", Icons.Rounded.Subtitles, panel == "Subtitles") { toggle("Subtitles") })
-                            add(PlayerButton("Audio", Icons.Rounded.GraphicEq, panel == "Audio") { toggle("Audio") })
-                            if (!onAir) add(PlayerButton("Speed", Icons.Rounded.Speed, panel == "Speed", "${speeds[speedIdx]}×".takeIf { speeds[speedIdx] != 1f }) { toggle("Speed") })
-                            add(PlayerButton("Sources", Icons.Rounded.HighQuality, panel == "Sources") {
-                                if (state.streamTargetVideoId != session.videoId) state.openStreamPicker(session.item, session.videoId, session.episodeLabel, true)
-                                toggle("Sources")
-                            })
-                            add(PlayerButton(resizeModes[resizeModeIdx].second, Icons.Rounded.AspectRatio) {
-                                resizeModeIdx = (resizeModeIdx + 1) % 3
-                                interactionTick++
-                            })
-                            add(PlayerButton("More", Icons.Rounded.MoreHoriz, panel == "More") { toggle("More") })
-                        },
-                        modifier = if (onAir) Modifier.padding(bottom = 8.dp) else Modifier, onAir = onAir,
-                    )
-                    if (panel.isEmpty() && !onAir) Row(
-                        modifier = Modifier.fillMaxWidth().height(34.dp).padding(horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                // The start screen shows the name itself.
+                if (channel != null) Row(Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(top = 12.dp), Arrangement.spacedBy(PovaSpace.small), Alignment.CenterVertically) {
+                    PlayerRound(PlayerButton("Back", Icons.AutoMirrored.Rounded.ArrowBack) { state.activePlayer = null }, below = true, bare = true)
+                    if (!starting) ChannelHead(state.live, channel, Modifier.weight(1f))
+                } else PlayerTop(
+                    if (starting) "" else session.item.title,
+                    if (starting) "" else if (series) currentEp?.let { "S${it.season} · E${it.episode}" } ?: session.episodeLabel else session.item.year,
+                    Modifier.align(Alignment.TopCenter).padding(top = 12.dp),
+                    onFacts = { go("Episodes") }.takeIf { series && !starting },
+                    onBack = { state.activePlayer = null },
+                )
+                if (errorMsg == null && !isBuffering) PlayerCentre(isPlaying, Modifier.align(Alignment.Center), channels = channel != null, steps = channel != null || !onAir, onStep = { step ->
+                    if (channel != null) { state.tap(); state.live.step(channel, if (step < 0) -1 else 1); return@PlayerCentre }
+                    exoPlayer.seekTo((exoPlayer.currentPosition + step).coerceIn(0, durationMs.coerceAtLeast(0)))
+                    state.tap()
+                    interactionTick++
+                }) { togglePlay() }
+                if (!starting) Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)) {
+                    if (channel != null) ChannelNow(state.live, channel, Modifier.padding(horizontal = 9.dp))
+                    else if (onAir) Box(Modifier.padding(horizontal = 9.dp, vertical = 8.dp)) { LiveBadge() }
+                    else PlayerTimeBar(
+                        currentPosMs, durationMs, bufferedMs, intro?.let { it.startMs..it.endMs }, { seekPictures.at(it) },
+                        onStep = ::jump, onPlay = ::togglePlay, onTouch = { interactionTick++ }, modifier = Modifier.padding(horizontal = 9.dp),
                     ) {
-                        val pos = if (isScrubbing) scrubPosMs else currentPosMs
-                        val frac = if (durationMs > 0) (pos.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
-                        Text(
-                            formatTimeMs(pos),
-                            modifier = Modifier.width(50.dp),
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                        )
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(30.dp)
-                                .then(
-                                    if (!isTv) Modifier else Modifier.onKeyEvent {
-                                        val key = it.nativeKeyEvent
-                                        val step = when (key.keyCode) {
-                                            android.view.KeyEvent.KEYCODE_DPAD_LEFT -> -10_000L
-                                            android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> 10_000L
-                                            else -> 0L
-                                        }
-                                        // Holding the key goes faster the longer it is held.
-                                        if (step != 0L && key.action == android.view.KeyEvent.ACTION_DOWN) jump(step * (1 + key.repeatCount / 8))
-                                        step != 0L
-                                    }.clickable { togglePlay() },
-                                )
-                                .pointerInput(durationMs) {
-                                    if (durationMs <= 0L) return@pointerInput
-                                    detectTapGestures { offset ->
-                                        val p = (offset.x / size.width).coerceIn(0f, 1f)
-                                        val targetMs = (p * durationMs).toLong()
-                                        exoPlayer.seekTo(targetMs)
-                                        currentPosMs = targetMs
-                                        interactionTick++
-                                    }
-                                }
-                                .pointerInput(durationMs) {
-                                    if (durationMs <= 0L) return@pointerInput
-                                    detectHorizontalDragGestures(
-                                        onDragStart = { offset ->
-                                            isScrubbing = true
-                                            val p = (offset.x / size.width).coerceIn(0f, 1f)
-                                            scrubPosMs = (p * durationMs).toLong()
-                                            interactionTick++
-                                        },
-                                        onHorizontalDrag = { change, _ ->
-                                            change.consume()
-                                            val p = (change.position.x / size.width).coerceIn(0f, 1f)
-                                            scrubPosMs = (p * durationMs).toLong()
-                                            interactionTick++
-                                        },
-                                        onDragEnd = {
-                                            exoPlayer.seekTo(scrubPosMs)
-                                            currentPosMs = scrubPosMs
-                                            isScrubbing = false
-                                            interactionTick++
-                                        },
-                                        onDragCancel = {
-                                            isScrubbing = false
-                                        },
-                                    )
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            var barWidth by remember { mutableIntStateOf(0) }
-                            seekPictures.takeIf { isScrubbing }?.at(pos)?.let { picture ->
-                                SeekPreview(
-                                    picture, formatTimeMs(pos),
-                                    Modifier.align(Alignment.TopStart).wrapContentSize(Alignment.TopStart, unbounded = true).offset {
-                                        val width = 168.dp.roundToPx()
-                                        IntOffset((frac * barWidth - width / 2f).toInt().coerceIn(0, (barWidth - width).coerceAtLeast(0)), -104.dp.roundToPx())
-                                    },
-                                )
-                            }
-                            Canvas(Modifier.fillMaxWidth().height(20.dp).onSizeChanged { barWidth = it.width }) {
-                                val trackH = 4.dp.toPx()
-                                val topY = (size.height - trackH) / 2f
-                                val corner = CornerRadius(trackH / 2f, trackH / 2f)
-                                drawRoundRect(
-                                    color = Color.White.copy(alpha = 0.22f),
-                                    topLeft = Offset(0f, topY),
-                                    size = Size(size.width, trackH),
-                                    cornerRadius = corner,
-                                )
-                                if (intro != null && intro.endMs in 1L..durationMs) {
-                                    val startX = (intro.startMs.toFloat() / durationMs).coerceIn(0f, 1f) * size.width
-                                    val endX = (intro.endMs.toFloat() / durationMs).coerceIn(0f, 1f) * size.width
-                                    if (endX > startX) {
-                                        drawRoundRect(
-                                            color = Color(0xFFFFCD91).copy(alpha = 0.78f),
-                                            topLeft = Offset(startX, topY),
-                                            size = Size((endX - startX).coerceAtLeast(trackH), trackH),
-                                            cornerRadius = corner,
-                                        )
-                                    }
-                                }
-                                val activeW = (frac * size.width).coerceIn(0f, size.width)
-                                if (activeW > 0f) {
-                                    drawRoundRect(
-                                        brush = Brush.horizontalGradient(
-                                            listOf(c.accent.copy(alpha = 0.85f), c.accent),
-                                        ),
-                                        topLeft = Offset(0f, topY),
-                                        size = Size(activeW, trackH),
-                                        cornerRadius = corner,
-                                    )
-                                }
-                                val thumbR = if (isScrubbing) 8.5.dp.toPx() else 6.5.dp.toPx()
-                                val thumbCenter = Offset(activeW.coerceIn(thumbR, (size.width - thumbR).coerceAtLeast(thumbR)), size.height / 2f)
-                                drawCircle(
-                                    color = c.accent.copy(alpha = if (isScrubbing) 0.50f else 0.28f),
-                                    radius = thumbR + 5.dp.toPx(),
-                                    center = thumbCenter,
-                                )
-                                drawCircle(
-                                    color = Color.White,
-                                    radius = thumbR,
-                                    center = thumbCenter,
-                                )
-                            }
-                        }
-                        Text(
-                            if (showTimeLeft) formatTimeMs((durationMs - pos).coerceAtLeast(0)) + " left" else formatTimeMs(durationMs),
-                            modifier = Modifier.widthIn(min = 50.dp).clickable { showTimeLeft = !showTimeLeft },
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.End,
-                            maxLines = 1,
-                        )
+                        exoPlayer.seekTo(it)
+                        currentPosMs = it
+                        interactionTick++
                     }
+                    fun toggle(name: String) { val open = panel == name; panel = ""; go(if (open) "" else name) }
+                    PlayerFoot(
+                        PlayerButton(if (isMuted) "Sound on" else "Mute", if (isMuted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp) { isMuted = !isMuted; exoPlayer.volume = if (isMuted) 0f else 1f; interactionTick++ },
+                        listOfNotNull(
+                            channel?.let { PlayerButton("Channels", Icons.AutoMirrored.Rounded.List, panel == "Channels") { toggle("Channels") } },
+                            following?.let { next -> PlayerButton("Next episode", Icons.Rounded.SkipNext) { state.openStreamPicker(session.item, next.id, next.label, true); toggle("Sources") } },
+                            PlayerButton("Audio & subtitles", Icons.Outlined.Subtitles, panel == "Audio & subtitles") { toggle("Audio & subtitles") },
+                            PlayerButton("Settings", Icons.Outlined.Settings, panel == "Settings") { toggle("Settings") },
+                        ),
+                        buildList {
+                            if (channel != null) {
+                                val saved = state.live.isFavourite(channel)
+                                add(PlayerButton("Favourite", if (saved) Icons.Rounded.Star else Icons.Rounded.StarBorder, tint = RatingGold.takeIf { saved }) { state.live.toggleFavourite(channel); interactionTick++ })
+                            }
+                            add(PlayerButton("Lock", Icons.Outlined.LockOpen) { panel = ""; isLocked = true; showControls = false })
+                            if (context.packageManager.hasSystemFeature("android.software.picture_in_picture")) add(PlayerButton("Picture in picture", Icons.Outlined.PictureInPictureAlt) {
+                                panel = ""; showControls = false
+                                runCatching { activity?.enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().build()) }
+                            })
+                            if (session.stream.url?.startsWith("http") == true) add(PlayerButton("Cast to TV", Icons.Rounded.Cast) { toggle("Cast to TV") })
+                            add(PlayerButton(resizeModes[resizeModeIdx].second, listOf(Icons.Rounded.Fullscreen, Icons.Rounded.FitScreen, Icons.Rounded.FullscreenExit)[resizeModeIdx]) { resizeModeIdx = (resizeModeIdx + 1) % 3; interactionTick++ })
+                        },
+                    )
                 }
-                if(panel.isNotEmpty()) {
-                    val split=panel=="Episodes"
-                    val shape=RoundedCornerShape(22.dp)
-                    Row(Modifier.focusRequester(panelFocus).focusGroup().align(if(split)Alignment.Center else Alignment.CenterEnd).padding(top=10.dp,bottom=64.dp)
-                        .fillMaxWidth(if(split).78f else .44f).fillMaxHeight().glass(shape)
-                        .clickable(interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()},indication=null){}.padding(14.dp)){
-                        if(split) Box(Modifier.weight(.7f).fillMaxHeight().clip(RoundedCornerShape(14.dp))){
-                            RealPosterImage(session.item.backgroundUrl?:session.item.posterUrl,session.item.title,Modifier.fillMaxSize())
-                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(.85f)))))
-                            NameText(session.item.title,Modifier.align(Alignment.BottomStart).padding(12.dp),color=Color.White,fontWeight=FontWeight.Bold,maxLines=2)
-                        }
-                        Column(Modifier.weight(1f).padding(start=if(split)12.dp else 0.dp)){
-                            Row(verticalAlignment=Alignment.CenterVertically){
-                                Text(
-                                    panel,
-                                    Modifier.weight(1f),
-                                    color = Color.White,
-                                    fontFamily = com.pova.ui.theme.PovaDisplayFont,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 19.sp,
-                                )
-                                if(panel=="Sources")IconButton(onClick={state.retrySources(true)}){Icon(Icons.Rounded.Refresh,"Refresh",tint=Color.White)}
-                                IconButton(onClick={panel="";interactionTick++}){Icon(Icons.Rounded.Close,"Close",tint=Color.White)}
-                            }
-                            when(panel){
-                                "Episodes" -> {
-
-                                    if(episodes.isEmpty()) Text(if(state.isLoadingDetails) "Loading episodes…" else "Episode list unavailable",color=Color.LightGray)
-                                    else {
-                                        val seasons=episodes.map{it.season}.distinct()
-                                        var season by remember(episodes){mutableIntStateOf(episodes.find{it.id==session.videoId}?.season?:seasons.first())}
-                                        LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){items(seasons){n->OptPill("S$n",season==n){season=n}}}
-                                        val seasonItems=episodes.filter { it.season==season }
-                                        val episodeScroll=androidx.compose.foundation.lazy.rememberLazyListState()
-                                        LaunchedEffect(season,session.videoId){
-                                            episodeScroll.scrollToItem(seasonItems.indexOfFirst { it.id==session.videoId }.coerceAtLeast(0))
-                                        }
-                                        LazyColumn(state=episodeScroll) {items(seasonItems){ep->
-                                            PlayerOption("E${ep.episode}  ·  ${ep.title}",ep.id==session.videoId){
-                                                state.openStreamPicker(session.item,ep.id,"S${ep.season} E${ep.episode} · ${ep.title}",true)
-                                                panel="Sources"
-                                            }
-                                        }}
-                                    }
-                                }
-                                "Channels" -> channel?.let { ChannelList(state.live, it) }
-                                "Sources" -> {
-                                    Text(state.streamTargetLabel,color=Color.LightGray,fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
-                                    SourceList(state,orbit,true,Modifier.weight(1f)){source->
-                                        if(source!=session.stream || state.streamTargetVideoId!=session.videoId)
-                                            state.playSource(source,if(state.streamTargetVideoId==session.videoId)exoPlayer.currentPosition else 0L)
-                                        panel=""
-                                    }
-                                }
-                                else -> Column(Modifier.verticalScroll(rememberScrollState())){
-                                    when(panel){
-                                        "Stream info" -> {
-                                            val video=exoPlayer.videoFormat
-                                            val audio=exoPlayer.audioFormat
-                                            NameText(session.stream.addonName,color=orbit)
-                                            Text(video?.let { "${it.width} × ${it.height} · ${it.sampleMimeType.orEmpty()}" } ?: "Video unavailable",color=Color.White)
-                                            Text(audio?.let { "${it.sampleMimeType.orEmpty()} · ${it.channelCount} channels" } ?: "Audio unavailable",color=Color.White)
-                                            PlayerOption("Back"){panel="More"}
-                                        }
-                                        "Cast" -> {
-                                            CastDevices(cast, session.stream.headers.isNotEmpty(), remember { MediaRouter.getInstance(context) })
-                                            PlayerOption("Mirror the whole screen instead"){
-                                                runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_CAST_SETTINGS)) }
-                                                    .onFailure { state.toastMessage="Cast settings unavailable" }
-                                            }
-                                        }
-                                        "Speed" -> speeds.sorted().forEach { rate ->
-                                            PlayerOption("$rate×",speeds[speedIdx]==rate){
-                                                speedIdx=speeds.indexOf(rate)
-                                                exoPlayer.setPlaybackSpeed(rate)
-                                            }
-                                        }
-                                        "Audio" -> {
-                                            PlayerOption("Sound · $soundMode"){
-                                                soundMode=when(soundMode){"Original"->"Dialogue";"Dialogue"->"Cinema";else->"Original"}
-                                            }
-                                            if(audioTracks.isEmpty())Text("No audio tracks available",color=Color.LightGray)
-                                            audioTracks.forEach{(label,g,i)-> PlayerOption(label,selectedAudio==(g to i)){
-                                                exoPlayer.trackSelectionParameters=exoPlayer.trackSelectionParameters.buildUpon()
-                                                    .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup,i)).build()
-                                                selectedAudio=g to i
-                                            }}
-                                        }
-                                        "Subtitles" -> {
-                                            PlayerOption("Off",selectedSub==null){
-                                                exoPlayer.trackSelectionParameters=exoPlayer.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT,true).build()
-                                                selectedSub=null
-                                            }
-                                            subtitleTracks.forEach{(label,g,i)-> PlayerOption(label,selectedSub==(g to i)){
-                                                exoPlayer.trackSelectionParameters=exoPlayer.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT,false)
-                                                    .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup,i)).build()
-                                                selectedSub=g to i
-                                            }}
-                                            PlayerOption("Import VTT / SRT"){picker.launch(arrayOf("*/*"))}
-                                            PlayerOption(if(fetching) "Searching…" else "Find subtitles"){
-                                                if(!fetching) captionScope.launch {
-                                                    fetching=true
-                                                    captionError=null
-                                                    var problem: String? = null
-                                                    try {
-                                                        if (state.subtitles.isReady) try {
-                                                            val some = state.subtitles.find(session.item, spot)
-                                                            foundSubtitles.clear()
-                                                            foundSubtitles.addAll(some)
-                                                        } catch (e: com.pova.ui.data.SubtitleProblem) { problem = e.message }
-                                                        val providers=state.installedAddons.filter { it.enabled && it.supportsResource("subtitles") }
-                                                        for(provider in providers){
-                                                            val results=try {
-                                                                com.pova.ui.data.AddonRepository.fetchCaptions(provider,session.item.type,session.videoId)
-                                                            } catch(e:kotlinx.coroutines.CancellationException){throw e}
-                                                            catch(e:Exception){emptyList()}
-                                                            results.forEach { candidate -> if(onlineTracks.none { it.second==candidate.second }) onlineTracks.add(candidate) }
-                                                        }
-                                                        captionError = problem ?: when {
-                                                            onlineTracks.isNotEmpty() || foundSubtitles.isNotEmpty() -> null
-                                                            state.subtitles.isReady -> "No subtitles found in your languages."
-                                                            else -> "No subtitles found. Add an OpenSubtitles key in Settings, under Sources, to find more."
-                                                        }
-                                                    } finally {fetching=false}
-                                                }
-                                            }
-                                            foundSubtitles.forEach { one ->
-                                                val about = listOfNotNull(com.pova.ui.data.OpenSubtitles.names[one.language], one.release.ifEmpty { null }, if (one.forDeaf) "With sound notes" else null)
-                                                PlayerOption(about.joinToString(" · "), pickedSubtitle == one.file) {
-                                                    if (!fetching && pickedSubtitle != one.file) captionScope.launch {
-                                                        fetching = true
-                                                        captionError = null
-                                                        try { attachCaption(state.subtitles.linkOf(one), one.file) }
-                                                        catch (e: com.pova.ui.data.SubtitleProblem) { captionError = e.message }
-                                                        finally { fetching = false }
-                                                    }
-                                                }
-                                            }
-                                            onlineTracks.forEachIndexed { n,(lang,url) ->
-                                                PlayerOption("Online · $lang · ${n+1}",captionInput==url){attachCaption(url)}
-                                            }
-                                            captionError?.let { Text(it,color=Color.White) }
-                                            SubtitleTimingRow(subtitleShift, ::shiftSubtitles)
-                                            PlayerOption("Colour · "+listOf("White","Yellow","Cyan")[captionColor]){captionColor=(captionColor+1)%3}
-                                            PlayerOption("Bold",captionBold){captionBold=!captionBold}
-                                            PlayerOption("Position · $captionBottom%"){captionBottom=if(captionBottom>=32) 8 else captionBottom+8}
-                                            PlayerOption("Edge · "+listOf("Outline","Shadow","None")[state.subtitleEdgeMode.coerceIn(0,2)]){
-                                                state.subtitleEdgeMode=(state.subtitleEdgeMode+1)%3;state.persistPrefs()
-                                            }
-
-                                            PlayerOption("Size  ·  "+listOf("S","M","L","XL")[state.subtitleSizeLevel.coerceIn(0,3)]){
-                                                state.subtitleSizeLevel=(state.subtitleSizeLevel+1)%4;state.persistPrefs()
-                                            }
-                                            PlayerOption("Background  ·  "+listOf("Off","Box","Solid")[state.subtitleBgMode.coerceIn(0,2)]){
-                                                state.subtitleBgMode=(state.subtitleBgMode+1)%3;state.persistPrefs()
-                                            }
-                                        }
-                                        "More" -> {
-                                            PlayerOption("Stream information"){panel="Stream info"}
-                                            if(!isTv && session.stream.url?.startsWith("http")==true) PlayerOption("Cast to TV"){panel="Cast"}
-                                            if(session.stream.url?.startsWith("http")==true) PlayerOption("Open in another player"){
-                                                val uri=android.net.Uri.parse(session.stream.url.orEmpty())
-                                                if(uri.scheme in listOf("http","https")){
-                                                    val intent=android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(uri,"video/*")
-                                                    runCatching { context.startActivity(android.content.Intent.createChooser(intent,"Open stream with"));exoPlayer.pause() }
-                                                        .onFailure { state.toastMessage="No compatible player" }
-                                                }
-                                            }
-
-                                            if (!onAir) PlayerOption("Speed  ·  ${speeds[speedIdx]}×"){speedIdx=(speedIdx+1)%speeds.size;exoPlayer.setPlaybackSpeed(speeds[speedIdx])}
-                                            PlayerOption(if(isMuted)"Sound on" else "Mute"){isMuted=!isMuted;exoPlayer.volume=if(isMuted)0f else 1f}
-                                            PlayerOption("Aspect ratio  ·  ${resizeModes[resizeModeIdx].second}"){resizeModeIdx=(resizeModeIdx+1)%3}
-                                            Text("Brightness",color=Color.White,modifier=Modifier.padding(start=12.dp))
-                                            Slider(brightness,{brightness=it;activity?.window?.let { w-> w.attributes=w.attributes.apply{screenBrightness=brightness} }},valueRange=.05f..1f,colors=androidx.compose.material3.SliderDefaults.colors(thumbColor=orbit,activeTrackColor=orbit,inactiveTrackColor=Color.White.copy(.20f)))
-                                            PlayerOption("Sleep timer  ·  "+if(sleepMinutes==0)"Off" else "$sleepMinutes min"){
-                                                sleepMinutes=when(sleepMinutes){0->15;15->30;30->60;else->0}
-                                            }
-                                            if(!isTv && context.packageManager.hasSystemFeature("android.software.picture_in_picture"))
-                                                PlayerOption("Picture in picture"){panel="";showControls=false;runCatching { activity?.enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().build()) }}
-                                        }
-                                    }
+            }
+        }
+        if (panel.isNotEmpty()) lastPanel[0] = panel
+        AnimatedVisibility(showControls && !isLocked && panel.isNotEmpty(), Modifier.align(Alignment.CenterEnd).fillMaxWidth(0.47f).fillMaxHeight().padding(top = 10.dp, bottom = 10.dp, end = 10.dp), fadeIn(), fadeOut()) {
+            // While it fades away it still shows what it showed.
+            val page = panel.ifEmpty { lastPanel[0] }
+            PlayerPanel(
+                if (page == "Language") openLanguage else if (page == "Sources") "Source" else page, Modifier.focusGroup(),
+                onBack = { goBack() }.takeIf { trail.isNotEmpty() }, onClose = { go("") }, scrolls = page != "Sources" && page != "Episodes" && page != "Channels",
+                action = PlayerButton("Refresh", Icons.Rounded.Refresh) { state.retrySources(true); interactionTick++ }.takeIf { page == "Sources" },
+                foot = if (page != "Audio & subtitles") null else ({
+                    Row(Modifier.pictureCard(RoundedCornerShape(20.dp))) {
+                        PanelLink("Style", modifier = Modifier.weight(1f)) { go("Subtitle style") }
+                        PanelLink("Timing", modifier = Modifier.weight(1f)) { go("Subtitle timing") }
+                    }
+                }),
+            ) {
+                when (page) {
+                    "Audio & subtitles" -> { PanelHead("Audio"); PanelCard { AudioList() }; PanelHead("Subtitles"); PanelCard { SubtitleList() } }
+                    "Channels" -> channel?.let { ChannelList(state.live, it) }
+                    "Audio" -> PanelCard { AudioList() }
+                    "Subtitles" -> PanelCard { SubtitleList() }
+                    "Language" -> PanelCard { subtitleTracks.filter { language(it.first) == openLanguage }.forEach { (label, g, i) -> PanelRow(label.substringAfter(" · "), selectedSub == (g to i)) { read(g, i) } } }
+                    "Subtitle timing" -> PanelTiming(subtitleShift, ::shiftSubtitles)
+                    "Subtitle style" -> PanelCard {
+                        PanelChoice("Font", listOf("Default", "Serif", "Mono"), captionFont) { captionFont = it }
+                        PanelSlider("Text size", listOf("75%", "100%", "125%", "150%")[state.subtitleSizeLevel.coerceIn(0, 3)], state.subtitleSizeLevel.toFloat(), 0f..3f, 2) { state.subtitleSizeLevel = Math.round(it); state.persistPrefs() }
+                        PanelSlider("Position", if (captionBottom == 8) "Default" else "$captionBottom%", captionBottom.toFloat(), 8f..32f, 2) { captionBottom = Math.round(it) }
+                        PanelColours("Colour", listOf("White" to Color.White, "Yellow" to Color(0xFFFFE45C), "Cyan" to Color(0xFF5CE1F2)), captionColor) { captionColor = it }
+                        PanelSwitch("Bold", captionBold) { captionBold = it }
+                        PanelChoice("Background", listOf("Off", "Box", "Solid"), state.subtitleBgMode.coerceIn(0, 2)) { state.subtitleBgMode = it; state.persistPrefs() }
+                        PanelChoice("Edge", listOf("Outline", "Shadow", "None"), state.subtitleEdgeMode.coerceIn(0, 2)) { state.subtitleEdgeMode = it; state.persistPrefs() }
+                    }
+                    "Settings" -> {
+                        val height = exoPlayer.videoFormat?.height ?: 0
+                        Column(Modifier.padding(bottom = 10.dp), Arrangement.spacedBy(8.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                PanelTile("Quality", if (videoTracks.size > 1 && pickedHeight == null) "Auto" else if (height > 0) "${height}p" else "Auto", Icons.Rounded.HighQuality, Modifier.weight(1f), videoTracks.size > 1) { go("Quality") }
+                                if (channel == null) PanelTile("Source", session.stream.addonName, Icons.Outlined.Dns, Modifier.weight(1f)) {
+                                    if (state.streamTargetVideoId != session.videoId) state.openStreamPicker(session.item, session.videoId, session.episodeLabel, true)
+                                    go("Sources")
                                 }
                             }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val reads = subtitleTracks.firstOrNull { selectedSub == (it.second to it.third) }?.let { language(it.first) } ?: "Off"
+                                val hears = audioTracks.firstOrNull { selectedAudio == (it.second to it.third) }?.let { language(it.first) } ?: "Original"
+                                PanelTile("Subtitles", reads, Icons.Outlined.Subtitles, Modifier.weight(1f)) { go("Subtitles") }
+                                PanelTile("Audio", hears, Icons.Rounded.MusicNote, Modifier.weight(1f), audioTracks.size > 1) { go("Audio") }
+                            }
                         }
+                        PanelCard {
+                        if (series) PanelLink("Episodes", Icons.Outlined.VideoLibrary, currentEp?.let { "S${it.season} · E${it.episode}" }) { go("Episodes") }
+                        if (!onAir) PanelLink("Speed", Icons.Rounded.Speed, speeds[speedIdx].let { if (it == 1f) "Normal" else it.toString().removeSuffix(".0") + "×" }) { go("Speed") }
+                        PanelLink("Sleep timer", Icons.Outlined.Bedtime, if (sleepMinutes == 0) "Off" else "$sleepMinutes min") { go("Sleep timer") }
+                        PanelLink("Subtitle style", Icons.Rounded.FormatSize) { go("Subtitle style") }
+                        PanelLink("More options", Icons.Rounded.MoreHoriz) { go("More options") }
+                        }
+                    }
+                    "Quality" -> {
+                        fun pick(track: Triple<Int, Tracks.Group, Int>?) {
+                            exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+                                .apply { track?.let { setOverrideForType(TrackSelectionOverride(it.second.mediaTrackGroup, it.third)) } }.build()
+                            pickedHeight = track?.first
+                        }
+                        PanelCard {
+                        PanelRow("Auto", pickedHeight == null) { pick(null) }
+                        videoTracks.forEach { PanelRow("${it.first}p", pickedHeight == it.first) { pick(it) } }
+                        }
+                    }
+                    "Speed" -> PanelCard { speeds.sorted().forEach { rate -> PanelRow(if (rate == 1f) "Normal" else rate.toString().removeSuffix(".0") + "×", speeds[speedIdx] == rate) { speedIdx = speeds.indexOf(rate); exoPlayer.setPlaybackSpeed(rate) } } }
+                    "Sleep timer" -> PanelCard { listOf(0, 15, 30, 60).forEach { m -> PanelRow(if (m == 0) "Off" else "$m min", m == sleepMinutes) { sleepMinutes = m } } }
+                    "Cast to TV" -> PanelCard {
+                        CastDevices(cast, session.stream.headers.isNotEmpty(), remember { MediaRouter.getInstance(context) })
+                        PanelRow("Mirror the whole screen instead") {
+                            runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_CAST_SETTINGS)) }.onFailure { state.toastMessage = "Cast settings unavailable" }
+                        }
+                    }
+                    "More options" -> PanelCard {
+                        val sounds = listOf("Original", "Dialogue", "Cinema")
+                        PanelChoice("Sound", sounds, sounds.indexOf(soundMode)) { soundMode = sounds[it] }
+                        PanelSlider("Brightness", "${(brightness * 100).toInt()}%", brightness, .05f..1f) { brightness = it; activity?.window?.let { w -> w.attributes = w.attributes.apply { screenBrightness = brightness } } }
+                        PanelLink("Stream information", Icons.Outlined.Info) { go("Stream information") }
+                        if (session.stream.url?.startsWith("http") == true) PanelLink("Open in another player", Icons.AutoMirrored.Outlined.OpenInNew) {
+                            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(android.net.Uri.parse(session.stream.url), "video/*")
+                            runCatching { context.startActivity(android.content.Intent.createChooser(intent, "Open stream with")); exoPlayer.pause() }.onFailure { state.toastMessage = "No compatible player" }
+                        }
+                    }
+                    "Stream information" -> PanelCard {
+                        val video = exoPlayer.videoFormat
+                        val audio = exoPlayer.audioFormat
+                        PlayerFact("Source", session.stream.addonName)
+                        PlayerFact("Picture", video?.let { "${it.width} × ${it.height} · ${formatName(it.sampleMimeType)}" } ?: "Video unavailable")
+                        PlayerFact("Sound", audio?.let { formatName(it.sampleMimeType) + " · " + when (it.channelCount) { 1 -> "Mono"; 2 -> "Stereo"; 6 -> "5.1"; 8 -> "7.1"; else -> "${it.channelCount} channels" } } ?: "Audio unavailable")
+                    }
+                    "Sources" -> {
+                        if (state.streamTargetLabel.isNotBlank()) Text(state.streamTargetLabel, Modifier.padding(start = 8.dp), color = Color.LightGray, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        SourceList(state, orbit, true, Modifier.weight(1f)) { source ->
+                        if (source != session.stream || state.streamTargetVideoId != session.videoId) state.playSource(source, if (state.streamTargetVideoId == session.videoId) exoPlayer.currentPosition else 0L)
+                        panel = ""
+                    }
+                    }
+                    "Episodes" -> if (episodes.isEmpty()) Text(if (state.isLoadingDetails) "Loading episodes…" else "Episode list unavailable", Modifier.padding(12.dp), color = Color.LightGray) else {
+                        val seasons = episodes.map { it.season }.distinct()
+                        var season by remember(episodes) { mutableIntStateOf(currentEp?.season ?: seasons.first()) }
+                        if (seasons.size > 1) LazyRow(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { items(seasons) { n -> OptPill("S$n", season == n) { season = n } } }
+                        val shown = episodes.filter { it.season == season }
+                        val list = androidx.compose.foundation.lazy.rememberLazyListState()
+                        LaunchedEffect(season, session.videoId) { list.scrollToItem(shown.indexOfFirst { it.id == session.videoId }.coerceAtLeast(0)) }
+                        LazyColumn(state = list) { items(shown) { ep ->
+                            PlayerEpisode(ep, ep.id == session.videoId, session.item.backgroundUrl ?: session.item.posterUrl) {
+                                state.openStreamPicker(session.item, ep.id, "S${ep.season} E${ep.episode} · ${ep.title}", true)
+                                go("Sources")
+                            }
+                        } }
                     }
                 }
             }
@@ -1181,7 +998,6 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
             secondsLeft = ((leftMs / speeds[speedIdx]) / 1000f).toInt().takeIf { !ended && !state.isAutoPicking },
             progress = 1f - leftMs.toFloat() / nextUpWindow(durationMs).coerceAtLeast(1L),
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = if (showControls) 104.dp else 24.dp),
-            onFocused = { offerFocused = it },
             onPlay = { nextUp?.let(::playNext) },
             onCancel = { nextCancelled = true; state.stopAutoPick() },
         )
@@ -1215,34 +1031,6 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
             head = { modifier -> if (channel != null) ChannelHead(state.live, channel, modifier) else PlayerHeadName(session.item.title, modifier) },
             onBack = { state.activePlayer = null }, onRetry = { engine.retry() },
         ) { showControls = true; panel = if (channel != null) "Channels" else "Sources" }
-    }
-}
-
-/** Moves subtitles earlier or later until they match what is said. */
-@Composable
-private fun SubtitleTimingRow(shiftMs: Int, onShift: (Int?) -> Unit) {
-    val c = LocalPovaColors.current
-    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Timing", Modifier.weight(1f), color = Color.White, fontSize = 13.sp)
-            Text(SubtitleTiming.label(shiftMs), color = c.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(-1_000 to "− 1", -100 to "− 0.1", 100 to "+ 0.1", 1_000 to "+ 1").forEach { (step, label) ->
-                Box(
-                    Modifier.weight(1f).clip(CircleShape).background(Color.White.copy(alpha = 0.10f)).clickable { onShift(step) }.padding(vertical = 8.dp),
-                    Alignment.Center,
-                ) { Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
-            }
-        }
-        Text(
-            when {
-                shiftMs == 0 -> "− if they come too late, + if they come too early"
-                shiftMs < 0 -> "Shown earlier. Tap here to undo"
-                else -> "Shown later. Tap here to undo"
-            },
-            Modifier.clickable(enabled = shiftMs != 0) { onShift(null) }, color = Color.LightGray, fontSize = 11.sp,
-        )
     }
 }
 

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import com.pova.ui.components.takesLong
 import com.pova.ui.components.GonePictures
 import android.text.format.DateFormat
-import android.view.KeyEvent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -13,8 +12,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,18 +50,13 @@ import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -70,7 +64,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -81,11 +74,9 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.pova.ui.components.FactLine
 import com.pova.ui.components.Icon
-import com.pova.ui.components.LocalIsTv
 import com.pova.ui.components.SerifName
 import com.pova.ui.components.Text
 import com.pova.ui.components.accentFill
-import com.pova.ui.components.cardIndication
 import com.pova.ui.components.cardRim
 import com.pova.ui.components.facts
 import com.pova.ui.components.pane
@@ -98,6 +89,9 @@ import androidx.compose.animation.core.animate
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.layout.onSizeChanged
 import kotlinx.coroutines.Job
@@ -109,38 +103,38 @@ import kotlin.math.floor
 private val glide = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 private val settle = spring<Float>(dampingRatio = 0.94f, stiffness = 210f)
 private val heroCorner = 26.dp
-private val smallHeroCorner = 22.dp
 private val heroShape = RoundedCornerShape(heroCorner)
-private val smallHeroShape = RoundedCornerShape(smallHeroCorner)
 
-/** The large film cards at the top of Home. [onBusy] holds the timer: a finger or the remote is at work. */
+/** The large film cards at the top of Home. [onBusy] holds the timer: a finger is at work. */
 @Composable
 internal fun Hero(state: PovaAppState, ambient: Color, busy: (Boolean) -> Unit) {
     if (state.heroItems.isEmpty()) return
     val onBusy = { held: Boolean -> state.catalog.heroHeld = held; busy(held) }
     DisposableEffect(state.heroStyle, state.heroItems.size) { onDispose { onBusy(false) } }
     when (state.heroStyle) {
-        HeroStyle.WIDE -> WideHero(state, ambient, onBusy)
-        HeroStyle.THREE -> ThreeHero(state, ambient, onBusy)
+        HeroStyle.FULL -> FullHero(state, ambient, onBusy)
         HeroStyle.TOP_DECK -> TopDeckHero(state, ambient, onBusy)
     }
 }
 
-/** How tall a wide card is: low on a phone held upright, most of the page on a television or a phone on its side. */
+/** How tall the full-screen picture is, counted from the very top of the phone. It leaves room for the first row below. */
 @Composable
-private fun wideHeight(): Dp {
+private fun fullHeight(): Dp {
     val screen = LocalConfiguration.current
-    val most = screen.screenHeightDp * if (screen.screenWidthDp > screen.screenHeightDp) 0.62f else 0.5f
-    val least = 200f * LocalDensity.current.fontScale.coerceIn(1f, 1.4f)
-    return ((screen.screenWidthDp - 32) * 0.603f).coerceAtMost(most).coerceAtLeast(least).dp
+    val most = screen.screenHeightDp * when {
+        screen.screenWidthDp > screen.screenHeightDp -> 0.76f
+        screen.screenWidthDp >= 600 -> 0.60f
+        else -> 0.70f
+    }
+    val least = 330f * LocalDensity.current.fontScale.coerceIn(1f, 1.4f)
+    return (screen.screenWidthDp * 1.52f).coerceAtMost(most).coerceAtLeast(least).dp
 }
 
-/** One wide card. The next film is drawn over it from the side, like a curtain. */
+/** The picture fills the top of the phone, behind the name of the app, and melts into the page. The next film comes over it from the side, like a curtain. */
 @Composable
-private fun WideHero(state: PovaAppState, ambient: Color, onBusy: (Boolean) -> Unit) {
+private fun FullHero(state: PovaAppState, ambient: Color, onBusy: (Boolean) -> Unit) {
     val n = state.heroItems.size
     val scope = rememberCoroutineScope()
-    val isTv = LocalIsTv.current
     // Films are pages on an endless strip, so that the first one can also come after the last.
     var page by remember(n) { mutableIntStateOf(state.heroIndex.coerceIn(0, n - 1)) }
     val place = remember(n) { mutableFloatStateOf(page.toFloat()) }
@@ -163,10 +157,9 @@ private fun WideHero(state: PovaAppState, ambient: Color, onBusy: (Boolean) -> U
         val ahead = (state.heroIndex - page).mod(n)
         if (ahead != 0) glideTo(page + if (ahead <= n / 2) ahead else ahead - n, 0f, tween(560, easing = glide))
     }
-    var onCard by remember { mutableStateOf(false) }
     var wide by remember { mutableIntStateOf(1) }
     BoxWithConstraints(
-        Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(wideHeight()).clip(heroShape).christmasSnow(heroCorner).border(1.dp, cardRim, heroShape)
+        Modifier.fillMaxWidth().height(fullHeight()).clipToBounds()
             .onSizeChanged { wide = it.width.coerceAtLeast(1) }
             .draggable(
                 rememberDraggableState { by -> place.floatValue = (place.floatValue - by / wide).coerceIn(page - 1f, page + 1f) },
@@ -181,159 +174,55 @@ private fun WideHero(state: PovaAppState, ambient: Color, onBusy: (Boolean) -> U
                     glideTo(target, speed.coerceIn(-6f, 6f), settle)
                 },
             )
-            // While the remote is on one of the buttons, the film stays.
-            .onFocusChanged { onCard = it.isFocused; if (isTv) onBusy(it.hasFocus && !it.isFocused) }
-            .turnsWithRemote(state, n) { onCard }
-            .clickable(null, cardIndication(26.dp)) { state.heroItems.getOrNull(page.mod(n))?.let { state.openDetails(it) } },
+            .clickable(null, LocalIndication.current) { state.heroItems.getOrNull(page.mod(n))?.let { state.openDetails(it) } },
     ) {
-        val big = maxWidth >= 560.dp
+        val beside = maxWidth > maxHeight
         val ready = if (n == 1) listOf(page) else (listOf(stood - 1, stood, stood + 1) + under + (under + 1)).distinct().sorted()
+        val foot = lerp(Color.Black, ambient, 0.10f)
+        // Only the pictures melt. The words lie above them, or they would fade as well.
+        Box(
+            Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+                drawContent()
+                // For the name of the app and the profile picture, and for the words, also on a white picture.
+                drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.50f), 0.22f to Color.Transparent))
+                if (beside) drawRect(Brush.horizontalGradient(0f to foot.copy(alpha = 0.84f), 0.36f to foot.copy(alpha = 0.58f), 0.70f to Color.Transparent))
+                else drawRect(Brush.verticalGradient(0.40f to Color.Transparent, 0.62f to foot.copy(alpha = 0.50f), 0.80f to foot.copy(alpha = 0.80f)))
+                drawRect(Brush.verticalGradient((if (beside) 0.70f else 0.62f) to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+            },
+        ) {
+            for (k in ready) key(k) {
+                Box(
+                    Modifier.fillMaxSize().zIndex((k - page).toFloat()).graphicsLayer {
+                        val away = k - place.floatValue
+                        // The one above moves with the finger, the one below gives way a little. Those that wait are out of reach.
+                        translationX = if (away <= -1f) -2f * size.width else away * size.width * if (away > 0f) 1f else 0.16f
+                    }.drawWithContent {
+                        val away = place.floatValue - k
+                        if (abs(away) < 1f) {
+                            drawContent()
+                            if (away > 0f) drawRect(Color.Black, alpha = away * 0.55f)
+                        }
+                    }.clearAndSetSemantics {},
+                ) { HeroArtwork(state.heroItems[k.mod(n)], ambient, if (beside) BiasAlignment(0f, -0.35f) else Alignment.TopCenter) }
+            }
+        }
         for (k in ready) key(k) {
             val item = state.heroItems[k.mod(n)]
+            // The words go all the way with the finger, so that those of the next film never lie over these buttons.
             Box(
-                Modifier.fillMaxSize().zIndex((k - page).toFloat()).graphicsLayer {
+                Modifier.fillMaxSize().graphicsLayer {
                     val away = k - place.floatValue
-                    // The one above moves with the finger, the one below gives way a little. Those that wait are out of reach.
-                    translationX = if (away <= -1f) -2f * size.width else away * size.width * if (away > 0f) 1f else 0.16f
-                }.drawWithContent {
-                    val away = place.floatValue - k
-                    if (abs(away) < 1f) {
-                        drawContent()
-                        if (away > 0f) drawRect(Color.Black, alpha = away * 0.55f)
-                    }
+                    translationX = away * size.width
+                    alpha = (1f - abs(away) * 1.5f).coerceIn(0f, 1f)
                 }.then(if (k == page) Modifier else Modifier.clearAndSetSemantics {}),
             ) {
-                HeroArtwork(item, ambient, BiasAlignment(0f, -0.35f))
-                val foot = lerp(Color.Black, ambient, 0.10f)
-                Box(
-                    Modifier.fillMaxSize().background(
-                        Brush.horizontalGradient(0f to foot.copy(alpha = 0.82f), 0.34f to foot.copy(alpha = 0.58f), 0.62f to foot.copy(alpha = 0.22f), 0.84f to Color.Transparent),
-                    ),
-                )
-                // The name and buttons belong to the card and move with it.
                 Column(
-                    Modifier.align(Alignment.BottomStart).padding(if (big) 26.dp else 17.dp).then(if (big) Modifier.widthIn(max = 380.dp) else Modifier.fillMaxWidth(0.72f)),
-                    verticalArrangement = Arrangement.spacedBy(if (big) 8.dp else 6.dp),
+                    if (beside) Modifier.align(Alignment.BottomStart).padding(start = 26.dp, bottom = 12.dp).widthIn(max = 380.dp)
+                    else Modifier.align(Alignment.BottomCenter).padding(horizontal = 20.dp).padding(bottom = 8.dp).widthIn(max = 480.dp).fillMaxWidth(),
+                    horizontalAlignment = if (beside) Alignment.Start else Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    HeroWords(state, item, ambient, if (big) 38.sp else 25.sp, if (big) 76.dp else 50.dp, story = big)
-                    HeroButtons(state, item, Modifier.padding(top = 5.dp))
-                }
-            }
-        }
-    }
-}
-
-/** What stands where in the hero with three cards: first the large one, then the two small ones, then those that wait. */
-internal fun threeOrder(from: Int, count: Int): List<Int> = List(count) { (from + it) % count }
-
-/** One large card and the two films after it. The first small card grows into the large place. */
-@Composable
-private fun ThreeHero(state: PovaAppState, ambient: Color, onBusy: (Boolean) -> Unit) {
-    val n = state.heroItems.size
-    val isTv = LocalIsTv.current
-    val scope = rememberCoroutineScope()
-    val screen = LocalConfiguration.current
-    val beside = screen.screenWidthDp > screen.screenHeightDp
-    val height = if (beside) wideHeight() else {
-        val scale = (screen.screenWidthDp / 390f).coerceIn(0.80f, 1.17f)
-        (446f * scale).coerceAtMost((screen.screenHeightDp * 0.63f).coerceAtLeast(335f)).dp
-    }
-    var order by remember(n) { mutableStateOf(threeOrder(state.heroIndex, n)) }
-    LaunchedEffect(state.heroIndex, n) { if (order.firstOrNull() != state.heroIndex) order = threeOrder(state.heroIndex, n) }
-    val pull = remember { Animatable(0f) }
-    val far = with(LocalDensity.current) { 56.dp.toPx() }
-    // On a television the remote stays on the large card when another film moves into it.
-    val large = remember(n) { List(n) { FocusRequester() } }
-    var remoteOnLarge by remember { mutableStateOf(false) }
-    LaunchedEffect(order) { if (isTv && remoteOnLarge) runCatching { large[order[0]].requestFocus() } }
-
-    BoxWithConstraints(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(height)) {
-        val w = maxWidth.value; val h = maxHeight.value; val gap = 12f
-        // x, y, width and height of the three places.
-        val places = when {
-            n == 1 -> listOf(listOf(0f, 0f, w, h))
-            beside -> {
-                val first = (w - gap) * 0.66f; val rest = w - gap - first; val half = (h - gap) / 2
-                if (n == 2) listOf(listOf(0f, 0f, first, h), listOf(first + gap, 0f, rest, h))
-                else listOf(listOf(0f, 0f, first, h), listOf(first + gap, 0f, rest, half), listOf(first + gap, half + gap, rest, half))
-            }
-            else -> {
-                val top = (h - gap) * 0.655f; val rest = h - gap - top; val half = (w - gap) / 2
-                if (n == 2) listOf(listOf(0f, 0f, w, top), listOf(0f, top + gap, w, rest))
-                else listOf(listOf(0f, 0f, w, top), listOf(0f, top + gap, half, rest), listOf(half + gap, top + gap, half, rest))
-            }
-        }
-        state.heroItems.forEachIndexed { i, item ->
-            val spot = order.indexOf(i)
-            val shown = spot in places.indices
-            // Only the next one and the one before wait ready. Each of the others would hold a large picture for nothing.
-            if (shown || spot == places.size || spot == n - 1) key(item.type, item.id) {
-                // The film before waits behind the large card, all others behind the last small one.
-                val to = places[if (shown) spot else if (spot == n - 1) 0 else places.lastIndex]
-                val move = tween<Float>(520, easing = glide)
-                val x by animateFloatAsState(to[0], move, label = "x"); val y by animateFloatAsState(to[1], move, label = "y")
-                val wide by animateFloatAsState(to[2], move, label = "w"); val tall by animateFloatAsState(to[3], move, label = "h")
-                val seen = animateFloatAsState(if (shown) 1f else 0f, move, label = "seen")
-                val isLarge = spot == 0
-                val arrived by remember { derivedStateOf { seen.value >= 1f } }
-                Box(
-                    // One that comes back to the large place appears under the card that makes room for it.
-                    Modifier.zIndex(if (!shown) 0f else if (isLarge && !arrived) 5f else 10f - spot)
-                        .layout { measurable, _ ->
-                            val card = measurable.measure(Constraints.fixed(wide.dp.roundToPx(), tall.dp.roundToPx()))
-                            layout(card.width, card.height) { card.place(x.dp.roundToPx(), y.dp.roundToPx()) }
-                        }
-                        .graphicsLayer {
-                            alpha = seen.value
-                            if (isLarge) translationX = pull.value * 0.4f
-                        }
-                        .clip(if (isLarge) heroShape else smallHeroShape).christmasSnow(if (isLarge) heroCorner else smallHeroCorner).border(1.dp, cardRim, if (isLarge) heroShape else smallHeroShape)
-                        .then(
-                            when {
-                                !shown -> Modifier.clearAndSetSemantics {}
-                                isLarge -> Modifier
-                                    .then(
-                                        if (n < 2) Modifier else Modifier.pointerInput(n) {
-                                            detectHorizontalDragGestures(
-                                                onDragStart = { onBusy(true) },
-                                                onDragCancel = { onBusy(false); scope.launch { pull.animateTo(0f, settle) } },
-                                                onDragEnd = {
-                                                    onBusy(false)
-                                                    if (abs(pull.value) >= far) state.heroIndex = (state.heroIndex + if (pull.value < 0f) 1 else -1).mod(n)
-                                                    scope.launch { pull.animateTo(0f, settle) }
-                                                },
-                                            ) { change, by -> change.consume(); scope.launch { pull.snapTo(pull.value + by) } }
-                                        },
-                                    )
-                                    .focusRequester(large[i])
-                                    .onFocusChanged { if (isTv) { remoteOnLarge = it.isFocused; onBusy(it.hasFocus && !it.isFocused) } }
-                                    .clickable(null, cardIndication(26.dp)) { state.openDetails(item) }
-                                // A small card changes places with the large one.
-                                else -> Modifier.focusRequester(large[i]).clickable(null, cardIndication(22.dp), onClickLabel = "Show larger") {
-                                    order = order.toMutableList().also { it[0] = i; it[spot] = order[0] }
-                                    state.heroIndex = i
-                                }
-                            },
-                        ),
-                ) {
-                    HeroArtwork(item, ambient, BiasAlignment(0f, -0.35f))
-                    HeroShade(ambient)
-                    if (isLarge) Column(
-                        Modifier.align(Alignment.BottomStart).padding(if (beside) 22.dp else 16.dp).then(if (beside) Modifier.widthIn(max = 380.dp) else Modifier.fillMaxWidth()),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        HeroWords(state, item, ambient, if (beside) 32.sp else 27.sp, 58.dp, story = false)
-                        HeroButtons(state, item, Modifier.padding(top = 5.dp))
-                    } else if (shown) {
-                        SerifName(item.title, Modifier.align(Alignment.BottomStart).padding(horizontal = 14.dp, vertical = 12.dp), size = 16.sp)
-                        // A remote opens the large card; a finger can start this film right away.
-                        if (!isTv) Box(
-                            Modifier.align(Alignment.TopEnd).padding(5.dp).size(44.dp).clip(CircleShape).clickable { play(state, item) },
-                            Alignment.Center,
-                        ) {
-                            Box(Modifier.size(34.dp).pane(CircleShape), Alignment.Center) { Icon(Icons.Rounded.PlayArrow, "Play", Modifier.size(19.dp), tint = Color.White) }
-                        }
-                    }
+                    HeroWords(state, item, ambient, 34.sp, if (beside) 70.dp else 80.dp, story = beside, centred = !beside)
+                    HeroButtons(state, item, Modifier.padding(top = 4.dp))
                 }
             }
         }
@@ -440,7 +329,7 @@ private fun TopDeckHero(state: PovaAppState, ambient: Color, onBusy: (Boolean) -
                         // Only the card in front may be touched: an unseen one lies over the profile picture.
                         .then(
                             if (rel != 0) Modifier.clearAndSetSemantics {}
-                            else Modifier.turnsWithRemote(state, n) { true }.clickable(null, cardIndication(26.dp), enabled = resting) { state.openDetails(item) },
+                            else Modifier.clickable(null, LocalIndication.current, enabled = resting) { state.openDetails(item) },
                         ),
                 ) {
                     HeroArtwork(item, ambient, Alignment.TopCenter)
@@ -455,19 +344,6 @@ private fun TopDeckHero(state: PovaAppState, ambient: Color, onBusy: (Boolean) -
                 }
             }
         }
-    }
-}
-
-/** With a remote, right and left turn the films; from the first one, left leads out to the menu. */
-private fun Modifier.turnsWithRemote(state: PovaAppState, n: Int, active: () -> Boolean) = onKeyEvent { event ->
-    val turn = when (event.nativeKeyEvent.keyCode) {
-        KeyEvent.KEYCODE_DPAD_RIGHT -> 1
-        KeyEvent.KEYCODE_DPAD_LEFT -> -1
-        else -> 0
-    }
-    val next = state.heroIndex + turn
-    (turn != 0 && active() && next in 0 until n).also { moves ->
-        if (moves && event.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) state.heroIndex = next
     }
 }
 
@@ -553,7 +429,10 @@ private fun HeroWords(state: PovaAppState, item: CatalogItem, accent: Color, siz
     }
     val score = item.rating.trim().toFloatOrNull()?.takeIf { it > 0 && it <= 10 }
     val rating = ratings?.imdb?.takeIf { wantsMdb && it.isNotBlank() } ?: score?.toString()
-    FactLine(item.facts(), rating?.let { "★ $it" }.takeIf { state.showHeroRating }, size = 13.sp, centred = centred)
+    val place = topTenPlace(state, item)
+    if (place != null) TopTenPlace(place)
+    // A low card has no room for both once it also shows how much is left.
+    if (place == null || started == null || centred) FactLine(item.facts(), rating?.let { "★ $it" }.takeIf { state.showHeroRating }, size = 13.sp, centred = centred)
     if (started != null) {
         val end = System.currentTimeMillis() + (started.durationMs - started.positionMs).coerceAtLeast(0L)
         Text(started.timeLeftLabel + " · Ends " + DateFormat.getTimeFormat(LocalContext.current).format(Date(end)), color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

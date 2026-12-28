@@ -47,12 +47,22 @@ class ContinueWidget : AppWidgetProvider() {
     }
 }
 
-/** Brings the widget and the icon's shortcuts up to date with what was watched. */
+/** What the widget and the shortcuts showed last. Null when a picture was missing: then it is tried again. */
+@Volatile private var shownLast: String? = null
+@Volatile private var pictureMissed = false
+
+/** Brings the widget and the icon's shortcuts up to date with what was watched. Called whenever the app is left, so it does nothing when nothing changed. */
 suspend fun refreshHomeScreenLinks(context: Context) {
     val storage = PovaApp.ready().storage
+    val now = started(storage).take(3).joinToString("\n", com.pova.ui.data.Lang.current.name) {
+        listOf(it.type, it.id, it.title, it.posterUrl, it.backgroundUrl, it.lastEpisodeLabel, it.positionMs, it.durationMs).joinToString("|")
+    }
+    if (now == shownLast) return
+    pictureMissed = false
     updateWidgets(context, storage)
     runCatching { updateShortcuts(context, storage) }
         .onFailure { android.util.Log.w("HomeScreenLinks", "Shortcuts were not updated", it) }
+    shownLast = now.takeIf { !pictureMissed }
 }
 
 internal fun started(storage: PovaStorage): List<CatalogItem> {
@@ -138,7 +148,10 @@ private suspend fun artwork(context: Context, url: String?, width: Int, height: 
     if (url.isNullOrBlank()) return null
     val request = ImageRequest.Builder(context).data(url).size(width, height)
         .scale(Scale.FILL).precision(Precision.EXACT).allowHardware(false).build()
-    val result = withTimeoutOrNull(5_000L) { context.imageLoader.execute(request) } as? SuccessResult ?: return null
+    val result = withTimeoutOrNull(5_000L) { context.imageLoader.execute(request) } as? SuccessResult ?: run {
+        pictureMissed = true
+        return null
+    }
     val source = (result.image.asDrawable(context.resources) as? BitmapDrawable)?.bitmap ?: return null
     val scale = maxOf(width / source.width.toFloat(), height / source.height.toFloat())
     val cropWidth = (width / scale).toInt().coerceIn(1, source.width)

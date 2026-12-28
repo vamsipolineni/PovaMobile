@@ -42,7 +42,7 @@ data class Christmas(val isHere: Boolean = false, val isWanted: Boolean = false)
 val LocalChristmas = staticCompositionLocalOf { Christmas() }
 
 /** Draws [paint] once into a picture. While a page scrolls or a card moves, only that picture is moved. */
-private fun Density.picture(width: Float, height: Float, paint: DrawScope.() -> Unit): ImageBitmap {
+internal fun Density.picture(width: Float, height: Float, paint: DrawScope.() -> Unit): ImageBitmap {
     val image = ImageBitmap(ceil(width).toInt().coerceAtLeast(1), ceil(height).toInt().coerceAtLeast(1))
     CanvasDrawScope().draw(this, LayoutDirection.Ltr, Canvas(image), Size(width, height), paint)
     return image

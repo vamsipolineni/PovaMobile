@@ -39,9 +39,10 @@ jobs:
         env:
           FIREBASE_KEY: ${{ secrets.FIREBASE_KEY }}
           FIREBASE_PROJECT: ${{ secrets.FIREBASE_PROJECT }}
+          GOOGLE_CLIENT: ${{ secrets.GOOGLE_CLIENT }}
           PRIVACY_URL: ${{ secrets.PRIVACY_URL }}
         run: |
-          test -z "$FIREBASE_KEY" || printf 'key=%s\nproject=%s\nprivacy=%s\n' "$FIREBASE_KEY" "$FIREBASE_PROJECT" "$PRIVACY_URL" > firebase.properties
+          test -z "$FIREBASE_KEY" || printf 'key=%s\nproject=%s\ngoogle=%s\nprivacy=%s\n' "$FIREBASE_KEY" "$FIREBASE_PROJECT" "$GOOGLE_CLIENT" "$PRIVACY_URL" > firebase.properties
       - name: Build
         run: |
           ./gradlew :app:assembleRelease --stacktrace

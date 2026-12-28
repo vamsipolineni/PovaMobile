@@ -36,6 +36,8 @@ class ShellViewModel() : ViewModel() {
     var listsFor by mutableStateOf<CatalogItem?>(null)
     /** The PIN that is asked for now. */
     var pinAsked by mutableStateOf<PinAsked?>(null)
+    /** TMDB was just switched on, and pova asks whether to start again with it. */
+    var asksRestart by mutableStateOf(false)
     /** Choosing the PIN for grown-ups. */
     var choosingPin by mutableStateOf(false)
     /** Choosing the PIN of one person. */

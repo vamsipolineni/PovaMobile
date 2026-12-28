@@ -3,7 +3,6 @@ package com.pova.ui.data
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
-import com.pova.ui.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -41,9 +40,9 @@ object AppUpdater {
         }
     }
 
-    /** One release carries both apps: pova-android-1.4.0.apk and pova-tv-1.4.0.apk. */
-    internal fun isForThisApp(file: String, isTv: Boolean) =
-        file.endsWith(".apk", ignoreCase = true) && Regex("""(^|[-_. ])tv([-_. ]|$)""", RegexOption.IGNORE_CASE).containsMatchIn(file) == isTv
+    /** Older releases also carried an app for televisions, pova-tv-1.4.0.apk, which does not belong on a phone. */
+    internal fun isForThisApp(file: String) =
+        file.endsWith(".apk", ignoreCase = true) && !Regex("""(^|[-_. ])tv([-_. ]|$)""", RegexOption.IGNORE_CASE).containsMatchIn(file)
 
     fun isNewer(remoteTag: String, localVersion: String): Boolean = VersionOrder.isNewer(remoteTag, localVersion)
 
@@ -56,7 +55,7 @@ object AppUpdater {
         for (i in 0 until assets.length()) {
             val a = assets.optJSONObject(i) ?: continue
             val name = a.optString("name", "")
-            if (isForThisApp(name, BuildConfig.IS_TV)) {
+            if (isForThisApp(name)) {
                 apkUrl = a.optString("browser_download_url").takeIf { it.startsWith("https://") }
                 assetName = name
                 break

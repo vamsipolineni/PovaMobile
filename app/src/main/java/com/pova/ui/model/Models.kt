@@ -5,9 +5,10 @@ import com.pova.ui.data.CatalogItem
 import com.pova.ui.data.StreamSource
 
 enum class HeroStyle(val label: String) {
-    WIDE("Wide"),
-    THREE("Three for tonight"),
     TOP_DECK("Top Deck"),
+    FULL("Full screen");
+
+    companion object { val DEFAULT = TOP_DECK }
 }
 
 /** How the Daily Top 10 looks. */

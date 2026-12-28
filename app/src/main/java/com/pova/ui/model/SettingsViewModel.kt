@@ -45,8 +45,8 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
     )
     // Layout Customizer (persisted)
     var heroStyle by mutableStateOf(
-        runCatching { HeroStyle.valueOf(storage.getString("hero_style", HeroStyle.WIDE.name)) }
-            .getOrDefault(HeroStyle.WIDE),
+        runCatching { HeroStyle.valueOf(storage.getString("hero_style", HeroStyle.DEFAULT.name)) }
+            .getOrDefault(HeroStyle.DEFAULT),
     )
     var showHero by mutableStateOf(storage.getBool("show_hero", true))
     var heroCinematicBg by mutableStateOf(storage.getBool("hero_cinematic_bg", true))
@@ -61,6 +61,7 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
     var tmdbCollectionsEnabled by mutableStateOf(storage.getBool("tmdb_collections_on", true))
     var tmdbProvidersEnabled by mutableStateOf(storage.getBool("tmdb_providers_on", true))
     var tmdbEpisodeStillsEnabled by mutableStateOf(storage.getBool("tmdb_ep_stills_on", true))
+    var tmdbRatingMapEnabled by mutableStateOf(storage.getBool("tmdb_rating_map_on", true))
     var tmdbStreamingEnabled by mutableStateOf(storage.getBool("tmdb_streaming_on", true))
     var topTenLook by mutableStateOf(savedTopTenLook())
     var topTenKind by mutableStateOf(savedTopTenKind())
@@ -79,15 +80,24 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
     // Manageable MDBList integration state & toggles
     var mdblistMasterEnabled by mutableStateOf(storage.getBool("mdb_master_on", true))
     var mdblistApiKey by mutableStateOf(storage.getString("mdblist_api_key", ""))
+    /** IMDb, Rotten Tomatoes and Popcorn show at first. Up to 1.0.3 it was seven, saved together with any other setting; whoever never touched them gets the three too. */
+    private fun startScores() {
+        if (storage.getBool("mdb_three_first", false)) return
+        storage.saveBool("mdb_three_first", true)
+        val wereOn = listOf("mdb_metacritic", "mdb_letterboxd", "mdb_avg", "mdb_digital")
+        val isUntouched = (listOf("mdb_imdb", "mdb_rt", "mdb_popcorn") + wereOn).all { storage.getBool(it, true) } && !storage.getBool("mdb_tmdb", false) && !storage.getBool("mdb_trakt", false)
+        if (isUntouched) wereOn.forEach { storage.saveBool(it, false) }
+    }
+    init { startScores() }
     var mdblistImdbEnabled by mutableStateOf(storage.getBool("mdb_imdb", true))
     var mdblistRtEnabled by mutableStateOf(storage.getBool("mdb_rt", true))
     var mdblistPopcornEnabled by mutableStateOf(storage.getBool("mdb_popcorn", true))
-    var mdblistMetacriticEnabled by mutableStateOf(storage.getBool("mdb_metacritic", true))
-    var mdblistLetterboxdEnabled by mutableStateOf(storage.getBool("mdb_letterboxd", true))
+    var mdblistMetacriticEnabled by mutableStateOf(storage.getBool("mdb_metacritic", false))
+    var mdblistLetterboxdEnabled by mutableStateOf(storage.getBool("mdb_letterboxd", false))
     var mdblistTmdbEnabled by mutableStateOf(storage.getBool("mdb_tmdb", false))
     var mdblistTraktEnabled by mutableStateOf(storage.getBool("mdb_trakt", false))
-    var mdblistAvgEnabled by mutableStateOf(storage.getBool("mdb_avg", true))
-    var mdblistDigitalEnabled by mutableStateOf(storage.getBool("mdb_digital", true))
+    var mdblistAvgEnabled by mutableStateOf(storage.getBool("mdb_avg", false))
+    var mdblistDigitalEnabled by mutableStateOf(storage.getBool("mdb_digital", false))
     var mdblistListsEnabled by mutableStateOf(storage.getBool("mdb_lists", true))
     val heroSourceRowKeys = mutableStateListOf<String>().apply {
         val saved = storage.getString("hero_source_keys", "")
@@ -208,7 +218,7 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
     }
 
     fun resetLayout() {
-        heroStyle = HeroStyle.WIDE
+        heroStyle = HeroStyle.DEFAULT
         showHero = true
         heroCinematicBg = true
         showHeroRating = true
@@ -238,6 +248,7 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
         storage.saveBool("tmdb_collections_on", tmdbCollectionsEnabled)
         storage.saveBool("tmdb_providers_on", tmdbProvidersEnabled)
         storage.saveBool("tmdb_ep_stills_on", tmdbEpisodeStillsEnabled)
+        storage.saveBool("tmdb_rating_map_on", tmdbRatingMapEnabled)
         storage.saveBool("tmdb_streaming_on", tmdbStreamingEnabled)
         storage.saveString("watch_country", watchCountry)
         storage.saveString("top_ten_kind", topTenKind.name)
@@ -267,7 +278,7 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
         glassStrength = savedStrength()
         accentColor = runCatching { Color(android.graphics.Color.parseColor(storage.getString("accent_hex", "#48B861"))) }.getOrDefault(Color(0xFF48B861))
         launchStyle = runCatching { LaunchStyle.valueOf(storage.getString("launch_style", LaunchStyle.CINEMA_RIBBON.name)) }.getOrDefault(LaunchStyle.CINEMA_RIBBON)
-        heroStyle = runCatching { HeroStyle.valueOf(storage.getString("hero_style", HeroStyle.WIDE.name)) }.getOrDefault(HeroStyle.WIDE)
+        heroStyle = runCatching { HeroStyle.valueOf(storage.getString("hero_style", HeroStyle.DEFAULT.name)) }.getOrDefault(HeroStyle.DEFAULT)
         showHero = storage.getBool("show_hero", true)
         heroCinematicBg = storage.getBool("hero_cinematic_bg", true)
         showHeroRating = storage.getBool("show_hero_rating", true)
@@ -280,6 +291,7 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
         tmdbCollectionsEnabled = storage.getBool("tmdb_collections_on", true)
         tmdbProvidersEnabled = storage.getBool("tmdb_providers_on", true)
         tmdbEpisodeStillsEnabled = storage.getBool("tmdb_ep_stills_on", true)
+        tmdbRatingMapEnabled = storage.getBool("tmdb_rating_map_on", true)
         tmdbStreamingEnabled = storage.getBool("tmdb_streaming_on", true)
         watchCountry = storage.getString("watch_country", "")
         topTenLook = savedTopTenLook()
@@ -289,15 +301,16 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
         pickedServices = savedServices()
         mdblistMasterEnabled = storage.getBool("mdb_master_on", true)
         mdblistApiKey = storage.getString("mdblist_api_key", "")
+        startScores()
         mdblistImdbEnabled = storage.getBool("mdb_imdb", true)
         mdblistRtEnabled = storage.getBool("mdb_rt", true)
         mdblistPopcornEnabled = storage.getBool("mdb_popcorn", true)
-        mdblistMetacriticEnabled = storage.getBool("mdb_metacritic", true)
-        mdblistLetterboxdEnabled = storage.getBool("mdb_letterboxd", true)
+        mdblistMetacriticEnabled = storage.getBool("mdb_metacritic", false)
+        mdblistLetterboxdEnabled = storage.getBool("mdb_letterboxd", false)
         mdblistTmdbEnabled = storage.getBool("mdb_tmdb", false)
         mdblistTraktEnabled = storage.getBool("mdb_trakt", false)
-        mdblistAvgEnabled = storage.getBool("mdb_avg", true)
-        mdblistDigitalEnabled = storage.getBool("mdb_digital", true)
+        mdblistAvgEnabled = storage.getBool("mdb_avg", false)
+        mdblistDigitalEnabled = storage.getBool("mdb_digital", false)
         mdblistListsEnabled = storage.getBool("mdb_lists", true)
         betaAccessEnabled = storage.getBool("beta_access", false)
         heroSourceRowKeys.clear()

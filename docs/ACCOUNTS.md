@@ -21,7 +21,12 @@ project=the projectId
 privacy=https://the address of your privacy page
 ```
 
-3. Build the app again. The page now opens at the first start, and **Settings → Account** is there.
+3. For **Continue with Google** on phones:
+   1. In **Authentication → Sign-in method**, switch **Google** on. Under **Web SDK configuration** you find the **Web client ID**. Add it to `firebase.properties` as `google=the Web client ID`.
+   2. In **Project settings → Your apps**, add an **Android** app with the package name `com.pova.ui`, and under **SHA certificate fingerprints** the SHA-1 of the key the app is signed with. `./gradlew :app:signingReport` shows it. Without this Google refuses.
+   3. Preview and debug builds are apps of their own: `com.pova.ui.preview` and `com.pova.ui.debug`, with the SHA-1 of the debug key.
+
+4. Build the app again. The page now opens at the first start, and **Settings → Account** is there.
 
 The API key is not a password: it only says which project is meant, and the rules above protect the data. The file is still kept out of Git.
 

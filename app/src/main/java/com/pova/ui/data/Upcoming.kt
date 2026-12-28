@@ -16,7 +16,8 @@ data class ComingUp(val showKey: String, val show: String, val posterUrl: String
 
 /** Shows that can have new episodes. Live channels cannot. */
 /** Some add-ons send titles without a name that can be seen. */
-val CatalogItem.hasName: Boolean get() = title.any { it.isLetterOrDigit() || it.category == CharCategory.MATH_SYMBOL || it.isSurrogate() }
+val CatalogItem.hasName: Boolean get() = isName(title)
+internal fun isName(text: String) = text.any { it.isLetterOrDigit() || it.category == CharCategory.MATH_SYMBOL || it.isSurrogate() }
 val CatalogItem.isShow: Boolean get() = type.lowercase() in setOf("series", "show", "anime")
 
 /** From [today] on, at most [perShow] episodes of each show, so a full season does not bury the rest. */

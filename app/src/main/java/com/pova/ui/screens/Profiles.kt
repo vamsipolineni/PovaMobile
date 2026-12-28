@@ -37,8 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -54,7 +52,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.runtime.State
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.toArgb
 import com.pova.ui.components.look
 import com.pova.ui.theme.PovaLook
@@ -87,7 +84,6 @@ import com.pova.ui.R
 import com.pova.ui.components.GlassDialog
 import com.pova.ui.components.GlassQuestion
 import com.pova.ui.components.GlassRow
-import com.pova.ui.components.LocalIsTv
 import com.pova.ui.components.MainButton
 import com.pova.ui.components.PictureButton
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -162,16 +158,12 @@ internal fun LockedCircle(person: UserProfile, size: Dp, locked: Boolean, line: 
 /** Everybody at once. At the start the one who watched last goes in by themselves after ten seconds, unless somebody touches the screen. */
 @Composable
 fun WhoIsWatchingScreen(state: PovaAppState, onSelect: () -> Unit, onManage: () -> Unit) {
-    val isTv = LocalIsTv.current
     val context = LocalContext.current
     val people = state.profiles
     val last = remember { people.firstOrNull { it.id == state.activeProfile.id } ?: people.first() }
     var chosen by remember { mutableStateOf<UserProfile?>(null) }
-    // A remote shows who would be chosen.
-    var pointed by remember { mutableStateOf<UserProfile?>(null) }
-    val colour = whoColour(chosen ?: pointed ?: last)
+    val colour = whoColour(chosen ?: last)
     val shown = remember { Animatable(1f) }
-    val start = remember { FocusRequester() }
     var counts by remember {
         // Ten seconds are not enough for somebody who has the names read out.
         val listens = context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
@@ -188,7 +180,6 @@ fun WhoIsWatchingScreen(state: PovaAppState, onSelect: () -> Unit, onManage: () 
         shown.animateTo(0f, tween(260))
         onSelect()
     }
-    if (isTv) LaunchedEffect(Unit) { runCatching { start.requestFocus() } }
     val lifecycle = LocalLifecycleOwner.current
     if (counts) LaunchedEffect(lifecycle) {
         // Counted by hand: it waits while pova is in the background, and phones without animations have ten seconds too.
@@ -217,13 +208,13 @@ fun WhoIsWatchingScreen(state: PovaAppState, onSelect: () -> Unit, onManage: () 
                 people.chunked(if (this@BoxWithConstraints.maxWidth > 560.dp) 4 else 2).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(PovaSpace.small)) {
                         row.forEach { person ->
-                            WhoFace(person, state.isLocked(person), { if (counts && person.id == last.id) waited.longValue / WAIT_NS.toFloat() else -1f }, { colour.value.asLine() }, (if (person.id == last.id) Modifier.focusRequester(start) else Modifier).onFocusChanged { if (isTv && it.isFocused) pointed = person }) { choose(person) }
+                            WhoFace(person, state.isLocked(person), { if (counts && person.id == last.id) waited.longValue / WAIT_NS.toFloat() else -1f }, { colour.value.asLine() }, Modifier) { choose(person) }
                         }
                     }
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PovaSpace.large)) {
-                Text(if (counts) "${last.name} opens in $seconds s" else if (isTv) "Choose a face to start" else "Tap a face to start", color = Color.White.copy(alpha = 0.70f), fontSize = PovaTextSize.body)
+                Text(if (counts) "${last.name} opens in $seconds s" else "Tap a face to start", color = Color.White.copy(alpha = 0.70f), fontSize = PovaTextSize.body)
                 GlassPill("Manage profiles", Icons.Rounded.Edit) { counts = false; onManage() }
             }
         }
@@ -305,7 +296,6 @@ internal fun ProfileEditor(state: PovaAppState, profile: UserProfile?, onClose: 
     var kind by remember { mutableStateOf(ProfilePicture.of(picture)?.kind ?: if (ProfilePhoto.isPhoto(picture)) PictureKind.CHARACTERS else PictureKind.LETTER) }
     var photo by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     val context = LocalContext.current
-    val isTv = LocalIsTv.current
     val scope = rememberCoroutineScope()
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { from ->
         if (from != null) scope.launch {
@@ -350,8 +340,7 @@ internal fun ProfileEditor(state: PovaAppState, profile: UserProfile?, onClose: 
                     }
                 }
             }
-            // A television has no photos to choose from.
-            if (!isTv) Box(Modifier.fillMaxWidth().pictureCard(RoundedCornerShape(20.dp))) {
+            Box(Modifier.fillMaxWidth().pictureCard(RoundedCornerShape(20.dp))) {
                 GlassRow("Your own photo", "Stays on this device", Icons.Rounded.PhotoCamera, { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
             }
             Box(Modifier.fillMaxWidth().pictureCard(RoundedCornerShape(20.dp))) { SwitchRow("Kids profile", "Only titles for children", kids) { kids = it } }

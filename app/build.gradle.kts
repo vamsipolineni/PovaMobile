@@ -23,29 +23,24 @@ rootProject.file("trakt.properties").takeIf { it.exists() }?.inputStream()?.use 
 val syncProps = Properties()
 rootProject.file("sync.properties").takeIf { it.exists() }?.inputStream()?.use { syncProps.load(it) }
 
-// Optional: a file "firebase.properties" with key= and project= turns accounts on, and privacy= is the page about them. See README.md.
+// Optional: a file "firebase.properties" with key= and project= turns accounts on, google= adds the Google button, and privacy= is the page about them. See README.md.
 val firebaseProps = Properties()
 rootProject.file("firebase.properties").takeIf { it.exists() }?.inputStream()?.use { firebaseProps.load(it) }
-
-// Two apps come from this code. gradle.properties says which one: "phone", or "tv" for Android TV and Google TV.
-val device = providers.gradleProperty("pova.device").getOrElse("phone")
-require(device == "phone" || device == "tv") { "pova.device must be phone or tv, not $device" }
-val isTv = device == "tv"
 
 android {
     namespace = "com.pova.ui"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = if (isTv) "com.pova.ui.tv" else "com.pova.ui"
+        applicationId = "com.pova.ui"
         minSdk = 26
         targetSdk = 35
         // Always higher than the one before, also when the name starts again: Android refuses to install an older number over a newer one.
-        versionCode = 30
-        versionName = "1.0.2"
-        buildConfigField("boolean", "IS_TV", "$isTv")
+        versionCode = 32
+        versionName = "1.0.4"
         buildConfigField("String", "FIREBASE_KEY", "\"${firebaseProps.getProperty("key", "").trim()}\"")
         buildConfigField("String", "FIREBASE_PROJECT", "\"${firebaseProps.getProperty("project", "").trim()}\"")
+        buildConfigField("String", "GOOGLE_CLIENT", "\"${firebaseProps.getProperty("google", "").trim()}\"")
         buildConfigField("String", "PRIVACY_URL", "\"${firebaseProps.getProperty("privacy", "").trim()}\"")
         buildConfigField("String", "TRAKT_ID", "\"${traktProps.getProperty("id", "").trim()}\"")
         buildConfigField("String", "TRAKT_SECRET", "\"${traktProps.getProperty("secret", "").trim()}\"")
@@ -54,8 +49,6 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["appLabel"] = "@string/app_name"
     }
-
-    sourceSets["main"].manifest.srcFile("src/$device/AndroidManifest.xml")
 
     signingConfigs {
         if (keystorePropsFile.exists()) {
@@ -148,6 +141,11 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
+
+    // Logging in with Google
+    implementation("androidx.credentials:credentials:1.5.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 
     // Storage, paging and background work
     implementation("androidx.room:room-runtime:$room")

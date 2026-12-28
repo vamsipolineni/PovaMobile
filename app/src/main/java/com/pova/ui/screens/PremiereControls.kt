@@ -1,5 +1,6 @@
 package com.pova.ui.screens
 
+import com.pova.ui.components.untilSeen
 import com.pova.ui.components.pane
 import com.pova.ui.components.accentFill
 import com.pova.ui.theme.PovaShape
@@ -270,6 +271,7 @@ internal fun DownloadShelf(state: PovaAppState) {
         state.toastMessage = "Download removed"
     }
 
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(state.activeProfile.id, refreshTick) {
         while (isActive) {
             val ids = context.getSharedPreferences("pova_downloads", Context.MODE_PRIVATE)
@@ -303,6 +305,7 @@ internal fun DownloadShelf(state: PovaAppState) {
                 }.getOrDefault(emptyList())
             }
             delay(2000)
+            lifecycle.untilSeen()
         }
     }
     var pendingRemoveTask by remember { mutableStateOf<com.pova.ui.data.FastDownloadTask?>(null) }

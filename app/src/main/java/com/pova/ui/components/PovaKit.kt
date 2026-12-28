@@ -60,6 +60,14 @@ import com.pova.ui.theme.LocalPovaColors
 import com.pova.ui.theme.PovaShape
 import com.pova.ui.theme.PovaSpace
 import com.pova.ui.theme.PovaTextSize
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 
 /** One entry of an [ActionRow]. */
 class PageAction(val icon: ImageVector, val label: String, val active: Boolean = false, val onClick: () -> Unit)
@@ -68,16 +76,28 @@ class PageAction(val icon: ImageVector, val label: String, val active: Boolean =
 @Composable
 fun ActionRow(actions: List<PageAction>, modifier: Modifier = Modifier) {
     val c = LocalPovaColors.current
-    Row(modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.Top) {
-        actions.forEach { action ->
-            Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
-                Box(
-                    Modifier.size(48.dp).clip(CircleShape)
-                        .then(if (action.active) Modifier.accentFill() else Modifier.background(Color.White.copy(alpha = 0.13f)).border(1.dp, cardRim, CircleShape))
-                        .clickable(onClickLabel = action.label, onClick = action.onClick),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(action.icon, action.label, tint = if (action.active) c.onAccent else Color.White, modifier = Modifier.size(21.dp)) }
-                Text(action.label, color = Color.White.copy(alpha = 0.80f), fontSize = PovaTextSize.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val style = LocalTextStyle.current.copy(fontSize = PovaTextSize.label)
+    val measurer = rememberTextMeasurer()
+    val words = actions.map { com.pova.ui.data.Lang.t(it.label) }
+    val density = LocalDensity.current
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        // With large letters the longest name would be cut off: then all names become a little smaller.
+        val fits = remember(words, maxWidth, density, style) {
+            val room = with(density) { (maxWidth / actions.size.coerceAtLeast(1) - 4.dp).toPx() }
+            val longest = words.maxOfOrNull { measurer.measure(it, style, maxLines = 1).size.width } ?: 0
+            if (longest > room) (room / longest * 0.98f).coerceAtLeast(0.6f) else 1f
+        }
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.Top) {
+            actions.forEach { action ->
+                Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
+                    Box(
+                        Modifier.size(48.dp).clip(CircleShape)
+                            .then(if (action.active) Modifier.accentFill() else Modifier.background(Color.White.copy(alpha = 0.13f)).border(1.dp, cardRim, CircleShape))
+                            .clickable(onClickLabel = action.label, onClick = action.onClick),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(action.icon, action.label, tint = if (action.active) c.onAccent else Color.White, modifier = Modifier.size(21.dp)) }
+                    Text(action.label, color = Color.White.copy(alpha = 0.80f), fontSize = PovaTextSize.label * fits, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }
@@ -102,10 +122,18 @@ private fun Modifier.skeleton(phase: State<Float>): Modifier = drawBehind {
 
 /** Home while the first titles load: a hero card and two rows, in the sizes the real ones use. */
 @Composable
-fun HomeSkeleton(posterWidth: Dp, posterHeight: Dp, showHero: Boolean) {
+fun HomeSkeleton(posterWidth: Dp, posterHeight: Dp, showHero: Boolean, full: Boolean = false) {
     val phase = sheen()
     Column(verticalArrangement = Arrangement.spacedBy(PovaSpace.large)) {
-        if (showHero) {
+        // A full-screen picture has no edges to show: only the name, the facts and the button.
+        if (showHero && full) Column(
+            Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(440.dp),
+            Arrangement.spacedBy(14.dp, Alignment.Bottom), Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.width(230.dp).height(36.dp).clip(CircleShape).skeleton(phase))
+            LineSkeleton(phase, Modifier.width(170.dp))
+            Box(Modifier.fillMaxWidth().height(46.dp).clip(CircleShape).skeleton(phase))
+        } else if (showHero) {
             Box(
                 Modifier.padding(horizontal = 44.dp).fillMaxWidth().height(400.dp)
                     .clip(RoundedCornerShape(25.dp)).skeleton(phase),
@@ -122,6 +150,73 @@ private fun PosterRowSkeleton(posterWidth: Dp, posterHeight: Dp, phase: State<Fl
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // The last one runs past the edge, like the real row.
             repeat(4) { Box(Modifier.width(posterWidth).height(posterHeight).clip(RoundedCornerShape(com.pova.ui.theme.CardCorner.poster)).skeleton(phase)) }
+        }
+    }
+}
+
+/** A bar where a line of text will be. */
+@Composable
+private fun LineSkeleton(phase: State<Float>, modifier: Modifier, height: Dp = 13.dp) = Box(modifier.height(height).clip(CircleShape).skeleton(phase))
+
+/** Year, kind and length of a title while they are on their way. */
+@Composable
+fun FactsSkeleton() {
+    val phase = sheen()
+    // As high as the line that follows, so that the buttons below stay where they are.
+    Box(Modifier.height(21.dp), Alignment.Center) { LineSkeleton(phase, Modifier.width(190.dp), 16.dp) }
+}
+
+/** The story of a title. */
+@Composable
+fun StorySkeleton() {
+    val phase = sheen()
+    val words = com.pova.ui.data.Lang.t("Loading details…")
+    Column(Modifier.fillMaxWidth().semantics { contentDescription = words }.padding(vertical = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+        listOf(1f, 0.94f, 0.58f).forEach { LineSkeleton(phase, Modifier.fillMaxWidth(it)) }
+    }
+}
+
+/** A row of faces, as large as those of the cast. */
+@Composable
+fun CastSkeleton(margin: Dp) {
+    val phase = sheen()
+    // The last ones run past the edge, like the real row.
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), enabled = false).padding(start = margin), Arrangement.spacedBy(PovaSpace.medium)) {
+        repeat(8) {
+            Column(Modifier.width(80.dp), Arrangement.spacedBy(PovaSpace.small), Alignment.CenterHorizontally) {
+                Box(Modifier.size(68.dp).clip(CircleShape).skeleton(phase))
+                LineSkeleton(phase, Modifier.width(56.dp), 10.dp)
+            }
+        }
+    }
+}
+
+/** Seasons and the first episodes. */
+@Composable
+fun EpisodesSkeleton(margin: Dp) {
+    val phase = sheen()
+    Column(Modifier.fillMaxWidth().padding(start = margin, end = margin, top = PovaSpace.large), Arrangement.spacedBy(PovaSpace.roomy)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(PovaSpace.small)) { repeat(3) { LineSkeleton(phase, Modifier.width(88.dp), 34.dp) } }
+        repeat(3) {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(PovaSpace.medium), Alignment.CenterVertically) {
+                Box(Modifier.width(112.dp).height(66.dp).clip(RoundedCornerShape(14.dp)).skeleton(phase))
+                Column(Modifier.weight(1f), Arrangement.spacedBy(PovaSpace.small)) {
+                    LineSkeleton(phase, Modifier.fillMaxWidth(0.8f))
+                    LineSkeleton(phase, Modifier.fillMaxWidth(0.4f), 10.dp)
+                }
+            }
+        }
+    }
+}
+
+/** Rows of the table with details that are still to come. */
+@Composable
+fun DetailRowsSkeleton(rows: Int) {
+    val phase = sheen()
+    repeat(rows) { n ->
+        Row(Modifier.fillMaxWidth().padding(vertical = 15.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            LineSkeleton(phase, Modifier.width(if (n % 2 == 0) 72.dp else 96.dp))
+            LineSkeleton(phase, Modifier.width(if (n % 2 == 0) 132.dp else 92.dp))
         }
     }
 }

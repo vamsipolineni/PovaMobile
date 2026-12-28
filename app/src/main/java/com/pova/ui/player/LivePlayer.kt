@@ -1,8 +1,6 @@
 package com.pova.ui.player
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,11 +15,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.List
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Text as NameText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,27 +24,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.pova.ui.components.Icon
 import com.pova.ui.components.OptPill
 import com.pova.ui.components.PovaInfinityLoader
 import com.pova.ui.components.ProgressLine
-import com.pova.ui.components.RatingGold
 import com.pova.ui.components.RealPosterImage
 import com.pova.ui.components.SerifName
 import com.pova.ui.components.Text
 import com.pova.ui.components.TitleLogo
-import com.pova.ui.components.accentFill
-import com.pova.ui.components.overVideo
-import com.pova.ui.components.cardRim
 import com.pova.ui.components.listSlice
 import com.pova.ui.data.LiveChannel
 import com.pova.ui.model.LiveViewModel
@@ -106,44 +92,25 @@ internal fun ChannelHead(live: LiveViewModel, channel: LiveChannel, modifier: Mo
     }
 }
 
+/** What is on, from when until when, and what follows. It stands where a film has its time bar. */
 @Composable
-private fun WordButton(icon: ImageVector, text: String, active: Boolean, tint: Color? = null, onClick: () -> Unit) {
-    val c = LocalPovaColors.current
-    val ink = if (active) c.onAccent else Color.White
-    Row(
-        Modifier.height(42.dp).clip(CircleShape)
-            .then(if (active) Modifier.accentFill() else Modifier.overVideo())
-            .clickable(onClick = onClick).padding(horizontal = 14.dp),
-        Arrangement.spacedBy(7.dp), Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = tint ?: ink, modifier = Modifier.size(19.dp))
-        Text(text, color = ink, fontSize = PovaTextSize.body, fontWeight = FontWeight.SemiBold, maxLines = 1)
-    }
-}
-
-/** At the foot of the player: what is on, what follows, and the way to other channels. */
-@Composable
-internal fun ChannelFoot(live: LiveViewModel, channel: LiveChannel, showTitle: Boolean, modifier: Modifier, buttons: List<PlayerButton>, listOpen: Boolean, onList: () -> Unit) {
+internal fun ChannelNow(live: LiveViewModel, channel: LiveChannel, modifier: Modifier = Modifier) {
     KeepTime(live)
     val (on, next) = programmesNow(live, channel)
-    Column(modifier.fillMaxWidth(), Arrangement.spacedBy(PovaSpace.medium)) {
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            Column(Modifier.weight(1f), Arrangement.spacedBy(PovaSpace.tight)) {
-                if (showTitle) {
-                    LiveBadge()
-                    SerifName(on?.title ?: channel.name, size = 26.sp)
-                    if (next != null) Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("Next", color = Color.White.copy(alpha = 0.76f), fontSize = PovaTextSize.small, maxLines = 1)
-                        NameText(clock(next.start) + " · " + next.title, color = Color.White.copy(alpha = 0.76f), fontSize = PovaTextSize.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
+    Column(modifier.fillMaxWidth(), Arrangement.spacedBy(9.dp)) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            LiveBadge()
+            NameText(on?.title ?: channel.name, Modifier.weight(1f), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (next != null) {
+                Text("Next", color = Color.White.copy(alpha = 0.60f), fontSize = 13.sp, maxLines = 1)
+                NameText(next.title, color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            buttons.forEach { PlayerRound(it) }
-            val saved = live.isFavourite(channel)
-            WordButton(if (saved) Icons.Rounded.Star else Icons.Rounded.StarBorder, "Favourite", false, RatingGold.takeIf { saved }) { live.toggleFavourite(channel) }
-            WordButton(Icons.AutoMirrored.Rounded.List, "Channels", listOpen, onClick = onList)
         }
-        if (showTitle && on != null) ProgressLine(on.progress(live.now))
+        if (on != null) Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+            NameText(clock(on.start), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            ProgressLine(on.progress(live.now), Modifier.weight(1f), height = 4.dp)
+            NameText(clock(on.end), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
     }
 }
 

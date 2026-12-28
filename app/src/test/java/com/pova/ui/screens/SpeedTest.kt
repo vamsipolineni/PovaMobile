@@ -98,15 +98,14 @@ class SpeedTest {
         }
         watcher.dispose()
         println("SPEED ${style.name}: $drawn of 125 frames changed in two seconds of rest")
-        // The dot of the film shown fills in steps, about four in a second.
-        assertTrue("$style changed in $drawn of 125 frames while nothing happened", drawn in 4..15)
+        // The dot of the film shown fills in steps, one in a second. More of them cost battery.
+        assertTrue("$style changed in $drawn of 125 frames while nothing happened", drawn in 1..5)
     }
-    @Test fun wideRests() = quiet(HeroStyle.WIDE)
-    @Test fun threeRests() = quiet(HeroStyle.THREE)
+    @Test fun fullRests() = quiet(HeroStyle.FULL)
     @Test fun topDeckRests() = quiet(HeroStyle.TOP_DECK)
 
     @Test fun aNewColourIsComposedOnce() {
-        home(HeroStyle.WIDE)
+        home(HeroStyle.FULL)
         composed = 0
         rule.runOnUiThread { seed = Color(0xFF3B82F6) }
         frames(40)
@@ -179,7 +178,7 @@ class SpeedTest {
                 state = rememberPovaAppState(storage)
                 remember {
                     state.isOffline = true
-                    state.heroStyle = HeroStyle.WIDE
+                    state.heroStyle = HeroStyle.FULL
                     state.catalog.heroItems.addAll((1..5).map { film("f$it") })
                     state.catalog.catalogRows.add(CatalogRow("a:movie:top", "Top", (1..8).map { film("r$it") }))
                     true
@@ -249,7 +248,7 @@ class SpeedTest {
                 state = rememberPovaAppState(storage)
                 remember {
                     state.settings.homeRowOrder.addAll(listOf("gilded_chart", "premiere_mosaic"))
-                    state.heroStyle = HeroStyle.WIDE
+                    state.heroStyle = HeroStyle.FULL
                     state.catalog.heroItems.addAll((1..8).map { film("f$it") })
                     state.catalog.catalogRows.addAll(manyRows().map { row -> row.copy(items = row.items.map { it.copy(addonBaseUrl = base) }) })
                     state.library.watchedKeys.add("movie:tt3")
@@ -300,7 +299,7 @@ class SpeedTest {
                     state.isOffline = true
                     state.settings.homeRowOrder.addAll(listOf("gilded_chart", "premiere_mosaic"))
                     state.showHero = false
-                    state.heroStyle = HeroStyle.WIDE
+                    state.heroStyle = HeroStyle.FULL
                     state.catalog.heroItems.addAll((1..8).map { film("f$it") })
                     state.catalog.catalogRows.addAll(manyRows())
                     state.library.watchedKeys.add("movie:tt3")
@@ -345,6 +344,24 @@ class SpeedTest {
         org.junit.Assert.assertEquals(false, open().mdblistListsEnabled)
         settings.mdblistListsEnabled = true
         org.junit.Assert.assertEquals(1, extras.listRows.size)
+    }
+
+    @Test fun threeScoresAtFirstAndOwnChoicesStay() {
+        rule.setContent { }
+        val keys = listOf("imdb", "rt", "popcorn", "metacritic", "letterboxd", "avg", "digital")
+        fun shown(storage: com.pova.ui.data.PovaStorage) = com.pova.ui.model.SettingsViewModel(storage, com.pova.ui.model.AppSession(storage)).run {
+            listOf(mdblistImdbEnabled, mdblistRtEnabled, mdblistPopcornEnabled, mdblistMetacriticEnabled, mdblistLetterboxdEnabled, mdblistAvgEnabled, mdblistDigitalEnabled, mdblistTmdbEnabled, mdblistTraktEnabled)
+        }
+        val three = List(9) { it < 3 }
+        org.junit.Assert.assertEquals("new", three, shown(storage()))
+        // All of them write to one file, so an older pova has to be made: it did not know the mark.
+        fun older() = storage().also { it.saveBool("mdb_three_first", false) }
+        val used = older().also { s -> keys.forEach { s.saveBool("mdb_$it", true) } }
+        org.junit.Assert.assertEquals("never touched", three, shown(used))
+        used.saveBool("mdb_metacritic", true)
+        org.junit.Assert.assertEquals("switched on later", List(9) { it < 4 }, shown(used))
+        val own = older().also { s -> keys.forEach { s.saveBool("mdb_$it", it != "popcorn") } }
+        org.junit.Assert.assertEquals("an old choice", listOf(true, true, false, true, true, true, true, false, false), shown(own))
     }
 
     @Test fun glassIsOffUntilChosen() {

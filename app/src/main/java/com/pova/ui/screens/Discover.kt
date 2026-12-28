@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.PlayArrow
+import com.pova.ui.R
 import com.pova.ui.components.Icon
 import com.pova.ui.components.Text
 import androidx.compose.material3.Text as NameText
@@ -96,10 +97,9 @@ internal fun HelpMeChoose(state: PovaAppState) {
     val saved = state.savedItems.toList()
     val watched = state.watchedKeys.toSet()
     LaunchedEffect(rows, saved, watched) { state.discover.prepareMovieNight(saved + rows.flatMap { it.items }, watched) }
-    val pictures = remember(rows) { rows.flatMap { it.items }.mapNotNull { it.backgroundUrl ?: it.posterUrl }.distinct().take(12) }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(PovaSpace.medium)) {
-        PictureTile(pictures.getOrNull(2) ?: pictures.firstOrNull(), "Pick for me", "One good idea", Icons.Rounded.Casino, Modifier.weight(1f)) { state.pickForMe() }
-        PictureTile(pictures.getOrNull(5) ?: pictures.lastOrNull(), "Movie night", "By mood and time", Icons.Rounded.NightsStay, Modifier.weight(1f)) { state.discover.showMovieNight = true }
+        PictureTile(R.drawable.photo_projector, "Pick for me", "One good idea", Icons.Rounded.Casino, Modifier.weight(1f)) { state.pickForMe() }
+        PictureTile(R.drawable.photo_cinema, "Movie night", "By mood and time", Icons.Rounded.NightsStay, Modifier.weight(1f)) { state.discover.showMovieNight = true }
     }
 }
 

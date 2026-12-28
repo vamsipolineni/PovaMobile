@@ -21,6 +21,15 @@ Other libraries (AndroidX, Media3, Room, WorkManager, Paging, OkHttp, Okio, Coil
 own licences: [Apache-2.0](app/src/main/assets/licenses/Apache-2.0.txt), and MIT for [MaterialKolor](app/src/main/assets/licenses/MaterialKolor-MIT.txt) and
 [Colormath](app/src/main/assets/licenses/Colormath-MIT.txt). Casting uses Google Play services, under the Android SDK licence.
 
+The photos of the login page, "Pick for me" and "Movie night" are from Wikimedia Commons, where their makers gave up all rights (**CC0 1.0**).
+pova cuts and darkens them:
+
+- [Kino Atlas Interier J](https://commons.wikimedia.org/wiki/File:Kino_Atlas_Interier_J.jpg) and [Kino Atlas Interier K](https://commons.wikimedia.org/wiki/File:Kino_Atlas_Interier_K.jpg), by Mojmir Churavy
+- [Bell & Howell film projector](https://commons.wikimedia.org/wiki/File:Bell_%26_Howell_film_projector_Recreation_Hall_The_Retreat_Hospital_Aug25_02.jpg), by Malcolmxl5
+
+The profile pictures and the drawings in Settings use [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft, under the **MIT** licence:
+[FluentEmoji-MIT.txt](app/src/main/assets/licenses/FluentEmoji-MIT.txt).
+
 Film facts come from TMDB. pova uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.
 Where to watch comes from JustWatch.
 Openings to skip come from TheIntroDB and AniSkip, and the numbers of anime from arm.haglund.dev. Subtitles come from OpenSubtitles.

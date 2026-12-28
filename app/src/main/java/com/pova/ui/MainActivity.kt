@@ -108,9 +108,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.foundation.focusGroup
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.focus.focusRequester
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -124,7 +121,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
-        if (!BuildConfig.IS_TV) PovaApp.scope.launch { com.pova.ui.work.refreshHomeScreenLinks(applicationContext) }
+        PovaApp.scope.launch { com.pova.ui.work.refreshHomeScreenLinks(applicationContext) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -184,13 +181,12 @@ class MainActivity : ComponentActivity() {
             }
             val artwork = if (state.look == com.pova.ui.theme.PovaLook.ARTWORK) com.pova.ui.screens.contentAccent(state) else null
             val seed = artwork?.settled ?: state.accentColor
-            val isTv = remember { com.pova.ui.components.isTelevision(applicationContext) }
             val christmas = com.pova.ui.components.Christmas(com.pova.ui.components.Christmas.isHere(java.time.LocalDate.now()), state.christmas)
-            PovaTheme(seed, state.look, state.glass, com.pova.ui.components.rememberLightEffects(state.effects), ahead = artwork?.now ?: seed) { com.pova.ui.components.TvSupport(isTv) { androidx.compose.runtime.CompositionLocalProvider(com.pova.ui.theme.LocalCardCorners provides state.cardCorners, com.pova.ui.components.LocalChristmas provides christmas) {
+            PovaTheme(seed, state.look, state.glass, com.pova.ui.components.rememberLightEffects(state.effects), ahead = artwork?.now ?: seed) { androidx.compose.runtime.CompositionLocalProvider(com.pova.ui.theme.LocalCardCorners provides state.cardCorners, com.pova.ui.components.LocalChristmas provides christmas) {
                 Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
                     Box(Modifier.fillMaxSize().graphicsLayer { alpha = reveal.value }) { PovaRoot(state) }
                 }
-            } } }
+            } }
         }
     }
 }
@@ -242,11 +238,12 @@ private fun PovaAppState.follow(link: AppLink) {
     }
 }
 
-/** Keeps [PovaAppState.isOffline] true to the network, and reloads Home when a connection comes back. */
+/** Keeps [PovaAppState.isOffline] true to the network, and reloads Home when a connection comes back. Only while the app is seen: on the way through town a phone changes networks all the time. */
 @Composable
 private fun FollowNetwork(state: com.pova.ui.model.PovaAppState) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    androidx.compose.runtime.DisposableEffect(state) {
+    androidx.lifecycle.compose.LifecycleStartEffect(state) {
+        state.isOffline = !PovaStorage.isNetworkAvailable(context)
         val manager = context.getSystemService(android.net.ConnectivityManager::class.java)
         val callback = object : android.net.ConnectivityManager.NetworkCallback() {
             override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) {
@@ -257,7 +254,7 @@ private fun FollowNetwork(state: com.pova.ui.model.PovaAppState) {
             }
         }
         manager.registerDefaultNetworkCallback(callback, android.os.Handler(android.os.Looper.getMainLooper()))
-        onDispose { manager.unregisterNetworkCallback(callback) }
+        onStopOrDispose { manager.unregisterNetworkCallback(callback) }
     }
     LaunchedEffect(state) {
         var wasOffline = state.isOffline
@@ -339,24 +336,10 @@ private fun PovaRoot(state: PovaAppState) {
         }
         val light = LocalPovaColors.current.light
         androidx.compose.runtime.SideEffect { state.posterFlight.enabled = !light }
-        val isTv = com.pova.ui.components.LocalIsTv.current
-        val showRail = isTv && !state.showSplash && !state.showAuth && !state.showWhoWatching && state.selectedDetails == null && state.shell.actors.isEmpty()
-        // A remote needs something chosen on every new page; tabs keep it on the bar that opened them.
-        val pageFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-        var pageHasFocus by remember { mutableStateOf(false) }
-        LaunchedEffect(screenKey, state.settingsSubRoute, state.activePlayer == null) {
-            if (!isTv || state.activePlayer != null || (screenKey.startsWith("tab:") && state.settingsSubRoute == null && showRail)) return@LaunchedEffect
-            delay(380)
-            if (!pageHasFocus) runCatching { pageFocus.requestFocus() }
-        }
         com.pova.ui.screens.Stage(
             state, screenKey,
             Modifier.fillMaxSize().drawWithContent { if (state.activePlayer == null) drawContent() }
-                .behindGlass(glass).then(if (glass == null) Modifier else Modifier.pageBackdrop()).navigationBarsPadding().nestedScroll(dockScrollConnection)
-                .padding(start = if (showRail && screenKey != "tab:HOME") com.pova.ui.components.TvRailSpace else 0.dp)
-                .focusRequester(pageFocus).onFocusChanged { pageHasFocus = it.hasFocus }
-                // Home runs on behind the side bar. As a group it would not be to the right of it, and a remote could not get in.
-                .then(if (screenKey == "tab:HOME") Modifier else Modifier.focusGroup()),
+                .behindGlass(glass).then(if (glass == null) Modifier else Modifier.pageBackdrop()).navigationBarsPadding().nestedScroll(dockScrollConnection),
         )
         com.pova.ui.components.FallingSnow(
             screenKey == "tab:HOME" && !state.showSplash && !state.showAuth && !state.showWhoWatching && state.activePlayer == null && !state.showQuickProfile &&
@@ -388,8 +371,7 @@ private fun PovaRoot(state: PovaAppState) {
             }
             if (tab == MainTab.SETTINGS) state.afterPin(go) else go()
         }
-        if (showRail && state.activePlayer == null) com.pova.ui.components.PovaSideRail(state.currentTab, selectTab, Modifier.align(Alignment.CenterStart), state.settingsSubRoute == null, state.hasLive)
-        val showDock = !isTv && !state.showSplash && !state.showAuth && !state.showWhoWatching && state.activePlayer == null && state.selectedDetails == null && state.shell.actors.isEmpty() && state.isDockVisible
+        val showDock = !state.showSplash && !state.showAuth && !state.showWhoWatching && state.activePlayer == null && state.selectedDetails == null && state.shell.actors.isEmpty() && state.isDockVisible
         AnimatedVisibility(
             visible = showDock,
             enter = androidx.compose.animation.slideInVertically(
@@ -495,7 +477,7 @@ private fun PovaRoot(state: PovaAppState) {
 
         if (state.showAuth) {
             // From Settings it goes back to Settings; at the start, on to who is watching.
-            com.pova.ui.components.HoldsRemote { AccountScreen(state) {
+            com.pova.ui.components.HoldsFocus { AccountScreen(state) {
                 state.showAuth = false
                 if (state.settingsSubRoute == null) state.askWhoIsWatching()
             } }
@@ -648,6 +630,7 @@ private fun PovaRoot(state: PovaAppState) {
         if (state.discover.showPick) com.pova.ui.screens.PickSheet(state)
         state.shell.listsFor?.let { com.pova.ui.screens.ListsSheet(state, it) }
         com.pova.ui.screens.PinQuestions(state)
+        com.pova.ui.screens.RestartQuestion(state)
 
         com.pova.ui.components.OverlayHost(overlays)
 

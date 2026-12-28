@@ -96,13 +96,13 @@ val LocalOverlays = staticCompositionLocalOf<Overlays?> { null }
 /** Where the overlays appear. Goes last in the window's root box, outside [behindGlass]. */
 @Composable
 fun OverlayHost(overlays: Overlays) {
-    overlays.open.forEach { entry -> key(entry) { HoldsRemote { entry.content() } } }
+    overlays.open.forEach { entry -> key(entry) { HoldsFocus { entry.content() } } }
 }
 
-/** With a remote or keyboard, the selection starts in here and stays inside until this closes. */
+/** With a keyboard, the selection starts in here and stays inside until this closes. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun HoldsRemote(content: @Composable () -> Unit) {
+fun HoldsFocus(content: @Composable () -> Unit) {
     val focus = remember { FocusRequester() }
     Box(Modifier.fillMaxSize().focusRequester(focus).focusProperties { exit = { FocusRequester.Cancel } }.focusGroup()) { content() }
     // With a finger this would only open the keyboard for the first text field.
@@ -129,7 +129,7 @@ private fun Overlay(content: @Composable () -> Unit) {
 
 @Composable
 private fun Modifier.silentClick(onClick: () -> Unit) =
-    // Not a place for a remote to stop: Back would only move onto it instead of closing.
+    // Not a place for a keyboard to stop: Back would only move onto it instead of closing.
     focusProperties { canFocus = false }.clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClick)
 
 /** A sheet from the bottom. Drag it down, tap beside it or go back to close it. */
@@ -242,15 +242,15 @@ fun GlassDialog(onDismiss: () -> Unit, name: String, content: @Composable Column
 
 @Composable
 fun GlassQuestion(
-    title: String, text: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, risky: Boolean = true,
+    title: String, text: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, risky: Boolean = true, dismiss: String = "Cancel",
 ) = GlassDialog(onDismiss, title) {
     Text(text, color = Color.White.copy(alpha = 0.80f), style = MaterialTheme.typography.bodyLarge)
-    DialogButtons(confirm, onConfirm, onDismiss, risky = risky)
+    DialogButtons(confirm, onConfirm, onDismiss, risky = risky, dismiss = dismiss)
 }
 
-/** Cancel, and the button that does it. */
+/** Cancel, or another word for leaving it, and the button that does it. */
 @Composable
-fun DialogButtons(confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, risky: Boolean = false, enabled: Boolean = true) {
+fun DialogButtons(confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, risky: Boolean = false, enabled: Boolean = true, dismiss: String = "Cancel") {
     val c = LocalPovaColors.current
     Row(Modifier.fillMaxWidth().padding(top = PovaSpace.small), Arrangement.spacedBy(PovaSpace.small)) {
         @Composable
@@ -258,7 +258,7 @@ fun DialogButtons(confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit,
             Modifier.weight(1f).clip(CircleShape).then(fill).clickable(enabled = on, onClick = onClick).padding(vertical = PovaSpace.medium),
             contentAlignment = Alignment.Center,
         ) { Text(label, color = color.copy(alpha = if (on) 1f else 0.4f), fontSize = PovaTextSize.strong, fontWeight = FontWeight.Bold, maxLines = 1) }
-        choice("Cancel", Color.White, Modifier.pane(CircleShape), true, onDismiss)
+        choice(dismiss, Color.White, Modifier.pane(CircleShape), true, onDismiss)
         if (risky) choice(confirm, Color(0xFFFF9C9C), Modifier.background(Color(0xFFF87171).copy(alpha = 0.20f)), enabled, onConfirm)
         else choice(confirm, if (enabled) c.onAccent else Color.White, if (enabled) Modifier.accentFill() else Modifier.pane(CircleShape), enabled, onConfirm)
     }

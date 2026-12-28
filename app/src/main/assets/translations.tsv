@@ -375,7 +375,7 @@ Play Trailer	ट्रेलर चलाएँ	ట్రైలర్ ప్ల�
 Status	स्थिति	స్థితి
 Release Info	रिलीज़ की जानकारी	విడుదల సమాచారం
 Runtime	अवधि	నిడివి
-Certification	प्रमाणपत्र	సర్టిఫికేషన్
+Age rating	आयु रेटिंग	వయస్సు రేటింగ్
 Origin Country	देश	దేశం
 Original Language	मूल भाषा	అసలు భాష
 Director	निर्देशक	దర్శకుడు
@@ -579,7 +579,6 @@ Track {0}	ट्रैक {0}	ట్రాక్ {0}
 Starting…	शुरू हो रहा है…	మొదలవుతోంది…
 Drag to move. Switch off to hide	हटाने के लिए खींचें। छिपाने के लिए बंद करें	జరపడానికి లాగండి. దాచడానికి ఆఫ్ చేయండి
 Drag to move	जगह बदलने के लिए खींचें	జరపడానికి లాగండి
-Move with the arrows. Switch off to hide	तीरों से जगह बदलें। छिपाने के लिए बंद करें	బాణాలతో జరపండి. దాచడానికి ఆఫ్ చేయండి
 Names, pictures, PIN	नाम, तस्वीरें, PIN	పేర్లు, చిత్రాలు, PIN
 Offline films and episodes	ऑफ़लाइन फ़िल्में और एपिसोड	ఆఫ్‌లైన్ సినిమాలు, ఎపిసోడ్‌లు
 Pick up again	फिर से शुरू करें	మళ్లీ కొనసాగించండి
@@ -694,13 +693,13 @@ Share your year	अपना साल साझा करें	మీ సం�
 Paste its https:// or stremio:// address	इसका https:// या stremio:// पता यहाँ पेस्ट करें	దీని https:// లేదా stremio:// చిరునామాను ఇక్కడ పేస్ట్ చేయండి
 My {0} in pova	pova में मेरा {0}	povaలో నా {0}
 Wide	चौड़ा	వెడల్పు
-Three for tonight	आज रात के लिए तीन	ఈ రాత్రికి మూడు
+Full screen	पूरी स्क्रीन	పూర్తి స్క్రీన్
 Middle stands out	बीच वाला उभरा हुआ	మధ్యది ప్రత్యేకంగా
 Show larger	बड़ा दिखाएँ	పెద్దగా చూపండి
 Letter	अक्षर	అక్షరం
 Characters	किरदार	పాత్రలు
 Animals	जानवर	జంతువులు
-Scenes	दृश्य	దృశ్యాలు
+Things	चीज़ें	వస్తువులు
 Astronaut	अंतरिक्ष यात्री	వ్యోమగామి
 Detective	जासूस	డిటెక్టివ్
 Pirate	समुद्री डाकू	సముద్రపు దొంగ
@@ -925,7 +924,6 @@ What is popular in {0}	{0} में क्या लोकप्रिय ह�
 This row comes to Home when it is on in Extras.	यह पंक्ति होम पर तब आती है जब यह एक्स्ट्रा में चालू हो।	ఇది ఎక్స్‌ట్రాలులో ఆన్‌లో ఉన్నప్పుడు ఈ వరుస హోమ్‌లో కనిపిస్తుంది.
 {0} opens in {1} s	{0} {1} सेकंड में खुलेगी	{0} {1} సెకన్లలో తెరుచుకుంటుంది
 Tap a face to start	शुरू करने के लिए किसी चेहरे पर टैप करें	మొదలుపెట్టడానికి ఒక ముఖాన్ని నొక్కండి
-Choose a face to start	शुरू करने के लिए कोई चेहरा चुनें	మొదలుపెట్టడానికి ఒక ముఖాన్ని ఎంచుకోండి
 Takes a PIN	PIN चाहिए	PIN అవసరం
 Enter the PIN	PIN डालें	PIN ఇవ్వండి
 PIN for {0}	{0} के लिए PIN	{0} కోసం PIN
@@ -1028,3 +1026,70 @@ Nobody has a description for this one.	इसका विवरण कहीं
 Your Trakt list is full. Take some titles off it, and the others follow.	आपकी Trakt सूची भर गई है। कुछ टाइटल हटाएँ, बाकी अपने आप जुड़ जाएँगे।	మీ Trakt జాబితా నిండిపోయింది. కొన్ని టైటిల్స్ తీసేస్తే, మిగతావి చేరతాయి.
 Some saved titles are not sent, because their add-on gives no name.	कुछ सहेजे टाइटल नहीं भेजे गए, क्योंकि उनका ऐड-ऑन नाम नहीं देता।	కొన్ని సేవ్ చేసిన టైటిల్స్ పంపలేదు, ఎందుకంటే వాటి యాడ్-ఆన్ పేరు ఇవ్వదు.
 Not sent, because it is not sure which titles these are: {0}	नहीं भेजे गए, क्योंकि ये टाइटल पक्के तौर पर पहचाने नहीं गए: {0}	పంపలేదు, ఎందుకంటే ఇవి ఏ టైటిల్స్ అనేది ఖచ్చితంగా తెలియలేదు: {0}
+More from this row	इस पंक्ति से और	ఈ వరుస నుండి మరిన్ని
+Listening…	सुन रहे हैं…	వింటున్నాం…
+Tap the microphone to try again	फिर कोशिश के लिए माइक दबाएँ	మళ్లీ ప్రయత్నించడానికి మైక్ నొక్కండి
+Nothing was heard.	कुछ सुनाई नहीं दिया।	ఏమీ వినిపించలేదు.
+No connection to understand speech.	आवाज़ समझने के लिए कनेक्शन नहीं है।	మాటలు అర్థం చేసుకోవడానికి కనెక్షన్ లేదు.
+The microphone did not work.	माइक ने काम नहीं किया।	మైక్ పనిచేయలేదు.
+Continue with Google	Google से जारी रखें	Googleతో కొనసాగండి
+There is no Google account on this phone	इस फ़ोन पर कोई Google खाता नहीं है	ఈ ఫోన్‌లో Google ఖాతా లేదు
+Logging in with Google doesn't work right now	Google से लॉग इन अभी काम नहीं कर रहा	Googleతో లాగిన్ ప్రస్తుతం పనిచేయడం లేదు
+Choose the Google account you are logged in with	वही Google खाता चुनें जिससे आप लॉग इन हैं	మీరు లాగిన్ అయిన Google ఖాతానే ఎంచుకోండి
+Everything kept online is deleted for good. What is on this device stays. Choose your Google account again to go on.	ऑनलाइन रखी हर चीज़ हमेशा के लिए हट जाएगी। इस डिवाइस की चीज़ें रहेंगी। आगे बढ़ने के लिए अपना Google खाता फिर चुनें।	ఆన్‌లైన్‌లో ఉన్నవన్నీ శాశ్వతంగా తొలగిపోతాయి. ఈ పరికరంలో ఉన్నవి ఉంటాయి. కొనసాగడానికి మీ Google ఖాతాను మళ్లీ ఎంచుకోండి.
+Loading details…	जानकारी लोड हो रही है…	వివరాలు లోడ్ అవుతున్నాయి…
+Original title	मूल शीर्षक	అసలు పేరు
+Release date	रिलीज़ की तारीख	విడుదల తేదీ
+Seasons	सीज़न	సీజన్‌లు
+Created by	निर्माता	సృష్టికర్త
+Network	नेटवर्क	నెట్‌వర్క్
+Studio	स्टूडियो	స్టూడియో
+Budget	बजट	బడ్జెట్
+Box office	बॉक्स ऑफ़िस	బాక్సాఫీస్
+Series details	सीरीज़ की जानकारी	సిరీస్ వివరాలు
+Restart pova?	pova फिर से शुरू करें?	povaను మళ్లీ ప్రారంభించాలా?
+TMDB is on. Restart to load its pictures, ratings and details everywhere. If you ignore this, they appear little by little.	TMDB चालू है। इसकी तस्वीरें, रेटिंग और जानकारी हर जगह लाने के लिए फिर से शुरू करें। अनदेखा करने पर वे धीरे-धीरे दिखेंगी।	TMDB ఆన్‌లో ఉంది. దాని చిత్రాలు, రేటింగ్‌లు, వివరాలు అన్ని చోట్లా రావడానికి మళ్లీ ప్రారంభించండి. విస్మరిస్తే అవి క్రమంగా కనిపిస్తాయి.
+Restart	फिर से शुरू करें	మళ్లీ ప్రారంభించండి
+Ignore	अनदेखा करें	విస్మరించండి
+{0} wins	{0} जीत	{0} గెలుపులు
+{0} win	{0} जीत	{0} గెలుపు
+{0} nominations	{0} नामांकन	{0} నామినేషన్లు
+{0} nomination	{0} नामांकन	{0} నామినేషన్
+Ongoing	जारी	కొనసాగుతోంది
+Ended	समाप्त	ముగిసింది
+Cancelled	रद्द	రద్దయింది
+In production	निर्माणाधीन	నిర్మాణంలో ఉంది
+Released	रिलीज़ हो चुकी	విడుదలైంది
+Rating map	रेटिंग मैप	రేటింగ్ మ్యాప్
+Closed	बंद	మూసి ఉంది
+1 episode rated	1 एपिसोड को रेटिंग मिली	1 ఎపిసోడ్‌కు రేటింగ్ ఉంది
+{0} episodes rated	{0} एपिसोड को रेटिंग मिली	{0} ఎపిసోడ్‌లకు రేటింగ్ ఉంది
+No scores yet for this season.	इस सीज़न के लिए अभी कोई स्कोर नहीं है।	ఈ సీజన్‌కు ఇంకా స్కోర్‌లు లేవు.
+Tap an episode to see its name.	एपिसोड का नाम देखने के लिए उस पर टैप करें।	ఎపిసోడ్ పేరు చూడటానికి దానిపై నొక్కండి.
+{0} out of 10	10 में से {0}	10కి {0}
+No score yet	अभी कोई स्कोर नहीं	ఇంకా స్కోర్ లేదు
+Best	सबसे अच्छा	ఉత్తమం
+Lowest	सबसे कम	అత్యల్పం
+Below 6	6 से कम	6 కంటే తక్కువ
+#{0} in movies today	आज फ़िल्मों में #{0}	ఈరోజు సినిమాల్లో #{0}
+#{0} in series today	आज सीरीज़ में #{0}	ఈరోజు సిరీస్‌లలో #{0}
+#{0} today	आज #{0}	ఈరోజు #{0}
+#{0} in movies this week	इस सप्ताह फ़िल्मों में #{0}	ఈ వారం సినిమాల్లో #{0}
+#{0} in series this week	इस सप्ताह सीरीज़ में #{0}	ఈ వారం సిరీస్‌లలో #{0}
+#{0} this week	इस सप्ताह #{0}	ఈ వారం #{0}
+Audio & subtitles	ऑडियो और सबटाइटल	ఆడియో, సబ్‌టైటిల్స్
+Quality	क्वालिटी	నాణ్యత
+Subtitle style	सबटाइटल स्टाइल	సబ్‌టైటిల్ శైలి
+More options	और विकल्प	మరిన్ని ఎంపికలు
+Style	स्टाइल	శైలి
+Subtitle timing	सबटाइटल का समय	సబ్‌టైటిల్ సమయం
+Subtitle delay	सबटाइटल की देरी	సబ్‌టైటిల్ ఆలస్యం
+Earlier	पहले	ముందుగా
+Reset	रीसेट	రీసెట్
+Font	फ़ॉन्ट	ఫాంట్
+Text size	अक्षरों का आकार	అక్షరాల పరిమాణం
+Serif	सेरिफ़	సెరిఫ్
+Mono	मोनो	మోనో
+Upload subtitles	सबटाइटल अपलोड करें	సబ్‌టైటిల్స్ అప్‌లోడ్ చేయండి
+Playing now	अभी चल रहा है	ఇప్పుడు ప్లే అవుతోంది
+Picture	तस्वीर	చిత్రం

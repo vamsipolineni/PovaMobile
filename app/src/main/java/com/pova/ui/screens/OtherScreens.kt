@@ -13,7 +13,6 @@ import com.pova.ui.theme.PovaMotion
 import com.pova.ui.theme.PovaShape
 import com.pova.ui.theme.PovaSpace
 import com.pova.ui.theme.PovaTextSize
-import com.pova.ui.components.tvPoster
 import com.pova.ui.components.ScreenTitle
 import com.pova.ui.components.PageTitle
 import com.pova.ui.components.RoundButton
@@ -561,8 +560,8 @@ internal fun titleKey(title: String) = title.lowercase().replace(releaseSuffix, 
 
 @kotlin.OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-internal fun Modifier.posterActions(state: PovaAppState, item: CatalogItem, spot: PosterSpot? = null) = tvPoster({ "grid:" + item.type + item.id }) { state.posterPopupItem = item }.combinedClickable(
-    interactionSource = null, indication = com.pova.ui.components.posterIndication(),
+internal fun Modifier.posterActions(state: PovaAppState, item: CatalogItem, spot: PosterSpot? = null) = combinedClickable(
+    interactionSource = null, indication = androidx.compose.foundation.LocalIndication.current,
     onClick = { state.openDetails(item, spot, item.posterUrl ?: item.backgroundUrl) },
     onLongClick = { state.posterPopupItem = item },
 )

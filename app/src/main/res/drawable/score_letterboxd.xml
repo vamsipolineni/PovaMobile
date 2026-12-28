@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The logo of Letterboxd, a trademark of its owner. Drawn after the shape in Simple Icons (CC0). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="9dp" android:viewportWidth="24" android:viewportHeight="9">
+    <path android:fillColor="#FF8000" android:pathData="M0.0 4.5A4.45 4.45 0 1 1 8.9 4.5A4.45 4.45 0 1 1 0.0 4.5Z" />
+    <path android:fillColor="#40BCF4" android:pathData="M15.100000000000001 4.5A4.45 4.45 0 1 1 24.0 4.5A4.45 4.45 0 1 1 15.100000000000001 4.5Z" />
+    <path android:fillColor="#00E054" android:pathData="M7.55 4.5A4.45 4.45 0 1 1 16.45 4.5A4.45 4.45 0 1 1 7.55 4.5Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M8.225 6.86A4.45 4.45 0 0 1 8.225 2.14A4.45 4.45 0 0 1 8.225 6.86Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M15.775 6.86A4.45 4.45 0 0 1 15.775 2.14A4.45 4.45 0 0 1 15.775 6.86Z" />
+</vector>

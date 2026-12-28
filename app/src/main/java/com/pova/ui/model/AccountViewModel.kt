@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.pova.ui.components.ProfilePhoto
 import com.pova.ui.data.AccountError
 import com.pova.ui.data.CatalogItem
+import com.pova.ui.data.GoogleLogin
 import com.pova.ui.data.Kept
 import com.pova.ui.data.KeptAll
 import com.pova.ui.data.PovaAccount
@@ -30,6 +31,8 @@ class AccountViewModel(
     var isReady by mutableStateOf(account.isReady)
         private set
     var email by mutableStateOf(account.email)
+        private set
+    var isGoogle by mutableStateOf(account.isGoogle)
         private set
     var lastSync by mutableStateOf(account.lastSync)
         private set
@@ -54,12 +57,23 @@ class AccountViewModel(
         if (problem != null) return
         work {
             if (isNew) account.signUp(address, password) else account.logIn(address, password)
-            email = account.email
-            wasAsked()
-            // The account is there now, also when the first sync has to wait for a better connection.
-            try { bringTogether() } catch (e: IOException) { session.toastMessage = "You are logged in. Your lists follow later." }
-            done()
+            entered(done)
         }
+    }
+
+    /** [ask] opens Google's window. Nothing happens when it is closed. */
+    fun logInWithGoogle(ask: suspend () -> GoogleLogin?, done: () -> Unit) = work {
+        account.logInWithGoogle(ask() ?: return@work)
+        entered(done)
+    }
+
+    private suspend fun entered(done: () -> Unit) {
+        email = account.email
+        isGoogle = account.isGoogle
+        wasAsked()
+        // The account is there now, also when the first sync has to wait for a better connection.
+        try { bringTogether() } catch (e: IOException) { session.toastMessage = "You are logged in. Your lists follow later." }
+        done()
     }
 
     fun sendPasswordEmail(address: String, done: () -> Unit) {
@@ -78,8 +92,10 @@ class AccountViewModel(
         session.toastMessage = "You are logged out"
     }
 
-    fun delete(password: String, done: () -> Unit) = work {
-        account.delete(password)
+    fun delete(password: String, done: () -> Unit) = work { account.delete(password); deleted(done) }
+    fun deleteWithGoogle(ask: suspend () -> GoogleLogin?, done: () -> Unit) = work { account.delete(ask() ?: return@work); deleted(done) }
+
+    private fun deleted(done: () -> Unit) {
         refresh()
         session.toastMessage = "Your account is deleted"
         done()
@@ -87,6 +103,7 @@ class AccountViewModel(
 
     private fun refresh() {
         email = account.email
+        isGoogle = account.isGoogle
         lastSync = account.lastSync
         problem = null
     }
@@ -144,6 +161,9 @@ class AccountViewModel(
         "EMAIL_NOT_FOUND", "INVALID_PASSWORD", "INVALID_LOGIN_CREDENTIALS" -> "The email or password is not right"
         "INVALID_EMAIL", "MISSING_EMAIL" -> "Check your email address"
         "WEAK_PASSWORD", "PASSWORD_DOES_NOT_MEET_REQUIREMENTS" -> "Choose a stronger password"
+        "NO_GOOGLE_ACCOUNT" -> "There is no Google account on this phone"
+        "GOOGLE_FAILED", "INVALID_IDP_RESPONSE", "OPERATION_NOT_ALLOWED" -> "Logging in with Google doesn't work right now"
+        "OTHER_ACCOUNT" -> "Choose the Google account you are logged in with"
         "TOO_MUCH" -> "Your lists are too long for the account. They stay on this device."
         "USER_DISABLED" -> "This account was switched off"
         else -> if (e.code == 429 || e.reason.startsWith("TOO_MANY_ATTEMPTS")) "Too many tries for now. Try again later." else "This doesn't work right now. Try again later."

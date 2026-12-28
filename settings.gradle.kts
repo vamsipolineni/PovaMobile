@@ -14,6 +14,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = if (providers.gradleProperty("pova.device").orNull == "tv") "pova-tv" else "pova"
+rootProject.name = "pova"
 include(":app")
 include(":benchmark")

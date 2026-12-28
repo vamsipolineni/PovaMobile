@@ -340,7 +340,10 @@ private suspend fun checkKey(request: () -> Request, field: String): KeyCheck = 
     }
 }
 
-private fun setTmdb(state: PovaAppState, on: Boolean) {
+/** [newKey] when another key was just saved. */
+internal fun setTmdb(state: PovaAppState, on: Boolean, newKey: Boolean = false) {
+    // Titles that are loaded already, and pages that were open, do not have what TMDB adds. Starting again gets it everywhere at once.
+    state.shell.asksRestart = on && (newKey || !state.tmdbMasterEnabled) && state.storage.getString("daily_token", "").isNotBlank()
     state.tmdbMasterEnabled = on
     state.loadedTmdbHeroFilterKey = ""
     if (!on) {
@@ -403,7 +406,7 @@ internal fun Extras(state: PovaAppState) = Column(verticalArrangement = Arrangem
         onSave = {
             state.storage.saveString("daily_token", it)
             token = it
-            setTmdb(state, it.isNotBlank())
+            setTmdb(state, it.isNotBlank(), newKey = true)
         },
         optionsTitle = "What it adds",
         options = listOf(
@@ -419,6 +422,7 @@ internal fun Extras(state: PovaAppState) = Column(verticalArrangement = Arrangem
             Option("Collections", state.tmdbCollectionsEnabled) { state.tmdbCollectionsEnabled = it; save() },
             Option("Where to watch", state.tmdbProvidersEnabled) { state.tmdbProvidersEnabled = it; save() },
             Option("Episode pictures", state.tmdbEpisodeStillsEnabled) { state.tmdbEpisodeStillsEnabled = it; save() },
+            Option("Rating map", state.tmdbRatingMapEnabled) { state.tmdbRatingMapEnabled = it; save() },
             Option("Popular on streaming", state.tmdbStreamingEnabled) { state.tmdbStreamingEnabled = it; save() },
         ),
         state,
@@ -566,14 +570,14 @@ private fun ExtraCard(
 private class HeroFeed(val key: String, val name: String, val picture: Int)
 
 private val heroFeeds = listOf(
-    HeroFeed("popular", "Popular", R.drawable.scene_dunes), HeroFeed("top_rated", "Top Rated", R.drawable.scene_reef),
-    HeroFeed("in_theatres", "In Theatres", R.drawable.scene_city), HeroFeed("coming_soon", "Coming Soon", R.drawable.scene_space),
-    HeroFeed("hidden_gems", "Hidden Gems", R.drawable.scene_forest), HeroFeed("airing_tonight", "Airing Tonight", R.drawable.scene_harbour),
-    HeroFeed("new_series", "New Series", R.drawable.scene_road), HeroFeed("free_to_watch", "Free to Watch", R.drawable.scene_rose),
-    HeroFeed("new_streaming", "New on Streaming", R.drawable.scene_space), HeroFeed("critically_acclaimed", "Critically Acclaimed", R.drawable.scene_harbour),
-    HeroFeed("new_netflix", "New on Netflix", R.drawable.scene_rose), HeroFeed("new_prime", "New on Prime", R.drawable.scene_road),
-    HeroFeed("returning_week", "Returning This Week", R.drawable.scene_reef), HeroFeed("currently_airing", "Currently Airing", R.drawable.scene_forest),
-    HeroFeed("for_rent", "For Rent", R.drawable.scene_city),
+    HeroFeed("popular", "Popular", R.drawable.tile_fire), HeroFeed("top_rated", "Top Rated", R.drawable.tile_star),
+    HeroFeed("in_theatres", "In Theatres", R.drawable.tile_ticket), HeroFeed("coming_soon", "Coming Soon", R.drawable.tile_rocket),
+    HeroFeed("hidden_gems", "Hidden Gems", R.drawable.tile_gem), HeroFeed("airing_tonight", "Airing Tonight", R.drawable.tile_night),
+    HeroFeed("new_series", "New Series", R.drawable.tile_series), HeroFeed("free_to_watch", "Free to Watch", R.drawable.tile_gift),
+    HeroFeed("new_streaming", "New on Streaming", R.drawable.tile_streaming), HeroFeed("critically_acclaimed", "Critically Acclaimed", R.drawable.tile_acclaimed),
+    HeroFeed("new_netflix", "New on Netflix", R.drawable.tile_popcorn), HeroFeed("new_prime", "New on Prime", R.drawable.tile_parcel),
+    HeroFeed("returning_week", "Returning This Week", R.drawable.tile_calendar), HeroFeed("currently_airing", "Currently Airing", R.drawable.tile_satellite),
+    HeroFeed("for_rent", "For Rent", R.drawable.tile_cassette),
 )
 
 private fun rowName(title: String) = title.substringAfter(" · ").ifBlank { title }

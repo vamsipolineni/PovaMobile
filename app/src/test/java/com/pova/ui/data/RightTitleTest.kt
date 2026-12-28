@@ -52,6 +52,16 @@ class RightTitleTest {
         assertNull("a channel is no film", picture(title("f", "tv", "Shogun", "1980")))
     }
 
+    /** Prizes are only in Cinemeta. A page from another add-on gets them from there, and keeps its own. */
+    @Test fun prizesReachAPageThatHasNone() {
+        answers["meta/movie/tt900"] = """{"meta":{"id":"tt900","name":"Rain","releaseInfo":"2024","awards":"4 wins & 9 nominations"}}"""
+        val page = title("tt900", "movie", "Rain", "2024")
+        val quick = runBlocking { CinemetaEnricher.enrichHero(context, page, "") }
+        assertEquals("4 wins & 9 nominations", quick.awards)
+        assertEquals("4 wins & 9 nominations", page.filledFrom(quick).awards)
+        assertEquals("1 win", page.copy(awards = "1 win").filledFrom(quick).awards)
+    }
+
     /** Add-ons that call everything "other" and give no year. */
     @Test fun anUnclearTitleIsNotGuessed() {
         answers["catalog/movie/top/search=King"] = """{"metas":[${found("tt500", "King", "2005")},${found("tt501", "King", "2026")}]}"""

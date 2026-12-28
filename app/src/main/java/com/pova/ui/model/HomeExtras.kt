@@ -26,7 +26,7 @@ class HomeExtras(private val storage: PovaStorage, private val settings: Setting
     var daily by mutableStateOf(storage.loadCatalogItems("daily_movies"))
         internal set
     var dailyDate by mutableStateOf(storage.getString("daily_date", ""))
-        private set
+        internal set
     /** The films of the chart as the add-ons have them, by the id in the chart. */
     val dailyMatches = Later<Map<String, CatalogItem>>(emptyMap())
     val becauseYouWatched = Later<Pair<CatalogItem, List<CatalogItem>>?>(null)
@@ -39,7 +39,7 @@ class HomeExtras(private val storage: PovaStorage, private val settings: Setting
     suspend fun refreshDaily(chart: TopTen = TopTen()): Boolean {
         val today = LocalDate.now()
         if (dailyDate == today.toString() && daily.isNotEmpty() && storage.getString("daily_for", "") == chart.key()) return true
-        val fresh = Tmdb(token).daily(chart)
+        val fresh = kotlinx.coroutines.withContext(com.pova.ui.data.Online.InBackground) { Tmdb(token).daily(chart) }
         if (fresh.isEmpty()) return false
         daily = fresh
         dailyDate = today.toString()
@@ -76,7 +76,7 @@ class HomeExtras(private val storage: PovaStorage, private val settings: Setting
         if (streamingFor == wanted) return
         if (!streamingFor.startsWith(country)) streaming = emptyList()
         else streaming = streaming.filter { shown -> chosen.any { it.name == shown.name } }
-        val fresh = Tmdb(token).streaming(chosen)
+        val fresh = kotlinx.coroutines.withContext(com.pova.ui.data.Online.InBackground) { Tmdb(token).streaming(chosen) }
         if (fresh.isEmpty() && chosen.isNotEmpty()) return
         streaming = fresh
         streamingFor = wanted

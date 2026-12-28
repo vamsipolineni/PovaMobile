@@ -4,7 +4,10 @@ import android.content.Context
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.Cache
 import okhttp3.CacheControl
@@ -19,6 +22,8 @@ import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -46,7 +51,7 @@ object Online {
         OkHttpClient.Builder()
             .dns(TmdbDns.shared)
             .cache(folder?.let { Cache(it, 24L * 1024 * 1024) })
-            .dispatcher(Dispatcher().apply { maxRequests = 6; maxRequestsPerHost = 4 })
+            .dispatcher(Dispatcher().apply { maxRequests = 12; maxRequestsPerHost = 8 })
             .connectTimeout(6, TimeUnit.SECONDS).callTimeout(12, TimeUnit.SECONDS)
             .addNetworkInterceptor { chain ->
                 val answer = chain.proceed(chain.request())
@@ -58,18 +63,29 @@ object Online {
             .build()
     }
 
+    /** Work for lists and rows, as in `withContext(Online.InBackground)`. It has its own few connections, so an open page never waits behind it. */
+    object InBackground : AbstractCoroutineContextElement(Lane), CoroutineContext.Element
+    private object Lane : CoroutineContext.Key<InBackground>
+
+    private val background by lazy { client.newBuilder().dispatcher(Dispatcher().apply { maxRequests = 4; maxRequestsPerHost = 2 }).build() }
+
+    /** The parts of a page ask the same things at the same moment. The second one waits, and finds the answer on the phone. */
+    private val turns = List(64) { Mutex() }
+
     fun clear() { client.cache?.evictAll() }
 
     /** Null when there is no usable answer. Leaving the page stops the request. */
     suspend fun text(url: String, bearer: String? = null, keep: Int = DAY): String? = withContext(Dispatchers.IO) {
-        try {
+        val isBackground = currentCoroutineContext()[Lane] != null
+        val http = if (isBackground) background else client
+        suspend fun ask() = try {
             val request = Request.Builder().url(url).header("Accept", "application/json").tag(Keep::class.java, Keep(keep))
                 .apply { bearer?.let { header("Authorization", "Bearer $it") } }.build()
             try {
-                read(request)
+                read(request, http)
             } catch (e: IOException) {
                 // Without a connection an old answer is better than none.
-                read(request.newBuilder().cacheControl(CacheControl.FORCE_CACHE).build())
+                read(request.newBuilder().cacheControl(CacheControl.FORCE_CACHE).build(), http)
             }
         } catch (e: CancellationException) {
             throw e
@@ -78,9 +94,11 @@ object Online {
         } catch (_: IllegalArgumentException) {
             null
         }
+        // Never behind the same question from the other lane.
+        if (isBackground || folder == null) ask() else turns[Math.floorMod(url.hashCode(), turns.size)].withLock { ask() }
     }
 
-    private suspend fun read(request: Request): String? = client.newCall(request).answer().use { if (it.isSuccessful) it.body?.string() else null }
+    private suspend fun read(request: Request, http: OkHttpClient): String? = http.newCall(request).answer().use { if (it.isSuccessful) it.body?.string() else null }
 
     suspend fun json(url: String, bearer: String? = null, keep: Int = DAY): JSONObject? =
         text(url, bearer, keep)?.let { raw -> withContext(Dispatchers.IO) { runCatching { JSONObject(raw) }.getOrNull() } }

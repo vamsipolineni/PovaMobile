@@ -199,6 +199,7 @@ class PovaAppState(
     var tmdbCollectionsEnabled by settings::tmdbCollectionsEnabled
     var tmdbProvidersEnabled by settings::tmdbProvidersEnabled
     var tmdbEpisodeStillsEnabled by settings::tmdbEpisodeStillsEnabled
+    var tmdbRatingMapEnabled by settings::tmdbRatingMapEnabled
     var tmdbStreamingEnabled by settings::tmdbStreamingEnabled
     var watchCountry by settings::watchCountry
     var topTenLook by settings::topTenLook

@@ -43,7 +43,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import com.pova.ui.components.GlassDialog
-import com.pova.ui.components.HoldsRemote
+import com.pova.ui.components.HoldsFocus
 import com.pova.ui.components.SerifName
 import com.pova.ui.data.PinLock
 import com.pova.ui.model.PinAsked
@@ -134,7 +134,7 @@ internal fun PinDialog(title: String, text: String, isProblem: Boolean, onDismis
 
 /** The PIN of [person], in place of the first screen. */
 @Composable
-private fun PinPage(person: UserProfile, text: String, isProblem: Boolean, enabled: Boolean, onBack: () -> Unit, onPin: (String) -> Unit) = HoldsRemote {
+private fun PinPage(person: UserProfile, text: String, isProblem: Boolean, enabled: Boolean, onBack: () -> Unit, onPin: (String) -> Unit) = HoldsFocus {
     BackHandler(onBack = onBack)
     val colour = whoColour(person)
     val line = colour.value.asLine()
@@ -170,7 +170,7 @@ private fun PinPad(text: String, isProblem: Boolean, enabled: Boolean, size: Dp 
     }
     Column(
         Modifier.fillMaxWidth().onPreviewKeyEvent {
-            // Number keys of a remote or keyboard.
+            // Number keys of a keyboard.
             val digit = it.utf16CodePoint.toChar()
             (digit in '0'..'9').also { isDigit -> if (isDigit && it.type == KeyEventType.KeyDown) type(digit) }
         },

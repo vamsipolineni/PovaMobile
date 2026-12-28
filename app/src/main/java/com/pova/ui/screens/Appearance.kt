@@ -109,7 +109,7 @@ private fun LookPreview(look: PovaLook, state: PovaAppState, modifier: Modifier)
                 .clip(RoundedCornerShape(18.dp)).background(Brush.verticalGradient(listOf(page, lerp(page, Color.Black, 0.6f)))).border(1.dp, cardRim, RoundedCornerShape(18.dp))
                 .selectable(chosen) { state.look = look; state.persistPrefs() }.semantics { contentDescription = look.label },
         ) {
-            Scene(com.pova.ui.R.drawable.scene_harbour, Modifier.fillMaxWidth().height(74.dp).meltDown(0.45f))
+            Scene(look.sample, Modifier.fillMaxWidth().height(74.dp).meltDown(0.45f))
             Column(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 62.dp), Arrangement.spacedBy(9.dp)) {
                 Box(Modifier.fillMaxWidth(0.62f).height(9.dp).clip(CircleShape).background(accent))
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -118,7 +118,7 @@ private fun LookPreview(look: PovaLook, state: PovaAppState, modifier: Modifier)
                 Box(Modifier.fillMaxWidth().height(11.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.18f)))
             }
         }
-        Text(look.label, color = Color.White.copy(alpha = if (chosen) 1f else 0.76f), fontSize = PovaTextSize.small, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(look.label, Modifier.pointerInput(look) { detectTapGestures { state.look = look; state.persistPrefs() } }, color = Color.White.copy(alpha = if (chosen) 1f else 0.76f), fontSize = PovaTextSize.small, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -141,7 +141,7 @@ private fun ChristmasCard(state: PovaAppState) = Row(
 private fun GlassSwitchCard(state: PovaAppState) {
     val c = LocalPovaColors.current
     Box(Modifier.fillMaxWidth().pictureCard(RoundedCornerShape(24.dp))) {
-        Scene(com.pova.ui.R.drawable.scene_harbour, Modifier.fillMaxWidth().height(130.dp).meltDown(0.30f))
+        Scene(com.pova.ui.R.drawable.sample_glass, Modifier.fillMaxWidth().height(130.dp).meltDown(0.30f))
         Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 66.dp, bottom = 18.dp), Arrangement.spacedBy(PovaSpace.medium)) {
             Row(
                 Modifier.fillMaxWidth().toggleable(state.glassOn, role = Role.Switch) { state.glassOn = it; state.persistPrefs() },
@@ -220,4 +220,14 @@ private fun Slide(name: String, value: Float, colours: List<Color>, state: PovaA
                 .background(Color.White).padding(3.dp).clip(CircleShape).background(state.accentColor),
         )
     }
+}
+
+/** A picture that says what the look is like. */
+private val PovaLook.sample get() = when (this) {
+    PovaLook.ARTWORK -> com.pova.ui.R.drawable.sample_artwork
+    PovaLook.MIDNIGHT -> com.pova.ui.R.drawable.sample_midnight
+    PovaLook.AURORA -> com.pova.ui.R.drawable.sample_aurora
+    PovaLook.EMBER -> com.pova.ui.R.drawable.sample_ember
+    PovaLook.FROST -> com.pova.ui.R.drawable.sample_frost
+    PovaLook.CUSTOM -> com.pova.ui.R.drawable.sample_palette
 }

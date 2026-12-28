@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.pova.ui.components.untilSeen
 import com.pova.ui.components.DialogButtons
 import com.pova.ui.components.EmptyMessageCard
 import com.pova.ui.components.GlassDialog
@@ -127,10 +128,14 @@ fun LiveScreen(state: PovaAppState) {
 
 /** Moves "now" on while a page that shows it is open. */
 @Composable
-internal fun KeepTime(live: LiveViewModel) = LaunchedEffect(Unit) {
-    while (true) {
-        live.now = live.time()
-        delay(30_000)
+internal fun KeepTime(live: LiveViewModel) {
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        while (true) {
+            live.now = live.time()
+            delay(30_000)
+            lifecycle.untilSeen()
+        }
     }
 }
 
@@ -144,7 +149,6 @@ internal fun clock(time: Long): String {
 @Composable
 internal fun programmesNow(live: LiveViewModel, channel: LiveChannel): Pair<Programme?, Programme?> {
     val now = live.now
-    @Suppress("ProduceStateDoesNotAssignValue")
     val found by produceState(live.remembered(channel), channel.key, now, live.guideChange) { value = live.upNext(channel) }
     val on = found.firstOrNull { it.start <= now && it.end > now }
     return on to found.firstOrNull { it.start > now }

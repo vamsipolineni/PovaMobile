@@ -199,13 +199,15 @@ class DiscoverViewModel(private val storage: PovaStorage, private val session: A
         val fresh = java.util.concurrent.atomic.AtomicInteger()
         isSorting = true
         try {
-            withContext(Work.heavy) {
+            withContext(Work.heavy + com.pova.ui.data.Online.InBackground) {
                 coroutineScope {
                     val telling = launch { while (true) { kotlinx.coroutines.delay(SORTED_MS); if (fresh.getAndSet(0) > 0) session.kinds.tell() } }
-                    val permits = Semaphore(4)
+                    // Few at a time: a page that somebody opens needs the same add-on.
+                    val permits = Semaphore(2)
+                    val silent = java.util.concurrent.ConcurrentHashMap<String, Int>()
                     coroutineScope {
                         open.forEach { item -> launch { permits.withPermit {
-                            val show = try { withTimeoutOrNull(9_000L) { kindOf(item, token) } } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+                            val show = try { withTimeoutOrNull(9_000L) { kindOf(item, token, silent) } } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
                             session.kinds.learn(item, show)
                             fresh.incrementAndGet()
                         } } }
@@ -219,9 +221,13 @@ class DiscoverViewModel(private val storage: PovaStorage, private val session: A
         }
     }
 
-    private suspend fun kindOf(item: CatalogItem, token: String): Boolean? {
+    /** An add-on that did not answer [MOST_SILENT] times in a row is left alone. Its titles are still told apart by their names. */
+    private suspend fun kindOf(item: CatalogItem, token: String, silent: MutableMap<String, Int>): Boolean? {
         val own = session.installedAddons.filter { it.enabled && it.baseUrl == item.addonBaseUrl && it.supportsResource("meta") }
-        val page = if (own.isEmpty()) null else AddonRepository.fetchMeta(own, item)
+        val page = if (own.isEmpty() || (silent[item.addonBaseUrl] ?: 0) >= MOST_SILENT) null else {
+            var answered = true
+            AddonRepository.fetchMeta(own, item, onSilent = { answered = false }).also { silent[item.addonBaseUrl] = if (answered) 0 else (silent[item.addonBaseUrl] ?: 0) + 1 }
+        }
         page?.tellsShow()?.let { return it }
         val told = page?.item?.let { item.copy(title = it.title, year = it.year.ifBlank { item.year }, imdbKey = it.imdbKey ?: item.imdbKey) } ?: item
         if (told.hasName) CinemetaEnricher.isShowByName(told, token)?.let { return it }
@@ -268,6 +274,7 @@ class DiscoverViewModel(private val storage: PovaStorage, private val session: A
         const val BATCH_MS = 700L
         const val SORTED_MS = 1_500L
         const val MOST_SORTED = 200
+        const val MOST_SILENT = 5
         const val LENGTHS = "film_lengths"
         const val GENRES = "film_genres"
         const val UPCOMING = "upcoming_json"

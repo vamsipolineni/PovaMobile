@@ -15,6 +15,31 @@ internal fun FullMeta.tellsShow(): Boolean? = when {
     else -> null
 }
 
+private val hours = Regex("(\\d+)\\s*h")
+private val minutes = Regex("(\\d+)\\s*(?:m|$)")
+
+/** The same title with the type its page tells, for looking it up: "The Clone Wars" is a film and a show of the same year. */
+internal fun FullMeta.typedItem(): CatalogItem {
+    if (item.type.lowercase() in setOf("movie", "film", "series", "show", "anime")) return item
+    val length = runtime.ifBlank { item.runtime }.lowercase()
+    val long = (hours.find(length)?.groupValues?.get(1)?.toIntOrNull() ?: 0) * 60 + (minutes.find(length)?.groupValues?.get(1)?.toIntOrNull() ?: 0)
+    return when {
+        tellsShow() == true -> item.copy(type = "series")
+        // Nothing with several parts got this far, and a single thing of more than an hour is a film.
+        long >= 65 -> item.copy(type = "movie")
+        else -> item
+    }
+}
+
+/** What is empty here, from what somebody else knows about the same title. Nothing that is there is changed. */
+internal fun CatalogItem.filledFrom(other: CatalogItem): CatalogItem = copy(
+    rating = rating.ifBlank { other.rating }, addonName = if (rating.isBlank() && other.rating.isNotBlank()) other.addonName else addonName,
+    description = description.ifBlank { other.description }, year = year.ifBlank { other.year }, runtime = runtime.ifBlank { other.runtime },
+    status = status.ifBlank { other.status }, certification = certification.ifBlank { other.certification }, language = language.ifBlank { other.language },
+    awards = awards.ifBlank { other.awards },
+    genres = genres.ifEmpty { other.genres }, logoUrl = logoUrl ?: other.logoUrl, imdbKey = imdbKey ?: other.imdbKey,
+)
+
 /**
  * Which titles are shows, for add-ons that call everything "other". Found on the page of a title, and kept, because a film
  * does not turn into a show.
