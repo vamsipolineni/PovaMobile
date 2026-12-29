@@ -222,11 +222,13 @@ class DiscoverViewModel(private val storage: PovaStorage, private val session: A
     }
 
     /** An add-on that did not answer [MOST_SILENT] times in a row is left alone. Its titles are still told apart by their names. */
-    private suspend fun kindOf(item: CatalogItem, token: String, silent: MutableMap<String, Int>): Boolean? {
+    private suspend fun kindOf(item: CatalogItem, token: String, silent: java.util.concurrent.ConcurrentHashMap<String, Int>): Boolean? {
         val own = session.installedAddons.filter { it.enabled && it.baseUrl == item.addonBaseUrl && it.supportsResource("meta") }
         val page = if (own.isEmpty() || (silent[item.addonBaseUrl] ?: 0) >= MOST_SILENT) null else {
             var answered = true
-            AddonRepository.fetchMeta(own, item, onSilent = { answered = false }).also { silent[item.addonBaseUrl] = if (answered) 0 else (silent[item.addonBaseUrl] ?: 0) + 1 }
+            AddonRepository.fetchMeta(own, item, onSilent = { answered = false }).also {
+                silent.compute(item.addonBaseUrl) { _, failures -> if (answered) 0 else (failures ?: 0) + 1 }
+            }
         }
         page?.tellsShow()?.let { return it }
         val told = page?.item?.let { item.copy(title = it.title, year = it.year.ifBlank { item.year }, imdbKey = it.imdbKey ?: item.imdbKey) } ?: item

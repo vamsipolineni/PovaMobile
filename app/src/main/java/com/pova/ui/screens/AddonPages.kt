@@ -585,7 +585,9 @@ private fun rowName(title: String) = title.substringAfter(" · ").ifBlank { titl
 internal fun heroChoiceNames(state: PovaAppState): String {
     val feeds = state.heroTmdbFiltersRaw.split(",").mapNotNull { key -> heroFeeds.firstOrNull { it.key == key }?.name }
     if (feeds.isNotEmpty()) return feeds.joinToString(" · ")
-    return state.catalogRows.firstOrNull { it.key in state.heroSourceRowKeys }?.let { rowName(it.title) } ?: "Chosen for you"
+    return state.heroSourceRowKeys.mapNotNull { key ->
+        state.catalogRows.firstOrNull { it.key == key }?.let { rowName(it.title) }
+    }.joinToString(" · ").ifBlank { "Chosen for you" }
 }
 
 @Composable
@@ -593,7 +595,17 @@ internal fun HeroChoice(state: PovaAppState) {
     val token = state.storage.getString("daily_token", "")
     val country = watchCountry(state)
     val picks = remember { mutableStateListOf<String>().apply { addAll(state.heroTmdbFiltersRaw.split(",").filter { key -> heroFeeds.any { it.key == key } }) } }
-    var rows by remember { mutableStateOf(false) }
+    val rowPicks = remember {
+        mutableStateListOf<String>().apply {
+            if (picks.isEmpty()) addAll(state.heroSourceRowKeys.distinct().take(2))
+        }
+    }
+    var rows by remember { mutableStateOf(rowPicks.isNotEmpty()) }
+    fun toggle(selected: MutableList<String>, key: String) {
+        if (selected.remove(key)) return
+        if (selected.size == 2) selected.removeAt(0)
+        selected.add(key)
+    }
     val done = { state.settingsSubRoute = "layout" }
     fun keep(feeds: String) {
         state.storage.saveString("hero_tmdb_filters", feeds)
@@ -607,31 +619,32 @@ internal fun HeroChoice(state: PovaAppState) {
             Row(horizontalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
                 line.forEach { feed ->
                     FeedTile(feed, feed.key in picks, Modifier.weight(1f)) {
-                        if (feed.key in picks) picks.remove(feed.key) else {
-                            // A third choice takes the place of the first.
-                            if (picks.size == 2) picks.removeAt(0)
-                            picks.add(feed.key)
-                        }
+                        rowPicks.clear()
+                        toggle(picks, feed.key)
                     }
                 }
                 if (line.size == 1) Box(Modifier.weight(1f))
             }
         }
         if (state.catalogRows.isNotEmpty()) {
-            GlassGroup({ GlassRow("Or use one add-on row", "Shows that row in its own order", onClick = { rows = !rows }) })
+            GlassGroup({ GlassRow("Or use up to two add-on rows", "Two rows alternate titles in the order you pick them", onClick = { rows = !rows }) })
             if (rows) GlassGroup(*state.catalogRows.take(20).map { row ->
-                val chosen = state.heroTmdbFiltersRaw.isBlank() && row.key in state.heroSourceRowKeys
+                val chosen = row.key in rowPicks
                 @Composable {
                     GlassRow(rowName(row.title), onClick = {
-                        keep("")
-                        state.setHeroSources(if (chosen) emptyList() else listOf(row.key))
-                        done()
+                        picks.clear()
+                        toggle(rowPicks, row.key)
                     }, end = { if (chosen) Icon(Icons.Rounded.Check, "Chosen", tint = LocalPovaColors.current.accent, modifier = Modifier.size(20.dp)) })
                 }
             }.toTypedArray())
         }
-        MainButton(if (picks.isEmpty()) "Let pova choose" else "Use these · ${picks.size} of 2", Modifier.fillMaxWidth(), icon = null, height = 52.dp) {
-            if (picks.isNotEmpty() && token.isBlank()) state.settingsSubRoute = "extras" else {
+        val count = picks.size + rowPicks.size
+        MainButton(if (count == 0) "Let pova choose" else "Use these · $count of 2", Modifier.fillMaxWidth(), icon = null, height = 52.dp) {
+            if (rowPicks.isNotEmpty()) {
+                keep("")
+                state.setHeroSources(rowPicks.toList())
+                done()
+            } else if (picks.isNotEmpty() && token.isBlank()) state.settingsSubRoute = "extras" else {
                 val wanted = picks.toList()
                 keep(wanted.joinToString(","))
                 if (wanted.isEmpty()) {

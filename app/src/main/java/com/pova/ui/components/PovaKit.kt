@@ -104,17 +104,22 @@ fun ActionRow(actions: List<PageAction>, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun sheen(): State<Float> = if (LocalPovaColors.current.light) remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-else rememberInfiniteTransition(label = "sheen").animateFloat(0f, 1f, infiniteRepeatable(tween(1_300, easing = LinearEasing)), label = "sheen")
+private fun sheen(details: Boolean = false): SkeletonPhase {
+    val phase = if (LocalPovaColors.current.light) remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    else rememberInfiniteTransition(label = "sheen").animateFloat(0f, 1f, infiniteRepeatable(tween(1_300, easing = LinearEasing)), label = "sheen")
+    return remember(phase, details) { SkeletonPhase(phase, if (details) 0.16f else 0.07f) }
+}
+
+private class SkeletonPhase(val progress: State<Float>, val opacity: Float)
 
 /** A quiet placeholder with a passing light. The light is read while drawing, so nothing recomposes. */
 @Composable
-private fun Modifier.skeleton(phase: State<Float>): Modifier = drawBehind {
-    val x = (phase.value * 2.4f - 0.7f) * size.width
-    drawRect(Color.White.copy(alpha = 0.07f))
+private fun Modifier.skeleton(phase: SkeletonPhase): Modifier = drawBehind {
+    val x = (phase.progress.value * 2.4f - 0.7f) * size.width
+    drawRect(Color.White.copy(alpha = phase.opacity))
     drawRect(
         Brush.horizontalGradient(
-            listOf(Color.Transparent, Color.White.copy(alpha = 0.07f), Color.Transparent),
+            listOf(Color.Transparent, Color.White.copy(alpha = phase.opacity), Color.Transparent),
             startX = x - size.width * 0.35f, endX = x + size.width * 0.35f,
         ),
     )
@@ -144,7 +149,7 @@ fun HomeSkeleton(posterWidth: Dp, posterHeight: Dp, showHero: Boolean, full: Boo
 }
 
 @Composable
-private fun PosterRowSkeleton(posterWidth: Dp, posterHeight: Dp, phase: State<Float>) {
+private fun PosterRowSkeleton(posterWidth: Dp, posterHeight: Dp, phase: SkeletonPhase) {
     Column(Modifier.padding(start = PovaSpace.page), verticalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
         Box(Modifier.width(150.dp).height(20.dp).clip(CircleShape).skeleton(phase))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -156,12 +161,12 @@ private fun PosterRowSkeleton(posterWidth: Dp, posterHeight: Dp, phase: State<Fl
 
 /** A bar where a line of text will be. */
 @Composable
-private fun LineSkeleton(phase: State<Float>, modifier: Modifier, height: Dp = 13.dp) = Box(modifier.height(height).clip(CircleShape).skeleton(phase))
+private fun LineSkeleton(phase: SkeletonPhase, modifier: Modifier, height: Dp = 13.dp) = Box(modifier.height(height).clip(CircleShape).skeleton(phase))
 
 /** Year, kind and length of a title while they are on their way. */
 @Composable
 fun FactsSkeleton() {
-    val phase = sheen()
+    val phase = sheen(details = true)
     // As high as the line that follows, so that the buttons below stay where they are.
     Box(Modifier.height(21.dp), Alignment.Center) { LineSkeleton(phase, Modifier.width(190.dp), 16.dp) }
 }
@@ -169,7 +174,7 @@ fun FactsSkeleton() {
 /** The story of a title. */
 @Composable
 fun StorySkeleton() {
-    val phase = sheen()
+    val phase = sheen(details = true)
     val words = com.pova.ui.data.Lang.t("Loading details…")
     Column(Modifier.fillMaxWidth().semantics { contentDescription = words }.padding(vertical = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
         listOf(1f, 0.94f, 0.58f).forEach { LineSkeleton(phase, Modifier.fillMaxWidth(it)) }
@@ -179,7 +184,7 @@ fun StorySkeleton() {
 /** A row of faces, as large as those of the cast. */
 @Composable
 fun CastSkeleton(margin: Dp) {
-    val phase = sheen()
+    val phase = sheen(details = true)
     // The last ones run past the edge, like the real row.
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), enabled = false).padding(start = margin), Arrangement.spacedBy(PovaSpace.medium)) {
         repeat(8) {
@@ -194,7 +199,7 @@ fun CastSkeleton(margin: Dp) {
 /** Seasons and the first episodes. */
 @Composable
 fun EpisodesSkeleton(margin: Dp) {
-    val phase = sheen()
+    val phase = sheen(details = true)
     Column(Modifier.fillMaxWidth().padding(start = margin, end = margin, top = PovaSpace.large), Arrangement.spacedBy(PovaSpace.roomy)) {
         Row(horizontalArrangement = Arrangement.spacedBy(PovaSpace.small)) { repeat(3) { LineSkeleton(phase, Modifier.width(88.dp), 34.dp) } }
         repeat(3) {
@@ -212,7 +217,7 @@ fun EpisodesSkeleton(margin: Dp) {
 /** Rows of the table with details that are still to come. */
 @Composable
 fun DetailRowsSkeleton(rows: Int) {
-    val phase = sheen()
+    val phase = sheen(details = true)
     repeat(rows) { n ->
         Row(Modifier.fillMaxWidth().padding(vertical = 15.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             LineSkeleton(phase, Modifier.width(if (n % 2 == 0) 72.dp else 96.dp))

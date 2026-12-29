@@ -147,7 +147,7 @@ import androidx.compose.foundation.layout.heightIn
 /** Movies and series share the same artwork height, capped on short screens. */
 @Composable
 internal fun pageArtHeight(): Dp =
-    450.dp.coerceAtMost((LocalConfiguration.current.screenHeightDp * 0.78f).dp.coerceAtLeast(260.dp))
+    500.dp.coerceAtMost((LocalConfiguration.current.screenHeightDp * 0.78f).dp.coerceAtLeast(260.dp))
 
 /** A picture that a better one may follow. The one before stays below until the next has faded in, so the page is never empty. */
 @Composable
@@ -285,8 +285,26 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
     }
     val catalogSnapshot = state.catalogRows.toList()
     val country = watchCountry(state)
-    LaunchedEffect(baseItem, country) { if (!state.isKids) state.details.loadExtras(baseItem, country) }
+    // Cast and facts can arrive after the main metadata, even on a cached page.
+    val kids = state.isKids
+    var loadingFacts by remember(baseItem, country, kids) {
+        mutableStateOf(!kids && !baseItem.isLive && state.details.canLoadFacts)
+    }
+    LaunchedEffect(baseItem, country, kids) {
+        if (!kids) try {
+            state.details.loadExtras(baseItem, country) { loadingFacts = false }
+        } finally {
+            loadingFacts = false
+        }
+    }
     val extras = state.details.extras
+    val hero = state.heroItems.firstOrNull {
+        it.id == baseItem.id && it.type == baseItem.type && it.addonBaseUrl == baseItem.addonBaseUrl
+    }
+    val headerGenres = state.catalog.headerGenres(hero, item.genres, baseItem.genres, extras.facts.genres)
+    if (hero != null && headerGenres.isNotEmpty()) {
+        LaunchedEffect(hero, headerGenres) { state.catalog.rememberHeaderGenres(hero, headerGenres) }
+    }
     val related = remember(baseItem) { com.pova.ui.model.Later<List<CatalogItem>>(emptyList()) }
     val sameGenres = state.details.sameGenres
     val relatedItems = related.of(item.title, item.genres, item.description, extras.similar, sameGenres, catalogSnapshot) {
@@ -311,8 +329,9 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
     var expanded by remember { mutableStateOf(false) }
     var isCut by remember { mutableStateOf(false) }
     val length = lengthLabel((meta?.runtime?.ifBlank { item.runtime } ?: item.runtime).ifBlank { extras.facts.runtime })
-    // Every part of the page that is still empty shows its shape while this is true.
     val isLoading = state.isLoadingDetails || state.details.isAskingAgain
+    val loadingSummary = isLoading || state.details.loadingSummary
+    val description = item.description.ifBlank { baseItem.description }
 
     // Where this title was left, also when it was opened from a row that does not know.
     val left = state.library.continueWatching.firstOrNull { it.id == item.id && it.type == item.type } ?: item
@@ -424,14 +443,24 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
                     }
                         topTenPlace(state, item)?.let { TopTenPlace(it) }
                         val seasonCount = seasons.count { it > 0 }
-                        val facts = listOf(
-                            if (seasonCount > 1) "$seasonCount seasons" else item.year.take(if (item.isSeries) 9 else 4), item.genres.firstOrNull().orEmpty(),
+                        fun headerFacts(genres: List<String>) = listOf(
+                            if (seasonCount > 1) "$seasonCount seasons" else item.year.ifBlank { baseItem.year }.take(if (item.isSeries) 9 else 4),
+                            genres.joinToString(" · "),
                             length.takeIf { episodes.isEmpty() }.orEmpty(),
                         ).filter { it.isNotBlank() && !it.equals("null", true) && it != "N/A" }.joinToString(" · ")
-                        if (facts.isEmpty() && item.score() == null && isLoading) FactsSkeleton()
+                        val facts = headerFacts(headerGenres)
+                        if (facts.isEmpty() && (loadingSummary || loadingFacts)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FactsSkeleton()
+                                if (mdbRatings?.imdb == null || !state.mdblistImdbEnabled) {
+                                    item.score()?.let { FactLine("", it, size = PovaTextSize.body) }
+                                }
+                            }
+                        }
                         else FactLine(
                             facts, item.score().takeIf { mdbRatings?.imdb == null || !state.mdblistImdbEnabled },
                             Modifier.fillMaxWidth(), PovaTextSize.body, centred = true,
+                            compactFacts = if (headerGenres.size == 2) headerFacts(headerGenres.take(1)) else null,
                         )
                         val frames = if (item.isLive) emptyList() else highlights(item, extras.facts, item.isShow || episodes.isNotEmpty())
                         if (frames.isNotEmpty()) HighlightFrames(frames)
@@ -478,9 +507,9 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
                                 )
                             },
                         )
-                        if (item.description.isNotBlank()) {
+                        if (description.isNotBlank()) {
                             NameText(
-                                item.description, color = Color.White.copy(alpha = 0.80f), fontSize = PovaTextSize.body, lineHeight = 21.sp,
+                                description, color = Color.White.copy(alpha = 0.80f), fontSize = PovaTextSize.body, lineHeight = 21.sp,
                                 maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                 onTextLayout = { if (!expanded) isCut = it.hasVisualOverflow },
                                 modifier = Modifier.clickable(enabled = isCut, onClickLabel = if (expanded) "Less" else "More") { expanded = !expanded },
@@ -489,7 +518,7 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
                                 if (expanded) "Less" else "More", color = Color.White, fontSize = PovaTextSize.body, fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.clip(PovaShape.small).clickable { expanded = !expanded }.padding(horizontal = PovaSpace.medium, vertical = PovaSpace.hair),
                             )
-                        } else if (isLoading) StorySkeleton()
+                        } else if (loadingSummary) StorySkeleton()
                     }
                 }
             }
@@ -539,7 +568,7 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
                 }
             }
 
-            else if (isLoading && !item.isLive) item {
+            else if ((isLoading || loadingFacts) && !item.isLive) item {
                 Spacer(Modifier.height(PovaSpace.large))
                 SerifTitle("Cast", Modifier.padding(horizontal = margin))
                 Spacer(Modifier.height(PovaSpace.snug))
@@ -588,7 +617,7 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
             // Movie / Series Details Table with clean hairline dividers
             val detailRows = detailRows(item, meta, extras.facts, length, seasons.count { it > 0 }, episodes.count { it.season > 0 })
             // What is known stands there at once; the rest of the table shows that it is on its way.
-            val rowsToCome = if (isLoading && !item.isLive) (6 - detailRows.size).coerceAtLeast(1) else 0
+            val rowsToCome = if ((loadingSummary || loadingFacts) && !item.isLive) (6 - detailRows.size).coerceAtLeast(0) else 0
             if (detailRows.isNotEmpty() || rowsToCome > 0) {
                 item {
                     Spacer(Modifier.height(PovaSpace.page))

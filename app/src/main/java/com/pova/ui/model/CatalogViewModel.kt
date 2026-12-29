@@ -51,6 +51,33 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
     var addonError by mutableStateOf<String?>(null)
     val catalogRows = mutableStateListOf<CatalogRow>()
     val heroItems = mutableStateListOf<CatalogItem>()
+
+    // Only the two header labels are shared. Leave the provider metadata intact.
+    private val learnedGenres = androidx.compose.runtime.mutableStateMapOf<String, List<String>>()
+
+    internal fun headerGenres(hero: CatalogItem?, vararg sources: List<String>): List<String> {
+        val pair = ArrayList<String>(2)
+        fun append(labels: List<String>) {
+            for (raw in labels) {
+                if (pair.size == 2) return
+                val label = raw.trim()
+                if (label.isNotEmpty() && !label.equals("null", true) && !label.equals("N/A", true)
+                    && pair.none { it.equals(label, true) }) pair.add(label)
+            }
+        }
+        if (hero != null) {
+            append(hero.genres)
+            if (pair.size < 2) append(learnedGenres[logoKey(hero)].orEmpty())
+        }
+        for (source in sources) append(source)
+        return pair
+    }
+
+    internal fun rememberHeaderGenres(hero: CatalogItem, genres: List<String>) {
+        if (genres.size <= headerGenres(hero).size) return
+        if (learnedGenres.size >= 64) learnedGenres.remove(learnedGenres.keys.first())
+        learnedGenres[logoKey(hero)] = genres
+    }
     var heroIndex by mutableIntStateOf(0)
     val hasEnabledAddons: Boolean get() = installedAddons.any { it.enabled }
 

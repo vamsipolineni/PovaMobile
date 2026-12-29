@@ -34,6 +34,8 @@ class DetailsViewModel(private val storage: PovaStorage, private val settings: S
     var selectedDetails by mutableStateOf<CatalogItem?>(null)
     var detailsMeta by mutableStateOf<FullMeta?>(null)
     var isLoadingDetails by mutableStateOf(false)
+    var loadingSummary by mutableStateOf(false)
+        private set
     /** The add-on said nothing about the open title yet, and is asked again. */
     var isAskingAgain by mutableStateOf(false)
         private set
@@ -96,7 +98,10 @@ class DetailsViewModel(private val storage: PovaStorage, private val settings: S
         androidx.compose.runtime.snapshotFlow { detailsMeta.takeIf { !isLoadingDetails && !isAskingAgain } }.first { it != null }
     }
 
-    suspend fun loadExtras(item: CatalogItem, country: String) {
+    val canLoadFacts get() = !isOffline && usesTmdb &&
+        (settings.tmdbSimilarEnabled || settings.tmdbCollectionsEnabled || settings.tmdbProvidersEnabled)
+
+    suspend fun loadExtras(item: CatalogItem, country: String, onFactsReady: () -> Unit = {}) {
         if (isOffline) return
         suspend fun ask(about: CatalogItem) = tmdb().extras(about, settings.tmdbSimilarEnabled, settings.tmdbCollectionsEnabled, country.takeIf { settings.tmdbProvidersEnabled })
         var found = ask(item)
@@ -107,6 +112,7 @@ class DetailsViewModel(private val storage: PovaStorage, private val settings: S
         }
         standsStill()
         if (selectedDetails == item) extras = found
+        onFactsReady()
         if (found.similar.isNotEmpty()) return
         val alike = wholePage(item)?.let { CinemetaEnricher.sameGenres(it) }.orEmpty()
         standsStill()
@@ -152,6 +158,7 @@ class DetailsViewModel(private val storage: PovaStorage, private val settings: S
         selectedDetails = item
         detailsMeta = knownMeta(item)
         isLoadingDetails = detailsMeta == null
+        loadingSummary = false
         isAskingAgain = false
     }
 
@@ -178,6 +185,7 @@ class DetailsViewModel(private val storage: PovaStorage, private val settings: S
                 val looking = if (usesArt) launch { loadArt(item, opened, context) } else { art = TitleArt(); null }
                 // Fast parallel Cinemeta header metadata so year/runtime/status/rating/genres appear immediately
                 if (!isOffline) {
+                    loadingSummary = !opened.isLive
                     launch {
                         val activeTmdbToken = if (tmdbMasterEnabled) storage.getString("daily_token", "") else ""
                         val activeMdbKey = if (mdblistMasterEnabled) mdblistApiKey else ""
@@ -196,6 +204,7 @@ class DetailsViewModel(private val storage: PovaStorage, private val settings: S
                             if (metaResolved) { late = quick; detailsMeta = detailsMeta?.let { it.copy(item = it.item.filledFrom(quick)) } }
                             else detailsMeta = FullMeta(item = quick, cast = emptyList(), episodes = emptyList())
                         }
+                        if (selectedDetails == opened) loadingSummary = false
                     }
                 }
                 // What the lists and the quick look knew stays where the add-on says nothing.
@@ -236,7 +245,7 @@ class DetailsViewModel(private val storage: PovaStorage, private val settings: S
                     kotlinx.coroutines.withTimeoutOrNull(patience + 1_000L) {
                         AddonRepository.fetchMeta(installedAddons, item, first = { own ->
                             // The page does not wait for the other add-ons.
-                            standsStill()
+                        standsStill()
                             if (selectedDetails == opened) { metaResolved = true; detailsMeta = joined(own) }
                         }, patience = patience, onSilent = { silent = true })
                     }
@@ -336,7 +345,7 @@ class DetailsViewModel(private val storage: PovaStorage, private val settings: S
             if (selectedDetails == opened) isLookingForArt = false
             detailsMeta?.takeIf { selectedDetails == opened && !isOffline && it.saysSomething() }?.let { known.put(keyOf(opened), Known(it, android.os.SystemClock.elapsedRealtime(), asked)) }
         } finally {
-            if (selectedDetails == opened) { isLoadingDetails = false; isAskingAgain = false; isLookingForArt = false }
+            if (selectedDetails == opened) { isLoadingDetails = false; loadingSummary = false; isAskingAgain = false; isLookingForArt = false }
         }
     }
 

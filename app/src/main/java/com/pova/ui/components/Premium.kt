@@ -137,9 +137,9 @@ fun lengthLabel(runtime: String): String {
     }
 }
 
-/** Year, first kind and length, as far as they are known. */
-fun CatalogItem.facts(length: Boolean = true): String =
-    listOfNotNull(year.take(4), genres.firstOrNull(), if (length) lengthLabel(runtime) else null)
+/** Year, genre labels and length, as far as they are known. */
+fun CatalogItem.facts(length: Boolean = true, genreLabel: String? = genres.firstOrNull()): String =
+    listOfNotNull(year.take(4), genreLabel, if (length) lengthLabel(runtime) else null)
         .map { it.trim() }.filter { it.isNotEmpty() && !it.equals("null", true) && it != "N/A" }.joinToString(" · ")
 
 fun CatalogItem.score(): String? = rating.trim().toFloatOrNull()?.takeIf { it > 0f && it <= 10f }?.let { "★ $rating" }
@@ -255,9 +255,16 @@ fun TitleLogo(
 
 /** One quiet line of facts, with the rating in gold at its end. */
 @Composable
-fun FactLine(facts: String, score: String?, modifier: Modifier = Modifier, size: TextUnit = PovaTextSize.small, centred: Boolean = false) {
+fun FactLine(facts: String, score: String?, modifier: Modifier = Modifier, size: TextUnit = PovaTextSize.small, centred: Boolean = false, compactFacts: String? = null) {
     Row(modifier, if (centred) Arrangement.Center else Arrangement.Start, Alignment.CenterVertically) {
-        if (facts.isNotEmpty()) Text(facts, Modifier.weight(1f, fill = false), color = Color.White.copy(alpha = 0.78f), fontSize = size, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (facts.isNotEmpty() && compactFacts == null) Text(facts, Modifier.weight(1f, fill = false), color = Color.White.copy(alpha = 0.78f), fontSize = size, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        else if (facts.isNotEmpty() && compactFacts != null) {
+            val width = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+            var compact by remember(facts, score, size, width, LocalDensity.current.fontScale) { mutableStateOf(false) }
+            Text(if (compact) compactFacts else facts, Modifier.weight(1f, fill = false),
+                color = Color.White.copy(alpha = 0.78f), fontSize = size, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                onTextLayout = { if (!compact && it.hasVisualOverflow) compact = true })
+        }
         if (score != null) Text(if (facts.isEmpty()) score else " · $score", color = RatingGold, fontSize = size, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }

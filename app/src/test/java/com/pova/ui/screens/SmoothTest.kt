@@ -174,11 +174,11 @@ class SmoothTest {
     }
 
     /** What one new card costs. How far a swipe goes on by itself differs from run to run, so what a whole swipe costs says little about a grid. */
-    private fun perCard(name: String, move: (round: Int, frame: Int) -> Unit) {
+    private fun perCard(name: String, visible: (() -> Set<String>)? = null, move: (round: Int, frame: Int) -> Unit) {
         val names = Regex("Number (\\d+)")
         fun cards(node: androidx.compose.ui.semantics.SemanticsNode): Set<String> =
             node.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription) { null }.orEmpty().mapNotNull { names.find(it)?.value }.toSet() + node.children.flatMap(::cards)
-        fun here() = cards(rule.onAllNodes(androidx.compose.ui.test.isRoot(), useUnmergedTree = true)[0].fetchSemanticsNode())
+        fun here() = visible?.invoke() ?: cards(rule.onAllNodes(androidx.compose.ui.test.isRoot(), useUnmergedTree = true)[0].fetchSemanticsNode())
         var before = here()
         var time = 0.0; var made = 0.0; var count = 0
         repeat(16) { round -> repeat(40) { frame ->
@@ -197,6 +197,21 @@ class SmoothTest {
     }
     @Test fun cardSearch() {
         show({ it.isOffline = false; it.catalog.catalogRows.add(CatalogRow("a:movie:0", "Test · Row", films(1, 400))) }) { SearchScreen(it) }
-        perCard("Search") { round, frame -> finger(frame, { 390f }, { if (round % 4 < 2) 1500f - 700f * it else 800f + 700f * it }) }
+        val grid = state.searchGridState
+        fun visibleMovies(): Set<String> {
+            val layout = grid.layoutInfo
+            return layout.visibleItemsInfo.filter {
+                it.offset.y < layout.viewportEndOffset && it.offset.y + it.size.height > layout.viewportStartOffset
+            }.mapNotNull { it.key as? String }.filter { it.startsWith("movie:tt") }.toSet()
+        }
+        // Search sorts results asynchronously while the test clock is paused.
+        rule.waitUntil(timeoutMillis = 10_000) {
+            frames(1)
+            grid.canScrollForward && visibleMovies().isNotEmpty()
+        }
+        // Move the same distance each time, independent of fling velocity.
+        perCard("Search", ::visibleMovies) { round, frame ->
+            if (frame < 20) grid.dispatchRawDelta(if (round % 4 < 2) 35f else -35f)
+        }
     }
 }

@@ -432,7 +432,11 @@ private fun HeroWords(state: PovaAppState, item: CatalogItem, accent: Color, siz
     val place = topTenPlace(state, item)
     if (place != null) TopTenPlace(place)
     // A low card has no room for both once it also shows how much is left.
-    if (place == null || started == null || centred) FactLine(item.facts(), rating?.let { "★ $it" }.takeIf { state.showHeroRating }, size = 13.sp, centred = centred)
+    if (place == null || started == null || centred) {
+        val genres = state.catalog.headerGenres(item)
+        FactLine(item.facts(genreLabel = genres.joinToString(" · ")), rating?.let { "★ $it" }.takeIf { state.showHeroRating },
+            size = 13.sp, centred = centred, compactFacts = if (genres.size == 2) item.facts(genreLabel = genres.first()) else null)
+    }
     if (started != null) {
         val end = System.currentTimeMillis() + (started.durationMs - started.positionMs).coerceAtLeast(0L)
         Text(started.timeLeftLabel + " · Ends " + DateFormat.getTimeFormat(LocalContext.current).format(Date(end)), color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
