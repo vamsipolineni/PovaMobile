@@ -347,7 +347,7 @@ private fun PovaRoot(state: PovaAppState) {
             state.homeListState,
         )
         com.pova.ui.components.PosterFlightLayer(
-            state.posterFlight, state.selectedDetails?.let { it.type + ":" + it.id }, com.pova.ui.screens.pageArtHeight(state.selectedDetails?.isSeries == true),
+            state.posterFlight, state.selectedDetails?.let { it.type + ":" + it.id }, com.pova.ui.screens.pageArtHeight(),
         )
 
         // True floating liquid dock overlaying bottom content (adaptive hide/show on scroll)

@@ -347,7 +347,11 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
             try {
                 val path=prepareOrbitCaption(context,input)
                 val external=MediaItem.SubtitleConfiguration.Builder(android.net.Uri.fromFile(path))
-                    .setMimeType(if(path.extension=="vtt") "text/vtt" else "application/x-subrip")
+                    .setMimeType(when (path.extension) {
+                        "ass" -> androidx.media3.common.MimeTypes.TEXT_SSA
+                        "vtt" -> "text/vtt"
+                        else -> "application/x-subrip"
+                    })
                     .setSelectionFlags(C.SELECTION_FLAG_DEFAULT).setLanguage("und").setLabel("Imported").build()
                 val item=exoPlayer.currentMediaItem?.buildUpon()?.setSubtitleConfigurations(listOf(external))?.build() ?: return@launch
                 exoPlayer.trackSelectionParameters=exoPlayer.trackSelectionParameters.buildUpon()
@@ -358,7 +362,7 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
                 captionInput=input
                 pickedSubtitle=found
             } catch(e:kotlinx.coroutines.CancellationException){throw e}
-            catch(e:Exception){captionError="Could not load subtitles. Use UTF-8 VTT or SRT."}
+            catch(e:Exception){captionError="Could not load subtitles. Use UTF-8 ASS, VTT or SRT."}
         }
     }
     val picker=androidx.activity.compose.rememberLauncherForActivityResult(

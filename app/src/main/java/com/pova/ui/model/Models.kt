@@ -8,7 +8,7 @@ enum class HeroStyle(val label: String) {
     TOP_DECK("Top Deck"),
     FULL("Full screen");
 
-    companion object { val DEFAULT = TOP_DECK }
+    companion object { val DEFAULT = FULL }
 }
 
 /** How the Daily Top 10 looks. */

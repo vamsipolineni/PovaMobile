@@ -260,11 +260,11 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w800dp-h1280dp-xhdpi") fun fullTablet() = screen("hero_full_tablet", { fill(it, HeroStyle.FULL) }) { HomeScreen(it) }
     @Test fun fullWaits() = screen("home_loading_full", { fill(it, HeroStyle.FULL); it.catalog.heroItems.clear(); it.catalog.isLoadingHome = true }) { HomeScreen(it) }
     /** Whoever had one of the two styles that are gone gets the new one; Top Deck stays. */
-    @Test fun topDeckIsTheDefault() {
+    @Test fun fullScreenIsTheDefault() {
         val storage = storage()
         fun style() = com.pova.ui.model.SettingsViewModel(storage, com.pova.ui.model.AppSession(storage)).heroStyle
-        assertEquals("a new install", HeroStyle.TOP_DECK, style())
-        for ((was, now) in listOf("WIDE" to HeroStyle.TOP_DECK, "THREE" to HeroStyle.TOP_DECK, "FULL" to HeroStyle.FULL, "TOP_DECK" to HeroStyle.TOP_DECK)) {
+        assertEquals("a new install", HeroStyle.FULL, style())
+        for ((was, now) in listOf("WIDE" to HeroStyle.FULL, "THREE" to HeroStyle.FULL, "FULL" to HeroStyle.FULL, "TOP_DECK" to HeroStyle.TOP_DECK)) {
             storage.saveString("hero_style", was)
             assertEquals(was, now, style())
         }

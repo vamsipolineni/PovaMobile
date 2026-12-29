@@ -144,10 +144,10 @@ import com.pova.ui.components.*
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.heightIn
 
-/** How much of the page the picture takes. A series leaves room for its episodes. */
+/** Movies and series share the same artwork height, capped on short screens. */
 @Composable
-internal fun pageArtHeight(series: Boolean): Dp =
-    (if (series) 400.dp else 500.dp).coerceAtMost((LocalConfiguration.current.screenHeightDp * 0.78f).dp.coerceAtLeast(260.dp))
+internal fun pageArtHeight(): Dp =
+    450.dp.coerceAtMost((LocalConfiguration.current.screenHeightDp * 0.78f).dp.coerceAtLeast(260.dp))
 
 /** A picture that a better one may follow. The one before stays below until the next has faded in, so the page is never empty. */
 @Composable
@@ -372,7 +372,7 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
     ) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 48.dp)) {
             item {
-                val artHeight = pageArtHeight(baseItem.isSeries)
+                val artHeight = pageArtHeight()
                 Box(Modifier.fillMaxWidth()) {
                     Box(Modifier.fillMaxWidth().height(artHeight).clipToBounds()) {
                         val upright = !isWide
