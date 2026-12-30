@@ -5,8 +5,8 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -68,19 +68,15 @@ object PovaTextSize {
 object PovaMotion {
     val ease = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
-    private fun depth(enterMs: Int, exitMs: Int, from: Float, to: Float): ContentTransform =
-        (fadeIn(tween(enterMs, easing = ease)) + scaleIn(tween(enterMs + 20, easing = ease), initialScale = from)) togetherWith
-            (fadeOut(tween(exitMs, easing = ease)) + scaleOut(tween(exitMs + 50, easing = ease), targetScale = to))
+    private fun drill(direction: Int): ContentTransform =
+        (fadeIn(tween(200)) + slideInHorizontally(tween(200, easing = ease)) { direction * it / 12 }) togetherWith
+            (fadeOut(tween(200)) + slideOutHorizontally(tween(200, easing = ease)) { -direction * it / 12 })
 
-    /** With light effects pages only fade, and quickly. */
     fun plain(): ContentTransform = fadeIn(tween(130)) togetherWith fadeOut(tween(90))
-
-    fun open() = depth(300, 200, from = 0.93f, to = 1.06f)
-    fun close() = depth(280, 200, from = 1.06f, to = 0.93f)
-    /** For a page that grows out of its poster: the page itself only fades. */
-    fun behindPoster(): ContentTransform = fadeIn(tween(260, delayMillis = 60)) togetherWith fadeOut(tween(200))
-
-    fun switchTab() = depth(260, 180, from = 0.95f, to = 1.04f)
+    fun open() = drill(1)
+    fun close() = drill(-1)
+    fun behindPoster(): ContentTransform = fadeIn(tween(200, delayMillis = 60)) togetherWith fadeOut(tween(200))
+    fun switchTab(): ContentTransform = fadeIn(tween(90, delayMillis = 60)) togetherWith fadeOut(tween(60))
 }
 
 /** Tablets and phones on their side. */

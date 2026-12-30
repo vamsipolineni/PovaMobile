@@ -1217,6 +1217,73 @@ class ScreenshotTest {
         assertEquals("tmdb", settingsParent("tmdbFilters"))
     }
 
+    @Test fun startupCheckOnlyOnceAfterReconnect() {
+        val phone = storage()
+        val session = com.pova.ui.model.AppSession(phone)
+        val settings = com.pova.ui.model.SettingsViewModel(phone, session)
+        var calls = 0
+        val updates = com.pova.ui.model.UpdatesViewModel(settings, session) { _, _ -> calls++; null }
+        runBlocking {
+            session.isOffline = true
+            updates.onLaunchNetwork(true, "1.0.6")
+            assertEquals(0, calls)
+            session.isOffline = false
+            updates.onLaunchNetwork(false, "1.0.6")
+            updates.onLaunchNetwork(true, "1.0.6")
+            updates.onLaunchNetwork(false, "1.0.6")
+            assertEquals(1, calls)
+            assertEquals(null, session.toastMessage)
+            updates.checkForUpdates("1.0.6", manual = true)
+            assertEquals(2, calls)
+        }
+    }
+
+    @Test fun updatePrompt106() = screen("update106", {
+        it.availableUpdate = com.pova.ui.data.ReleaseInfo("v1.0.7", "Test", "", "https://example.test/release.apk", "release.apk")
+    }) { state ->
+        SettingsScreen(state)
+        com.pova.ui.UpdatePrompt(state)
+    }
+
+    @Test fun omdbPage() = settingsPage("omdb", "omdb")
+
+    @Test fun omdbKeyIsNotInBackup() {
+        val phone = storage()
+        phone.saveString("omdb_api_key", "private-omdb-secret")
+        val export = runBlocking { phone.exportBackupJson() }
+        assertFalse(export.contains("private-omdb-secret"))
+        assertFalse(export.contains("omdb_api_key"))
+    }
+
+    @Test @Config(qualifiers = "w806dp-h390dp-land-xhdpi")
+    fun playerAdvisory106() = screen("advisory106") {
+        drawnPlayer(false) {
+            filmPlayer()
+            com.pova.ui.player.ContentAdvisory(com.pova.ui.player.advisoryLines("TV-MA", listOf("Crime", "Drama", "Thriller"), false),
+                Modifier.align(androidx.compose.ui.Alignment.TopStart).padding(start = 24.dp, top = 76.dp))
+        }
+    }
+
+    @Test @Config(qualifiers = "w806dp-h390dp-land-xhdpi")
+    fun seekPreview106() = screen("seek106") {
+        drawnPlayer(true) {
+            com.pova.ui.player.SeekPreview(com.pova.ui.player.seekLabel(300_000, 332_000), Modifier.align(androidx.compose.ui.Alignment.Center))
+        }
+    }
+
+    @Test @Config(qualifiers = "w390dp-h1050dp-xhdpi")
+    fun failedSource106() = screen("failed_source106", {
+        it.streamResults.addAll(sources.take(4))
+        it.playback.failedSources.record(sources.first().url, androidx.media3.common.PlaybackException("Timeout", null, androidx.media3.common.PlaybackException.ERROR_CODE_TIMEOUT))
+    }, act = {
+        see("Timed out")
+        rule.onNodeWithText("Ready now").assertDoesNotExist()
+    }) {
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 40.dp)) {
+            SourceList(it, LocalPovaColors.current.accent, false, Modifier.weight(1f)) {}
+        }
+    }
+
     @Test fun premiumExtras() = settingsPage("extras", "tmdb")
     @Test fun extrasRatings() = settingsPage("extras_ratings", "mdblist")
     @Test @Config(qualifiers = "w390dp-h1100dp-xhdpi") fun extrasWithAKey() = settingsPage("extras_key", "tmdb") { it.watchCountry = "IN"; it.storage.saveString("daily_token", "key") }

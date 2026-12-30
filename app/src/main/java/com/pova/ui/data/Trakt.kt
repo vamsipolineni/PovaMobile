@@ -265,8 +265,8 @@ internal fun traktItem(row: JSONObject): CatalogItem? {
     val genres = about.optJSONArray("genres")
     return CatalogItem(
         id = id, type = if (isFilm) "movie" else "series", title = about.optString("title").ifBlank { return null },
-        posterUrl = "https://images.metahub.space/poster/medium/$id/img", backgroundUrl = "https://images.metahub.space/background/medium/$id/img",
-        logoUrl = "https://images.metahub.space/logo/medium/$id/img", description = about.optString("overview"),
+        posterUrl = "https://images.metahub.space/poster/large/$id/img", backgroundUrl = "https://images.metahub.space/background/large/$id/img",
+        logoUrl = "https://images.metahub.space/logo/large/$id/img", description = about.optString("overview"),
         year = about.optInt("year").takeIf { it > 0 }?.toString().orEmpty(),
         rating = about.optDouble("rating", 0.0).takeIf { it > 0 }?.let { String.format(Locale.US, "%.1f", it) }.orEmpty(),
         genres = List(genres?.length() ?: 0) { genres!!.optString(it).replace('-', ' ').replaceFirstChar(Char::uppercase) },

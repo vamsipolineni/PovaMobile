@@ -152,14 +152,15 @@ internal fun SourceList(
         (quality == null || row.facts.quality == quality) && (addon == null || s.addonName == addon) &&
             "${s.name} ${s.title} ${s.addonName}".contains(query.trim(), ignoreCase = true)
     }
-    val best = shown.firstOrNull().takeIf { !inPlayer && (!rules.enabled || order == SourceOrder.QUALITY) }
-    val rest = shown.drop(if (best == null) 0 else 1).let { rows ->
+    val failures = state.playback.failedSources
+    val best = shown.firstOrNull { failures[it.source.url] == null }.takeIf { !inPlayer && (!rules.enabled || order == SourceOrder.QUALITY) }
+    val rest = shown.filterNot { it === best }.let { rows ->
         when (order) {
             SourceOrder.QUALITY -> if (inPlayer || rules.enabled) rows else rows.sortedBy { it.facts.quality }
             SourceOrder.LARGEST -> rows.sortedByDescending { it.facts.sizeMb }
             SourceOrder.SEEDS -> rows.sortedByDescending { it.facts.seeds }
         }
-    }
+    }.sortedBy { failures[it.source.url] != null }
     val playing = if (inPlayer) state.activePlayer?.stream?.url else null
 
     LazyColumn(modifier, contentPadding = PaddingValues(top = PovaSpace.medium, bottom = PovaSpace.page)) {
@@ -241,7 +242,9 @@ private fun TopPick(row: Listed, state: PovaAppState, onQueued: (() -> Unit)?, c
                 if (quality != null) facts.size?.let { SerifName(it, Modifier.alignByBaseline(), size = 19.sp) }
             }
             FactText(listOf(row.source.addonName, sharing(facts)).filter { it.isNotBlank() }.joinToString(" · "), 1)
-            FactBadges(facts, Modifier.padding(top = PovaSpace.hair))
+            val failure = state.playback.failedSources[row.source.url]
+            failure?.let { FactBadge(it, Color.White.copy(alpha = 0.60f)) }
+            FactBadges(facts, Modifier.padding(top = PovaSpace.hair), ready = facts.cached && failure == null)
             if (open) FactText(fileName(row.source), 12)
             Row(Modifier.fillMaxWidth().padding(top = PovaSpace.small), Arrangement.spacedBy(PovaSpace.small), Alignment.CenterVertically) {
                 MainButton("Play", Modifier.weight(1f)) { choose(row.source) }
@@ -254,13 +257,13 @@ private fun TopPick(row: Listed, state: PovaAppState, onQueued: (() -> Unit)?, c
 /** Gold is the picture, blue the sound, purple the language, green what is ready now. A streaming service has a colour of its own. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun FactBadges(facts: SourceFacts, modifier: Modifier) {
-    if (facts.badges.isEmpty() && !facts.cached) return
+private fun FactBadges(facts: SourceFacts, modifier: Modifier, ready: Boolean) {
+    if (facts.badges.isEmpty() && !ready) return
     androidx.compose.foundation.layout.FlowRow(
         modifier, horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         val c = LocalPovaColors.current
-        if (facts.cached) FactBadge("Ready now", c.accent, filled = true)
+        if (ready) FactBadge("Ready now", c.accent, filled = true)
         facts.badges.forEach { (kind, name) ->
             FactBadge(
                 name,
@@ -315,7 +318,9 @@ private fun SourceRow(
                 facts.size ?: "Direct link", color = Color.White, fontSize = PovaTextSize.strong, fontWeight = FontWeight.SemiBold, maxLines = 1,
             )
             FactText(listOf(row.source.addonName, sharing(facts)).filter { it.isNotBlank() }.joinToString(" · "), 1)
-            FactBadges(facts, Modifier.padding(top = PovaSpace.hair))
+            val failure = state.playback.failedSources[row.source.url]
+            failure?.let { FactBadge(it, Color.White.copy(alpha = 0.60f)) }
+            FactBadges(facts, Modifier.padding(top = PovaSpace.hair), ready = facts.cached && failure == null)
             if (open) FactText(fileName(row.source), 12)
         }
         if (!inPlayer) DownloadButton(row.source, state, 38, onQueued)

@@ -129,7 +129,7 @@ internal fun settingsParent(route: String?): String? = when {
     route == "hero" -> "layout"
     siteOf(route) != null -> "sync"
     route == "top10" || route == "services" || route == "tmdbFilters" -> "tmdb"
-    route == "tmdb" || route == "mdblist" || route == "opensubtitles" || route == "live" || route?.startsWith("addon:") == true -> "discovery"
+    route == "tmdb" || route == "mdblist" || route == "opensubtitles" || route == "omdb" || route == "live" || route?.startsWith("addon:") == true -> "discovery"
     route?.startsWith("licence:") == true -> "licences"
     else -> null
 }
@@ -137,9 +137,21 @@ internal fun settingsParent(route: String?): String? = when {
 private fun depth(route: String?): Int = if (route == null) 0 else 1 + depth(settingsParent(route))
 
 @Composable
-fun SettingsScreen(state: PovaAppState) = AnimatedContent(
-    state.settingsSubRoute, transitionSpec = { if (depth(targetState) > depth(initialState)) PovaMotion.open() else PovaMotion.close() }, label = "settings page",
-) { route -> if (route == null) SettingsHome(state) else SettingsPage(route, state) }
+fun SettingsScreen(state: PovaAppState) {
+    val pages = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    val light = LocalPovaColors.current.light
+    AnimatedContent(state.settingsSubRoute, transitionSpec = {
+        when {
+            light -> PovaMotion.plain()
+            depth(targetState) > depth(initialState) -> PovaMotion.open()
+            else -> PovaMotion.close()
+        }
+    }, label = "settings page") { route ->
+        pages.SaveableStateProvider(route ?: "settings_home") {
+            if (route == null) SettingsHome(state) else SettingsPage(route, state)
+        }
+    }
+}
 
 // ---- Pieces shared by the settings pages
 
@@ -223,7 +235,7 @@ private fun SettingsHome(state: PovaAppState) {
             GlassGroup(
                 { GlassRow("Profiles", if (state.pin.isSet) "Manage profiles and PIN" else "Manage profiles", Icons.Rounded.Group, open("profiles")) },
                 { GlassRow("Your year", "A card to share", Icons.Rounded.Celebration, open("year")) },
-                { GlassRow("Your profile", "Saved and watched", Icons.Rounded.Person, open("account")) },
+                { GlassRow("Library & stats", "Saved and watched", Icons.Rounded.Person, open("account")) },
                 if (state.account.isReady) ({ GlassRow("Account", state.account.email ?: "Not logged in", Icons.Rounded.CloudQueue, open("login")) }) else null,
                 { GlassRow("Keep in sync", state.sync.links.filter { it.isLinked }.joinToString { it.site.label }.ifEmpty { "Trakt, SIMKL and AniList" }, Icons.Rounded.Sync, open("sync")) },
             )
@@ -393,12 +405,13 @@ private fun SettingsPage(route: String, state: PovaAppState) {
                         "tmdb" -> "TMDB"
                         "mdblist" -> "MDBList"
                         "opensubtitles" -> "OpenSubtitles"
+                        "omdb" -> "OMDb"
                         "top10" -> "Daily Top 10"
                         "services" -> "Streaming services"
                         "tmdbFilters" -> "Content filters"
                         "live" -> "Add a playlist"
                         "subtitles" -> "Subtitles"
-                        "account" -> "Your profile"
+                        "account" -> "Library & stats"
                         "year" -> "Your year"
                         "sync" -> "Keep in sync"
                         "trakt" -> "Trakt"
@@ -423,7 +436,7 @@ private fun SettingsPage(route: String, state: PovaAppState) {
             route == "sorting" -> item { SortingPage(state) }
             route == "health" -> item { HealthPage(state) }
             route == "live" -> playlistsPage(state)
-            route == "tmdb" || route == "mdblist" || route == "opensubtitles" -> item { Extras(state, route) }
+            route == "tmdb" || route == "mdblist" || route == "opensubtitles" || route == "omdb" -> item { Extras(state, route) }
             route == "top10" -> item { TopTenPage(state) }
             route == "services" -> item { ServicesPage(state) }
             route == "tmdbFilters" -> item { TmdbFiltersPage(state) }
@@ -505,7 +518,7 @@ private fun LazyListScope.layoutPage(state: PovaAppState) {
             }
         }
     }
-    if (state.catalog.extras.token.isBlank() || !state.tmdbDailyChartEnabled) item { SmallNote("This row comes to Home when it is on in Extras.") }
+    if (state.catalog.extras.token.isBlank() || !state.tmdbDailyChartEnabled) item { SmallNote("This row comes to Home when it is on in Integrations.") }
     item { GroupTitle("Menu") }
     item { GlassGroup({ SwitchRow("Names on the menu", "Home, Search, Library, Settings", state.showNavLabels) { state.showNavLabels = it; state.persistPrefs() } }) }
     item {
@@ -745,7 +758,7 @@ private fun BackupPage(state: PovaAppState) {
         BackupCard(Icons.Rounded.Restore, "Restore", "Choose a Pova backup to restore your settings, add-ons and library.") {
             PovaButton("Choose a file", Modifier.fillMaxWidth(), main = false) { restore.launch(arrayOf("application/json", "text/plain")) }
         }
-        SmallNote("Backups exclude TMDB and MDBList keys, the OpenSubtitles API key and login, PINs and live TV playlists.\n\nKeep your backup private. Add-on links can contain personal access tokens.", Icons.Rounded.Info)
+        SmallNote("Backups exclude TMDB, MDBList and OMDb keys, the OpenSubtitles API key and login, PINs and live TV playlists.\n\nKeep your backup private. Add-on links can contain personal access tokens.", Icons.Rounded.Info)
     }
 }
 

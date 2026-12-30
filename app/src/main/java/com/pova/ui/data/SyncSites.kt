@@ -100,8 +100,8 @@ internal class Outbox(private val storage: PovaStorage, private val key: String)
 /** A title as it stands in the list of a website. */
 internal fun siteItem(site: Site, id: String, isFilm: Boolean, title: String, year: Int, about: JSONObject? = null) = CatalogItem(
     id = id, type = if (isFilm) "movie" else "series", title = title,
-    posterUrl = "https://images.metahub.space/poster/medium/$id/img", backgroundUrl = "https://images.metahub.space/background/medium/$id/img",
-    logoUrl = "https://images.metahub.space/logo/medium/$id/img", description = about?.optString("overview").orEmpty(),
+    posterUrl = "https://images.metahub.space/poster/large/$id/img", backgroundUrl = "https://images.metahub.space/background/large/$id/img",
+    logoUrl = "https://images.metahub.space/logo/large/$id/img", description = about?.optString("overview").orEmpty(),
     year = year.takeIf { it > 0 }?.toString().orEmpty(), rating = "",
     genres = List(about?.optJSONArray("genres")?.length() ?: 0) { about!!.getJSONArray("genres").optString(it).replace('-', ' ').replaceFirstChar(Char::uppercase) },
     addonName = site.label, addonBaseUrl = "", imdbKey = id,

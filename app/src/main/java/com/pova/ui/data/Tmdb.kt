@@ -63,7 +63,7 @@ class Tmdb(private val token: String, private val base: String = CinemetaEnriche
         val vote = found.optDouble("vote_average", 0.0)
         return CatalogItem(
             id = "$MARK$id", type = if (series) "series" else "movie", title = name,
-            posterUrl = picture("poster_path", "w342"), backgroundUrl = picture("backdrop_path", "w780"),
+            posterUrl = picture("poster_path", "w342"), backgroundUrl = picture("backdrop_path", "w1280"),
             description = found.optString("overview"), year = found.optString(if (series) "first_air_date" else "release_date").take(4),
             rating = if (vote > 0) String.format(Locale.US, "%.1f", vote) else "",
             genres = found.optJSONArray("genre_ids")?.let { ids -> (0 until ids.length()).mapNotNull { GENRES[ids.optInt(it)] } }.orEmpty(),

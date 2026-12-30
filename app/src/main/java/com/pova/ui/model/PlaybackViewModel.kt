@@ -40,6 +40,7 @@ class PlaybackViewModel(private val storage: PovaStorage, details: DetailsViewMo
     var isLoadingStreams by mutableStateOf(false)
     var streamResults = mutableStateListOf<StreamSource>()
     var streamError by mutableStateOf<String?>(null)
+    internal val failedSources = com.pova.ui.player.FailedSources()
     var activePlayer by mutableStateOf<PlayerSession?>(null)
     private var streamJob: kotlinx.coroutines.Job? = null
     var streamItem by mutableStateOf<CatalogItem?>(null)

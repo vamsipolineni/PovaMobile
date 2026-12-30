@@ -203,7 +203,7 @@ private fun FullHero(state: PovaAppState, ambient: Color, onBusy: (Boolean) -> U
                             if (away > 0f) drawRect(Color.Black, alpha = away * 0.55f)
                         }
                     }.clearAndSetSemantics {},
-                ) { HeroArtwork(state.heroItems[k.mod(n)], ambient, if (beside) BiasAlignment(0f, -0.35f) else Alignment.TopCenter) }
+                ) { HeroArtwork(state, state.heroItems[k.mod(n)], ambient, if (beside) BiasAlignment(0f, -0.35f) else Alignment.TopCenter) }
             }
         }
         for (k in ready) key(k) {
@@ -332,7 +332,7 @@ private fun TopDeckHero(state: PovaAppState, ambient: Color, onBusy: (Boolean) -
                             else Modifier.clickable(null, LocalIndication.current, enabled = resting) { state.openDetails(item) },
                         ),
                 ) {
-                    HeroArtwork(item, ambient, Alignment.TopCenter)
+                    HeroArtwork(state, item, ambient, Alignment.TopCenter)
                     HeroShade(ambient)
                     if (rel == 0) Column(
                         Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 16.dp),
@@ -348,10 +348,12 @@ private fun TopDeckHero(state: PovaAppState, ambient: Color, onBusy: (Boolean) -
 }
 
 @Composable
-private fun HeroArtwork(item: CatalogItem, ambient: Color, alignment: Alignment) {
+private fun HeroArtwork(state: PovaAppState, item: CatalogItem, ambient: Color, alignment: Alignment) {
     val context = LocalContext.current
-    val backdrops = remember(item.id, item.imdbKey, item.backgroundUrl, item.posterUrl) {
-        (item.heroArt("background") + listOfNotNull(item.posterUrl?.takeIf { it.isNotBlank() })).distinct()
+    val art = state.catalog.artOf(item)
+    val upright = LocalConfiguration.current.run { screenHeightDp > screenWidthDp }
+    val backdrops = remember(item.id, item.imdbKey, item.backgroundUrl, item.posterUrl, art, upright) {
+        (item.pagePictures(art, upright) + listOfNotNull(item.posterUrl?.takeIf { it.isNotBlank() })).distinct()
     }
     var artIndex by remember(item.id, backdrops) { mutableIntStateOf(GonePictures.next(backdrops)) }
     val backdrop = backdrops.getOrNull(artIndex) ?: item.posterUrl

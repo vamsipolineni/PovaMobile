@@ -156,7 +156,7 @@ fun PovaSwitch(
     ) {
         Box(
             modifier = Modifier
-                .offset(x = thumbOffset)
+                .offset { androidx.compose.ui.unit.IntOffset(thumbOffset.roundToPx(), 0) }
                 .size(17.dp)
                 .clip(CircleShape)
                 // On a pale accent, like that of Midnight, a white knob would not show.

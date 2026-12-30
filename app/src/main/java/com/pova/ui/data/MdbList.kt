@@ -53,7 +53,7 @@ class MdbList(private val key: String, private val base: String = address) {
             val imdb = item.optString("imdb_id").takeIf { it.matches(Regex("tt[0-9]+")) } ?: return@mapNotNull null
             CatalogItem(
                 id = imdb, type = if (item.optString("mediatype") == "show") "series" else "movie", title = item.optString("title").ifBlank { return@mapNotNull null },
-                posterUrl = "https://images.metahub.space/poster/medium/$imdb/img", backgroundUrl = "https://images.metahub.space/background/medium/$imdb/img",
+                posterUrl = "https://images.metahub.space/poster/large/$imdb/img", backgroundUrl = "https://images.metahub.space/background/large/$imdb/img",
                 description = "", year = item.optInt("release_year").takeIf { it > 0 }?.toString().orEmpty(), rating = "", genres = emptyList(),
                 addonName = "MDBList", addonBaseUrl = "", imdbKey = imdb,
             )

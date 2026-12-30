@@ -96,7 +96,19 @@ private fun Badge(text: String, colour: Color) = Box(
 ) { SerifName(text, size = if (text.length > 1) 17.sp else 20.sp) }
 
 @Composable
-private fun AddonBadge(addon: InstalledAddon) = Badge(addon.name.trim().take(1).uppercase().ifBlank { "?" }, badgeColours[Math.floorMod(addon.id.hashCode(), badgeColours.size)])
+private fun AddonBadge(addon: InstalledAddon) {
+    val logo = addon.manifestLogo
+    var failed by remember(logo) { mutableStateOf(false) }
+    if (logo.isNullOrBlank() || failed) {
+        Badge(addon.name.trim().take(1).uppercase().ifBlank { "?" }, badgeColours[Math.floorMod(addon.id.hashCode(), badgeColours.size)])
+    } else coil3.compose.AsyncImage(logo, null, Modifier.size(44.dp).clip(RoundedCornerShape(13.dp)), onError = { failed = true })
+}
+
+@Composable
+private fun ServiceIcon(icon: Int) = androidx.compose.foundation.Image(
+    androidx.compose.ui.res.painterResource(icon), null,
+    Modifier.size(44.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF102334)).padding(7.dp),
+)
 
 /** What an add-on can do, in words that say what it is for. */
 private fun abilityName(resource: String) = when (resource.lowercase()) {
@@ -163,14 +175,14 @@ internal fun LazyListScope.sourcesPage(state: PovaAppState) {
             SwitchRow("Show Live TV", if (state.showLiveTv) "The Live button is in the menu" else "Hidden. Your playlists are kept", state.showLiveTv) { state.showLiveTv = it; state.persistPrefs() }
         }))
     }
-    item { GroupTitle("Extras") }
+    item { GroupTitle("Integrations") }
     item {
         val hasTmdb = state.storage.getString("daily_token", "").isNotBlank()
         GlassGroup(
             {
                 val open = { state.settingsSubRoute = "tmdb" }
                 OpenRow(
-                    { Badge("10", badgeColours[1]) }, "Daily Top 10", if (hasTmdb) "The most popular films today" else "Needs a free TMDB key", hasTmdb && state.tmdbMasterEnabled,
+                    { ServiceIcon(R.drawable.tmdb_logo) }, "TMDB", "Artwork, details and charts", hasTmdb && state.tmdbMasterEnabled,
                     { if (hasTmdb) setTmdb(state, it) else open() }, onOpen = open,
                 )
             },
@@ -178,7 +190,7 @@ internal fun LazyListScope.sourcesPage(state: PovaAppState) {
                 val open = { state.settingsSubRoute = "mdblist" }
                 val hasKey = state.mdblistApiKey.isNotBlank()
                 OpenRow(
-                    { Badge("★", badgeColours[0]) }, "Ratings", if (hasKey) "Scores from several websites" else "Needs a free MDBList key", hasKey && state.mdblistMasterEnabled,
+                    { ServiceIcon(R.drawable.score_mdblist) }, "MDBList", "Ratings and custom lists", hasKey && state.mdblistMasterEnabled,
                     { if (hasKey) { state.mdblistMasterEnabled = it; state.saveIntegrationPrefs() } else open() }, onOpen = open,
                 )
             },
@@ -186,9 +198,20 @@ internal fun LazyListScope.sourcesPage(state: PovaAppState) {
                 val open = { state.settingsSubRoute = "opensubtitles" }
                 val hasKey = state.subtitles.key.isNotBlank()
                 OpenRow(
-                    { Badge("CC", badgeColours[2]) }, "Subtitles", if (hasKey) "More of them, in the player" else "Needs a free OpenSubtitles key", state.subtitles.isReady,
+                    { ServiceIcon(R.drawable.opensubs_logo) }, "OpenSubtitles", "Subtitles in your languages", state.subtitles.isReady,
                     { if (hasKey) state.subtitles.switch(it) else open() }, onOpen = open,
                 )
+            },
+            {
+                val settings = state.settings
+                val open = { state.settingsSubRoute = "omdb" }
+                OpenRow({ ServiceIcon(R.drawable.omdb_logo) }, "OMDb", "Missing ratings and awards",
+                    settings.omdbEnabled && settings.omdbKey.isNotBlank(), {
+                        if (settings.omdbKey.isBlank()) open() else {
+                            settings.omdbEnabled = it
+                            state.saveIntegrationPrefs()
+                        }
+                    }, onOpen = open)
             },
         )
     }
@@ -332,7 +355,15 @@ private suspend fun checkKey(request: () -> Request, field: String): KeyCheck = 
         chartClient.newCall(request()).execute().use { answer ->
             when {
                 answer.code == 401 || answer.code == 403 -> KeyCheck.REFUSED
-                answer.isSuccessful && JSONObject(answer.body?.string() ?: "{}").has(field) -> KeyCheck.GOOD
+                answer.isSuccessful -> {
+                    val json = JSONObject(answer.body?.string() ?: "{}")
+                    when {
+                        field != "imdbID" && json.has(field) -> KeyCheck.GOOD
+                        field == "imdbID" && json.optBoolean("Response") && json.optString(field) == "tt0133093" -> KeyCheck.GOOD
+                        json.optString("Error").contains("invalid api key", true) -> KeyCheck.REFUSED
+                        else -> KeyCheck.UNSURE
+                    }
+                }
                 else -> KeyCheck.UNSURE
             }
         }
@@ -409,7 +440,7 @@ internal fun Extras(state: PovaAppState, route: String) = Column(verticalArrange
             SmallNote("TMDB adds film and series details, artwork and recommendations. Add a TMDB read access token, then choose which features to use.")
             var token by remember { mutableStateOf(state.storage.getString("daily_token", "")) }
             ExtraCard(
-                "10", badgeColours[1], "Film facts", "Top 10, similar titles, where to watch", token, "TMDB read access token", state.tmdbMasterEnabled, { setTmdb(state, it) },
+                R.drawable.tmdb_logo, "Film facts", "Top 10, similar titles, where to watch", token, "TMDB read access token", state.tmdbMasterEnabled, { setTmdb(state, it) },
                 check = { key -> checkKey({ Request.Builder().url("https://api.themoviedb.org/3/trending/movie/day").header("Authorization", "Bearer $key").build() }, "results") },
                 onSave = {
                     state.storage.saveString("daily_token", it)
@@ -455,7 +486,7 @@ internal fun Extras(state: PovaAppState, route: String) = Column(verticalArrange
         "mdblist" -> {
             SmallNote("MDBList brings ratings from several sites into title details. Add your API key to choose scores and show custom lists on Home.")
             ExtraCard(
-                "★", badgeColours[0], "Ratings and lists", "Scores from several websites, lists on Home", state.mdblistApiKey, "MDBList key", state.mdblistMasterEnabled, { state.mdblistMasterEnabled = it; save() },
+                R.drawable.score_mdblist, "Ratings and lists", "Scores from several websites, lists on Home", state.mdblistApiKey, "MDBList key", state.mdblistMasterEnabled, { state.mdblistMasterEnabled = it; save() },
                 check = { key -> checkKey({ Request.Builder().url("https://api.mdblist.com/imdb/movie/tt0133093?apikey=" + android.net.Uri.encode(key)).build() }, "ratings") },
                 onSave = {
                     state.mdblistApiKey = it
@@ -479,11 +510,22 @@ internal fun Extras(state: PovaAppState, route: String) = Column(verticalArrange
             )
             if (state.mdblistMasterEnabled && state.mdblistListsEnabled && state.mdblistApiKey.isNotBlank()) ListsOnHome(state)
         }
+        "omdb" -> {
+            val settings = state.settings
+            SmallNote("OMDb fills in missing ratings, awards and age ratings when you open a title with an IMDb ID. Answers are kept for seven days.")
+            ExtraCard(R.drawable.omdb_logo, "OMDb", "IMDb, Rotten Tomatoes and Metascore",
+                settings.omdbKey, "OMDb API key", settings.omdbEnabled,
+                { settings.omdbEnabled = it; save() },
+                check = { key -> checkKey({ com.pova.ui.data.Omdb.request(key, "tt0133093") }, "imdbID") },
+                onSave = { settings.omdbKey = it; settings.omdbEnabled = it.isNotBlank(); save() },
+                optionsTitle = "", options = emptyList(), state = state)
+            SmallNote("Saving a key checks it with one request. Your key is excluded from backups.")
+        }
         "opensubtitles" -> {
             SmallNote("OpenSubtitles finds subtitles in the player. Add an API key and choose your languages. Signing in is optional and can increase your daily download limit.")
             val subtitles = state.subtitles
             ExtraCard(
-                "CC", badgeColours[2], "Subtitles", "From OpenSubtitles, in the player", subtitles.key, "OpenSubtitles API key", subtitles.isOn, subtitles::switch,
+                R.drawable.opensubs_logo, "Subtitles", "From OpenSubtitles, in the player", subtitles.key, "OpenSubtitles API key", subtitles.isOn, subtitles::switch,
                 check = { key ->
                     checkKey({
                         Request.Builder().url("https://api.opensubtitles.com/api/v1/subtitles?imdb_id=133093&languages=en").header("Api-Key", key)
@@ -535,7 +577,7 @@ private fun SubtitleAccount(subtitles: com.pova.ui.data.OpenSubtitles) {
 /** A key, checked before it is kept, and what it switches on. */
 @Composable
 private fun ExtraCard(
-    badge: String, colour: Color, title: String, note: String, stored: String, label: String, on: Boolean, onSwitch: (Boolean) -> Unit,
+    icon: Int, title: String, note: String, stored: String, label: String, on: Boolean, onSwitch: (Boolean) -> Unit,
     check: suspend (String) -> KeyCheck, onSave: (String) -> Unit, optionsTitle: String, options: List<Option>, state: PovaAppState,
 ) {
     val scope = rememberCoroutineScope()
@@ -547,7 +589,7 @@ private fun ExtraCard(
     var choosing by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().pictureCard(RoundedCornerShape(24.dp)).padding(PovaSpace.large), Arrangement.spacedBy(PovaSpace.medium)) {
         Row(horizontalArrangement = Arrangement.spacedBy(PovaSpace.medium), verticalAlignment = Alignment.CenterVertically) {
-            Badge(badge, colour)
+            ServiceIcon(icon)
             Column(Modifier.weight(1f), Arrangement.spacedBy(PovaSpace.micro)) {
                 SerifTitle(title)
                 Text(note, color = Color.White.copy(alpha = 0.66f), fontSize = PovaTextSize.small)
@@ -574,7 +616,7 @@ private fun ExtraCard(
             }
         }
         if (problem.isNotBlank()) Text(problem, color = Color(0xFFFF9C8F), fontSize = PovaTextSize.small)
-        Row(Modifier.fillMaxWidth().clip(CircleShape).clickable { choosing = !choosing }.padding(vertical = PovaSpace.tight), verticalAlignment = Alignment.CenterVertically) {
+        if (options.isNotEmpty()) Row(Modifier.fillMaxWidth().clip(CircleShape).clickable { choosing = !choosing }.padding(vertical = PovaSpace.tight), verticalAlignment = Alignment.CenterVertically) {
             Text("$optionsTitle · ${options.count { it.on }} of ${options.size} on", Modifier.weight(1f), color = Color.White, fontSize = PovaTextSize.body, fontWeight = FontWeight.SemiBold)
             Text(if (choosing) "Done" else "Choose", color = LocalPovaColors.current.accent, fontSize = PovaTextSize.body, fontWeight = FontWeight.Bold)
         }
@@ -666,7 +708,7 @@ internal fun HeroChoice(state: PovaAppState) {
     }
     Column(verticalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
         Text("Pick up to two. They fill the large cards on Home.", color = Color.White.copy(alpha = 0.70f), fontSize = PovaTextSize.body)
-        if (token.isBlank()) GlassGroup({ GlassRow("These need a free TMDB key", "Add it in Extras", Icons.Rounded.Lock, { state.settingsSubRoute = "tmdb" }) })
+        if (token.isBlank()) GlassGroup({ GlassRow("These need a free TMDB key", "Add it in Integrations", Icons.Rounded.Lock, { state.settingsSubRoute = "tmdb" }) })
         heroFeeds.chunked(if (isWide) 4 else 2).forEach { line ->
             Row(horizontalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
                 line.forEach { feed ->
@@ -770,9 +812,25 @@ internal fun HealthPage(state: PovaAppState) {
         state.installedAddons.forEach { addon ->
             val recent = remember(revision, addon.baseUrl) { history.recent(addon.baseUrl) }
             GlassGroup({
-                SwitchRow(addon.name, if (addon.enabled) com.pova.ui.data.healthSummary(recent) else "Paused", addon.enabled) {
-                    scope.launch { state.toggleAddonEnabled(addon) }
+                val summary = com.pova.ui.data.healthSummary(recent)
+                val status = when {
+                    !addon.enabled -> "Paused"
+                    recent.isEmpty() -> "No data"
+                    else -> summary.substringBefore(" · ")
                 }
+                val good = recent.filter { it.success }
+                val latency = if (good.isEmpty()) "—" else "${good.map { it.ms }.average().toLong()} ms"
+                val note = if (recent.isEmpty()) "No recent requests" else "$latency avg · ${good.size * 100 / recent.size}% success"
+                GlassRow(addon.name, note, end = {
+                    val tint = when (status) {
+                        "Failing" -> Color(0xFFFF958D)
+                        "Slow" -> Color(0xFFFFCA75)
+                        "Paused", "No data" -> Color.White.copy(alpha = 0.72f)
+                        else -> LocalPovaColors.current.accent
+                    }
+                    Text(status, Modifier.clip(CircleShape).background(tint.copy(alpha = 0.16f))
+                        .padding(horizontal = 10.dp, vertical = 5.dp), color = tint, fontSize = PovaTextSize.small)
+                })
             })
         }
     }

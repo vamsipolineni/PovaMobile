@@ -89,6 +89,8 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
     /** Where titles are watched; blank follows the phone. */
     var watchCountry by mutableStateOf(storage.getString("watch_country", ""))
     // Manageable MDBList integration state & toggles
+    var omdbKey by mutableStateOf(storage.getString(com.pova.ui.data.Omdb.KEY, ""))
+    var omdbEnabled by mutableStateOf(storage.getBool("omdb_on", false))
     var mdblistMasterEnabled by mutableStateOf(storage.getBool("mdb_master_on", true))
     var mdblistApiKey by mutableStateOf(storage.getString("mdblist_api_key", ""))
     /** IMDb, Rotten Tomatoes and Popcorn show at first. Up to 1.0.3 it was seven, saved together with any other setting; whoever never touched them gets the three too. */
@@ -276,6 +278,8 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
         storage.saveBool("top_ten_week", topTenWeek)
         storage.saveBool("top_ten_here", topTenHere)
         storage.saveString("streaming_services", pickedServices.entries.joinToString("\n") { it.key + if (it.value) "=1" else "=0" })
+        storage.saveString(com.pova.ui.data.Omdb.KEY, omdbKey)
+        storage.saveBool("omdb_on", omdbEnabled)
         storage.saveBool("mdb_master_on", mdblistMasterEnabled)
         storage.saveString("mdblist_api_key", mdblistApiKey)
         storage.saveBool("mdb_imdb", mdblistImdbEnabled)
@@ -321,6 +325,8 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
         topTenWeek = storage.getBool("top_ten_week", false)
         topTenHere = storage.getBool("top_ten_here", false)
         pickedServices = savedServices()
+        omdbKey = storage.getString(com.pova.ui.data.Omdb.KEY, "")
+        omdbEnabled = storage.getBool("omdb_on", false)
         mdblistMasterEnabled = storage.getBool("mdb_master_on", true)
         mdblistApiKey = storage.getString("mdblist_api_key", "")
         startScores()

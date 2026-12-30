@@ -261,7 +261,7 @@ internal fun Mosaic(state:PovaAppState, history:List<CatalogItem>) {
         }.firstOrNull()
     } ?: return
     Text("Because you watched "+picks.first.title,Modifier.padding(horizontal=PovaSpace.large),color=Color.White,
-        fontSize=PovaTextSize.heading,lineHeight=24.sp,letterSpacing=(-0.25).sp,fontFamily=com.pova.ui.theme.PovaDisplayFont,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
+        fontSize=18.sp,lineHeight=24.sp,letterSpacing=(-0.25).sp,fontFamily=com.pova.ui.theme.PovaDisplayFont,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(PovaSpace.small),

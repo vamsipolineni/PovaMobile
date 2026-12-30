@@ -9,7 +9,7 @@ decoders handle audio. Full text: [GPL-3.0.txt](app/src/main/assets/licenses/GPL
 
 The fonts are licensed under the **SIL Open Font License 1.1**:
 
-- Fraunces: [Fraunces-OFL.txt](app/src/main/assets/licenses/Fraunces-OFL.txt)
+- Manrope: [Manrope-OFL.txt](app/src/main/assets/licenses/Manrope-OFL.txt)
 - Plus Jakarta Sans: [PlusJakartaSans-OFL.txt](app/src/main/assets/licenses/PlusJakartaSans-OFL.txt)
 
 These texts are also inside the APK, under `assets/licenses`, and in the app under **Settings → Licences**.
@@ -34,3 +34,5 @@ Film facts come from TMDB. pova uses TMDB and the TMDB APIs but is not endorsed,
 Where to watch comes from JustWatch.
 Openings to skip come from TheIntroDB and AniSkip, and the numbers of anime from arm.haglund.dev. Subtitles come from OpenSubtitles.
 pova can connect to Trakt, SIMKL and AniList. It is not made, endorsed or approved by any of them.
+
+OMDb supplies optional fallback ratings, awards and age ratings. The OpenSubtitles and OMDb icons are from [OpenSubtitles](https://www.opensubtitles.org/favicon.ico) and [OMDb](https://www.omdbapi.com/favicon.ico). Service marks belong to their respective owners.

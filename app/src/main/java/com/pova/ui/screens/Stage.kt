@@ -102,17 +102,18 @@ private fun KeptPage(state: PovaAppState, shown: Boolean, screenKey: String, lig
     val visible by remember { derivedStateOf { presence.value > 0f } }
     val focus = LocalFocusManager.current
     LaunchedEffect(shown) {
-        val underPage = state.selectedDetails != null || isPage(screenKey) || away.floatValue == 1.06f || away.floatValue == 1f
-        away.floatValue = when {
-            light || (state.posterFlight.origin != null && (!shown || state.posterFlight.pageAtTop)) -> 1f
-            underPage -> 1.06f
-            else -> if (shown) 0.95f else 1.04f
-        }
-        if (shown) presence.animateTo(1f, tween(if (light) 130 else 280, easing = PovaMotion.ease))
+        val flight = state.posterFlight.origin != null && (!shown || state.posterFlight.pageAtTop)
+        val page = isPage(screenKey) || state.selectedDetails != null
+        val returning = away.floatValue == 1.06f
+        away.floatValue = if (page && !light && !flight) 1.06f else 1f
+        val tab = !flight && !page && !returning
+        if (shown) presence.animateTo(1f, tween(
+            when { light -> 130; flight -> 260; tab -> 90; else -> 200 },
+            delayMillis = if (tab && !light) 60 else 0, easing = PovaMotion.ease))
         else {
             // Otherwise the keyboard of the search field stays open over the next page.
             focus.clearFocus()
-            presence.animateTo(0f, tween(if (light) 90 else 200, easing = PovaMotion.ease))
+            presence.animateTo(0f, tween(when { light -> 90; tab -> 60; else -> 200 }, easing = PovaMotion.ease))
             if (screenKey.startsWith("tab:")) { away.floatValue = 0.95f; gone() }
         }
     }

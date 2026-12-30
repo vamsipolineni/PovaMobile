@@ -28,7 +28,7 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -112,7 +112,8 @@ internal fun formatTimeMs(ms: Long): String {
     val h = totalSec / 3600L
     val m = (totalSec % 3600L) / 60L
     val s = totalSec % 60L
-    return if (h > 0L) String.format("%d:%02d:%02d", h, m, s) else String.format("%02d:%02d", m, s)
+    val locale = java.util.Locale.getDefault(java.util.Locale.Category.FORMAT)
+    return if (h > 0L) String.format(locale, "%d:%02d:%02d", h, m, s) else String.format(locale, "%02d:%02d", m, s)
 }
 
 /** Shows the player while something plays. Changing source swaps the player but keeps the window set up. */
@@ -232,7 +233,10 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
     var captionError by remember { mutableStateOf<String?>(null) }
     val engineScope = rememberCoroutineScope()
     val engine = remember {
-        PlayerEngine(context, engineScope, session, state.hardwareDecoding, state.autoSwitchesLeft) { state.playNextSource(it) }
+        PlayerEngine(context, engineScope, session, state.hardwareDecoding, state.autoSwitchesLeft,
+            onFailure = { state.playback.failedSources.record(session.stream.url, it) },
+            onPlaying = { state.playback.failedSources.playing(session.stream.url) },
+        ) { state.playNextSource(it) }
     }
     val exoPlayer = engine.player
     val errorMsg = engine.error
@@ -616,6 +620,8 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
 
         val prefs = state.settings
         val canHold = com.pova.ui.model.holdAllowed(prefs.holdSpeed, isLocked, onAir, cast.isCasting)
+        var seekStart by remember { mutableLongStateOf(0L) }
+        var seekPreview by remember { mutableStateOf<Long?>(null) }
         var holding by remember { mutableStateOf(false) }
         if (holding && canHold) {
             DisposableEffect(exoPlayer) {
@@ -658,31 +664,68 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
                         },
                     )
                 }
-                .pointerInput(isLocked) {
+                .pointerInput(isLocked, onAir, cast.isCasting, exoPlayer) {
                     if (isLocked) return@pointerInput
-                    detectVerticalDragGestures { change, dragAmount ->
-                        change.consume()
-                        val isLeftSide = change.position.x < size.width / 2f
-                        if (if (isLeftSide) !prefs.brightnessSwipe else !prefs.volumeSwipe) return@detectVerticalDragGestures
-                        val delta = -dragAmount / size.height.toFloat() * 1.4f
-                        if (isLeftSide) {
-                            brightness = (brightness + delta).coerceIn(0.05f, 1f)
-                            activity?.window?.let { win ->
-                                val lp = win.attributes
-                                lp.screenBrightness = brightness
-                                win.attributes = lp
+                    var axis: SwipeAxis? = null
+                    var isLeftSide = false
+                    var origin = 0L
+                    var dx = 0f
+                    var dy = 0f
+                    try {
+                        // Compose waits for touch slop. Pick one axis for the rest of this drag.
+                        detectDragGestures(
+                            onDragStart = { at ->
+                                axis = null
+                                dx = 0f
+                                dy = 0f
+                                isLeftSide = at.x < size.width / 2f
+                                origin = exoPlayer.currentPosition
+                                seekStart = origin
+                            },
+                            onDragCancel = { seekPreview = null },
+                            onDragEnd = {
+                                seekPreview?.let { target ->
+                                    if (!onAir && !cast.isCasting && exoPlayer.isCurrentMediaItemSeekable) {
+                                        exoPlayer.seekTo(target)
+                                        currentPosMs = target
+                                        interactionTick++
+                                    }
+                                }
+                                seekPreview = null
+                            },
+                        ) { change, amount ->
+                            dx += amount.x
+                            dy += amount.y
+                            if (axis == null) axis = swipeAxis(dx, dy)
+                            if (axis == null || holding) return@detectDragGestures
+                            change.consume()
+                            if (axis == SwipeAxis.HORIZONTAL) {
+                                if (!onAir && !cast.isCasting && durationMs > 0 && exoPlayer.isCurrentMediaItemSeekable) {
+                                    seekPreview = swipeTarget(origin, dx, size.width, durationMs)
+                                }
+                                return@detectDragGestures
                             }
-                            gestureHudProgress = brightness
-                            gestureHudText = "☀ ${(brightness * 100).toInt()}%"
-                        } else {
-                            volumeFrac = (volumeFrac + delta).coerceIn(0f, 1f)
-                            val volInt = (volumeFrac * maxVolume).toInt().coerceIn(0, maxVolume)
-                            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, volInt, 0)
-                            isMuted = volInt == 0
-                            gestureHudProgress = volumeFrac
-                            gestureHudText = if (volInt == 0) "Muted" else "🔊 ${(volumeFrac * 100).toInt()}%"
+                            if (if (isLeftSide) !prefs.brightnessSwipe else !prefs.volumeSwipe) return@detectDragGestures
+                            val delta = -amount.y / size.height.coerceAtLeast(1).toFloat() * 1.4f
+                            if (isLeftSide) {
+                                brightness = (brightness + delta).coerceIn(0.05f, 1f)
+                                activity?.window?.let { win ->
+                                    val lp = win.attributes
+                                    lp.screenBrightness = brightness
+                                    win.attributes = lp
+                                }
+                                gestureHudProgress = brightness
+                                gestureHudText = "☀ ${(brightness * 100).toInt()}%"
+                            } else {
+                                volumeFrac = (volumeFrac + delta).coerceIn(0f, 1f)
+                                val volInt = (volumeFrac * maxVolume).toInt().coerceIn(0, maxVolume)
+                                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, volInt, 0)
+                                isMuted = volInt == 0
+                                gestureHudProgress = volumeFrac
+                                gestureHudText = if (volInt == 0) "Muted" else "🔊 ${(volumeFrac * 100).toInt()}%"
+                            }
                         }
-                    }
+                    } finally { seekPreview = null }
                 },
         )
 
@@ -988,7 +1031,9 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
                     "Sources" -> {
                         if (state.streamTargetLabel.isNotBlank()) Text(state.streamTargetLabel, Modifier.padding(start = 8.dp), color = Color.LightGray, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         SourceList(state, orbit, true, Modifier.weight(1f)) { source ->
-                        if (source != session.stream || state.streamTargetVideoId != session.videoId) state.playSource(source, if (state.streamTargetVideoId == session.videoId) exoPlayer.currentPosition else 0L)
+                        if (source != session.stream || state.streamTargetVideoId != session.videoId) {
+                            state.playSource(source, if (state.streamTargetVideoId == session.videoId) exoPlayer.currentPosition else 0L)
+                        } else if (state.playback.failedSources[source.url] != null) engine.retry()
                         panel = ""
                     }
                     }
@@ -1010,6 +1055,27 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
             }
         }
 
+        val advisory = remember(session.item, state.detailsMeta?.item, channel != null) {
+            val item = session.item
+            val full = state.detailsMeta?.item?.takeIf { it.id == item.id && it.type == item.type }
+            advisoryLines(item.certification.ifBlank { full?.certification.orEmpty() },
+                item.genres.ifEmpty { full?.genres.orEmpty() }, item.isLive || channel != null)
+        }
+        val firstStart = remember { isStart }
+        var showingAdvisory by remember { mutableStateOf(false) }
+        LaunchedEffect(renderedFrame) {
+            if (firstStart && renderedFrame) {
+                showingAdvisory = true
+                delay(5_000)
+                showingAdvisory = false
+            }
+        }
+        AnimatedVisibility(showingAdvisory && advisory.isNotEmpty() && errorMsg == null && !cast.isCasting && panel.isEmpty(),
+            modifier = Modifier.align(Alignment.TopStart).padding(start = 24.dp, top = 76.dp),
+            enter = fadeIn(), exit = fadeOut()) {
+            ContentAdvisory(advisory)
+        }
+        seekPreview?.let { SeekPreview(seekLabel(seekStart, it), Modifier.align(Alignment.Center)) }
         val skip = if (state.skipIntroEnabled && panel.isEmpty() && !isLocked && errorMsg == null && !cast.isCasting) {
             introSkip(currentPosMs, durationMs, intro?.startMs ?: 0L, intro?.endMs ?: 0L, series, introSkipped)
         } else null

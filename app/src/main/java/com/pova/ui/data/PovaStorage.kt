@@ -266,6 +266,7 @@ class PovaStorage(context: Context, private val db: PovaDatabase, scope: Corouti
                 put("name", a.name)
                 put("description", a.description)
                 put("manifestUrl", a.manifestUrl)
+                put("logo", a.manifestLogo.orEmpty())
                 put("baseUrl", a.baseUrl)
                 put("version", a.version)
                 put("types", JSONArray(a.types))
@@ -323,6 +324,7 @@ class PovaStorage(context: Context, private val db: PovaDatabase, scope: Corouti
                             name = o.optString("name"),
                             description = o.optString("description"),
                             manifestUrl = o.optString("manifestUrl"),
+                            manifestLogo = o.optString("logo").takeIf { it.startsWith("https://") || it.startsWith("http://") },
                             baseUrl = o.optString("baseUrl"),
                             version = o.optString("version", "1.0.0"),
                             types = o.optJSONArray("types").toList(),
@@ -458,7 +460,7 @@ class PovaStorage(context: Context, private val db: PovaDatabase, scope: Corouti
     suspend fun exportBackupJson(excludeKeys: Set<String> = setOf("daily_token", "mdblist_api_key", "live_playlists") + OpenSubtitles.secrets): String {
         val prefsObj = JSONObject()
         prefs.all.forEach { (key, value) ->
-            if (key in excludeKeys || PinLock.isSecret(key) || SyncKeys.isSecret(key) || value == null) return@forEach
+            if (key == Omdb.KEY || key in excludeKeys || PinLock.isSecret(key) || SyncKeys.isSecret(key) || value == null) return@forEach
             val entry = JSONObject()
             when (value) {
                 is Boolean -> entry.put("type", "bool").put("value", value)
@@ -496,7 +498,7 @@ class PovaStorage(context: Context, private val db: PovaDatabase, scope: Corouti
         while (keys.hasNext()) {
             val key = keys.next()
             val entry = prefsObj.optJSONObject(key) ?: continue
-            if (PinLock.isSecret(key)) continue
+            if (key == Omdb.KEY || PinLock.isSecret(key)) continue
             when (entry.optString("type")) {
                 "bool" -> { editor.putBoolean(key, entry.optBoolean("value")); count++ }
                 "int" -> { editor.putInt(key, entry.optInt("value")); count++ }

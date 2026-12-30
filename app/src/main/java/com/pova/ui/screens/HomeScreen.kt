@@ -185,13 +185,17 @@ internal fun CatalogItem.heroArt(layer: String): List<String> {
     val supplied = if (layer == "logo") logoUrl else backgroundUrl
     return listOfNotNull(
         supplied?.takeIf { it.startsWith("http") && it != posterUrl && (layer != "logo" || it != backgroundUrl) },
-        imdb?.let { "https://images.metahub.space/$layer/medium/$it/img" }
-    ).distinct()
+        imdb?.let { "https://images.metahub.space/$layer/large/$it/img" }
+    ).map { if (it.startsWith("https://images.metahub.space/")) it.replace("/medium/", "/large/") else it }.distinct()
 }
 
-/** The pictures for the page of a title, best first. Those at the front have no name printed on them; the poster is not among them. */
-internal fun CatalogItem.pagePictures(art: com.pova.ui.data.TitleArt?, upright: Boolean = false): List<String> =
-    (listOfNotNull(art?.wide, art?.tall?.takeIf { upright }) + heroArt("background") + listOfNotNull(backgroundUrl?.takeIf { it.isNotBlank() && it != posterUrl })).distinct()
+/** Both surfaces prefer text-free art, then the supplied picture, then Cinemeta. */
+internal fun CatalogItem.pagePictures(art: com.pova.ui.data.TitleArt?, upright: Boolean = false): List<String> {
+    val clean = if (upright) listOfNotNull(art?.tall, art?.wide) else listOfNotNull(art?.wide, art?.tall)
+    val candidates = heroArt("background")
+    val (fallback, own) = candidates.partition { "metahub.space/" in it || "cinemeta.strem.io/" in it }
+    return (clean + own + fallback).distinct()
+}
 
 /** An add-on's picture may have the name printed on it. Those of MetaHub, and those TMDB marks, have none. */
 internal fun mayHaveLetters(url: String, art: com.pova.ui.data.TitleArt?) = "images.metahub.space" !in url && art?.isClean(url) != true

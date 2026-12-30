@@ -160,10 +160,15 @@ class MainActivity : ComponentActivity() {
                 if (state.hasEnabledAddons) state.refreshHomeCatalogs()
                 if (!state.isOffline) {
                     state.account.syncQuietly()
-                    state.checkForUpdates(AppUpdater.getCurrentVersion(applicationContext), manual = false)
                 }
             }
             FollowNetwork(state)
+            LaunchedEffect(state.updates) {
+                val current = AppUpdater.getCurrentVersion(applicationContext)
+                androidx.compose.runtime.snapshotFlow { state.isOffline }.collect { offline ->
+                    state.updates.onLaunchNetwork(offline, current)
+                }
+            }
             // Every profile has its own accounts. Home goes first.
             LaunchedEffect(state, state.activeProfile.id) {
                 androidx.compose.runtime.snapshotFlow { !state.showSplash && !state.showAuth && !state.showWhoWatching }.first { it }
@@ -492,140 +497,7 @@ private fun PovaRoot(state: PovaAppState) {
             )
         }
 
-        // Premium Update Available Sheet (no changelog details — clean version badge + actions)
-        state.availableUpdate?.let { release ->
-            val ctx = androidx.compose.ui.platform.LocalContext.current
-            val curVer = remember { AppUpdater.getCurrentVersion(ctx) }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(0.76f))
-                    .clickable(enabled = !state.isDownloadingUpdate) { state.availableUpdate = null },
-                contentAlignment = Alignment.BottomCenter,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = PovaSpace.roomy, vertical = PovaSpace.page)
-                        .glass(RoundedCornerShape(28.dp), dense = true)
-                        .navigationBarsPadding()
-                        .clickable(enabled = false) {}
-                        .padding(horizontal = 24.dp, vertical = 26.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(PovaSpace.roomy),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(PovaShape.control)
-                            .background(c.accent.copy(alpha = 0.16f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        androidx.compose.foundation.Image(
-                            painter = androidx.compose.ui.res.painterResource(id = R.drawable.pova_logo),
-                            contentDescription = "pova",
-                            modifier = Modifier.size(34.dp),
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(c.accent.copy(alpha = 0.18f))
-                            .padding(horizontal = PovaSpace.medium, vertical = PovaSpace.hair),
-                    ) {
-                        Text("UPDATE AVAILABLE", color = c.accent, fontSize = PovaTextSize.caption, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
-                    }
-                    Text(
-                        "A newer version of pova is ready",
-                        color = Color.White,
-                        fontSize = PovaTextSize.heading,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(PovaSpace.snug),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(Color.White.copy(0.08f))
-                                .padding(horizontal = PovaSpace.medium, vertical = PovaSpace.tight),
-                        ) {
-                            Text("v$curVer", color = Color.White.copy(0.65f), fontSize = PovaTextSize.small, fontWeight = FontWeight.SemiBold)
-                        }
-                        Text("→", color = c.accent, fontSize = PovaTextSize.strong, fontWeight = FontWeight.Bold)
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(c.accent.copy(alpha = 0.22f))
-                                .padding(horizontal = PovaSpace.medium, vertical = PovaSpace.tight),
-                        ) {
-                            NameText(release.tag, color = c.accent, fontSize = PovaTextSize.small, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    if (state.isDownloadingUpdate) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(PovaSpace.small),
-                        ) {
-                            Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(0.14f))) {
-                                Box(Modifier.fillMaxWidth(state.updateProgress).height(6.dp).clip(CircleShape).accentFill())
-                            }
-                            Text(
-                                "Downloading update… ${(state.updateProgress * 100).toInt()}%",
-                                color = Color.White.copy(0.7f),
-                                fontSize = PovaTextSize.small,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(PovaSpace.snug),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(0.09f))
-                                    .clickable { state.availableUpdate = null }
-                                    .padding(vertical = PovaSpace.medium),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text("Later", color = Color.White.copy(0.85f), fontSize = PovaTextSize.body, fontWeight = FontWeight.SemiBold)
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .weight(1.4f)
-                                    .clip(CircleShape)
-                                    .accentFill()
-                                    .clickable {
-                                        state.isDownloadingUpdate = true
-                                        state.updateProgress = 0f
-                                        scope.launch {
-                                            try {
-                                                AppUpdater.downloadAndInstall(ctx, release) { p ->
-                                                    state.updateProgress = p
-                                                }
-                                                state.availableUpdate = null
-                                            } catch (e: Exception) {
-                                                state.toastMessage = e.message ?: "Update failed"
-                                            } finally {
-                                                state.isDownloadingUpdate = false
-                                            }
-                                        }
-                                    }
-                                    .padding(vertical = PovaSpace.medium),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text("Update Now", color = c.onAccent, fontSize = PovaTextSize.body, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        UpdatePrompt(state)
 
         if (state.discover.showPick) com.pova.ui.screens.PickSheet(state)
         state.shell.listsFor?.let { com.pova.ui.screens.ListsSheet(state, it) }
@@ -648,5 +520,145 @@ private fun PovaRoot(state: PovaAppState) {
             }
         }
     }
+    }
+}
+
+
+@Composable
+internal fun UpdatePrompt(state: PovaAppState) {
+    val c = LocalPovaColors.current
+    val scope = rememberCoroutineScope()
+    state.availableUpdate?.let { release ->
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val curVer = remember { AppUpdater.getCurrentVersion(ctx) }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(0.76f))
+                .clickable(enabled = !state.isDownloadingUpdate) { state.availableUpdate = null },
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = PovaSpace.roomy, vertical = PovaSpace.page)
+                    .glass(RoundedCornerShape(28.dp), dense = true)
+                    .clickable(enabled = false) {}
+                    .padding(horizontal = 24.dp, vertical = 26.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(PovaSpace.roomy),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(PovaShape.control)
+                        .background(c.accent.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    androidx.compose.foundation.Image(
+                        painter = androidx.compose.ui.res.painterResource(id = R.drawable.pova_logo),
+                        contentDescription = "pova",
+                        modifier = Modifier.size(34.dp),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(c.accent.copy(alpha = 0.18f))
+                        .padding(horizontal = PovaSpace.medium, vertical = PovaSpace.hair),
+                ) {
+                    Text("UPDATE AVAILABLE", color = c.accent, fontSize = PovaTextSize.caption, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                }
+                Text(
+                    "A newer version of pova is ready",
+                    color = Color.White,
+                    fontSize = PovaTextSize.heading,
+                    fontWeight = FontWeight.Bold,
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(PovaSpace.snug),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color.White.copy(0.08f))
+                            .padding(horizontal = PovaSpace.medium, vertical = PovaSpace.tight),
+                    ) {
+                        Text("v$curVer", color = Color.White.copy(0.65f), fontSize = PovaTextSize.small, fontWeight = FontWeight.SemiBold)
+                    }
+                    Text("→", color = c.accent, fontSize = PovaTextSize.strong, fontWeight = FontWeight.Bold)
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(c.accent.copy(alpha = 0.22f))
+                            .padding(horizontal = PovaSpace.medium, vertical = PovaSpace.tight),
+                    ) {
+                        NameText(release.tag, color = c.accent, fontSize = PovaTextSize.small, fontWeight = FontWeight.Bold)
+                    }
+                }
+                if (state.isDownloadingUpdate) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(PovaSpace.small),
+                    ) {
+                        Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(0.14f))) {
+                            Box(Modifier.fillMaxWidth(state.updateProgress).height(6.dp).clip(CircleShape).accentFill())
+                        }
+                        Text(
+                            "Downloading update… ${(state.updateProgress * 100).toInt()}%",
+                            color = Color.White.copy(0.7f),
+                            fontSize = PovaTextSize.small,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(PovaSpace.snug),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(0.09f))
+                                .clickable { state.availableUpdate = null }
+                                .padding(vertical = PovaSpace.medium),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("Later", color = Color.White.copy(0.85f), fontSize = PovaTextSize.body, fontWeight = FontWeight.SemiBold)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1.4f)
+                                .clip(CircleShape)
+                                .accentFill()
+                                .clickable {
+                                    state.isDownloadingUpdate = true
+                                    state.updateProgress = 0f
+                                    scope.launch {
+                                        try {
+                                            AppUpdater.downloadAndInstall(ctx, release) { p ->
+                                                state.updateProgress = p
+                                            }
+                                            state.availableUpdate = null
+                                        } catch (e: Exception) {
+                                            state.toastMessage = e.message ?: "Update failed"
+                                        } finally {
+                                            state.isDownloadingUpdate = false
+                                        }
+                                    }
+                                }
+                                .padding(vertical = PovaSpace.medium),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("Update Now", color = c.onAccent, fontSize = PovaTextSize.body, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
     }
 }

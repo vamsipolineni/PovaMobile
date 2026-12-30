@@ -1,5 +1,24 @@
 # What changed in pova
 
+## 1.0.6
+
+### Added
+- Optional OMDb fallback for missing IMDb, Rotten Tomatoes and Metascore ratings, awards and age ratings. Title responses are cached for seven days. Backups exclude the key.
+- Source lists remember playback failures for this session. Failed links move down the list and can be retried.
+- Swipe horizontally to preview a seek and release to jump. Vertical swipes still control brightness and volume separately.
+- Films and episodes can show a five-second rating and genre advisory when playback starts.
+
+### Changed
+- Profiles and Library & stats have distinct names. Integrations lists TMDB, MDBList, OpenSubtitles and OMDb with service logos. Installed add-ons use their manifest logos where available.
+- Add-on Health shows status, average latency and success rate. Enable or pause add-ons on the Add-ons page.
+- Hero and Details prefer clean TMDB artwork, then add-on pictures, then higher-resolution Cinemeta or MetaHub fallbacks.
+- Manrope replaces Fraunces for headings. Poster flights take 260 ms, tab changes 150 ms and drill-in transitions 200 ms. Light effects keep the simple fade.
+
+### Fixed
+- Check for updates independently of Home loading and check once after an offline launch reconnects.
+- Keep the update prompt above Android navigation controls.
+- Restore each Settings and Add-ons page’s scroll position when returning.
+
 ## 1.0.5
 
 ### Added

@@ -176,10 +176,10 @@ class NamelessTitleTest {
         catalog = twins
         answer = { MockResponse().setBody(page("a", """"runtime":"1h 37m"""")) }
         open(title("The Clone Wars").copy(year = "2008"))
-        assertEquals("https://images.metahub.space/logo/medium/tt1/img", model.detailsMeta?.item?.logoUrl)
+        assertEquals("https://images.metahub.space/logo/large/tt1/img", model.detailsMeta?.item?.logoUrl)
         answer = { MockResponse().setBody(page("b", """"videos":[{"id":"b:1:1","season":1,"episode":1},{"id":"b:2:1","season":2,"episode":1}]""")) }
         open(title("The Clone Wars", "b").copy(year = "2008"))
-        assertEquals("https://images.metahub.space/logo/medium/tt2/img" to "8.5", model.detailsMeta?.item?.let { it.logoUrl to it.rating })
+        assertEquals("https://images.metahub.space/logo/large/tt2/img" to "8.5", model.detailsMeta?.item?.let { it.logoUrl to it.rating })
     }
 
     private val twins = { path: String -> when {

@@ -149,6 +149,6 @@ class AddonSwitchTest {
         catalog.heroItems.add(film)
         runBlocking { catalog.enrichHeroItems(ApplicationProvider.getApplicationContext()) }
         val logos = catalog.logosOf(catalog.heroItems.single())
-        assertEquals(listOf("https://images.metahub.space/logo/medium/tt77/img", "https://image.tmdb.org/t/p/w500/te.png"), logos)
+        assertEquals(listOf("https://images.metahub.space/logo/large/tt77/img", "https://image.tmdb.org/t/p/w500/te.png"), logos)
     }
 }

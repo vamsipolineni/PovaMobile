@@ -108,6 +108,9 @@ object Online {
         if (isBackground || folder == null) ask() else turns[Math.floorMod(url.hashCode(), turns.size)].withLock { ask() }
     }
 
+    private val direct by lazy { client.newBuilder().cache(null).followRedirects(false).build() }
+    internal suspend fun omdb(request: Request) = read(request, direct)
+
     private suspend fun read(request: Request, http: OkHttpClient): String? = http.newCall(request).answer().use { if (it.isSuccessful) it.body?.string() else null }
 
     suspend fun json(url: String, bearer: String? = null, keep: Int = DAY): JSONObject? =

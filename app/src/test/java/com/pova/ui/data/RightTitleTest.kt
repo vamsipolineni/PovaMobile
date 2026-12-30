@@ -84,7 +84,7 @@ class RightTitleTest {
             {"id":8,"media_type":"movie","title":"Epic Songs","release_date":"2020-11-01","backdrop_path":"/songs.jpg"}]}"""
         answers["movie/7/alternative_titles"] = """{"titles":[{"title":"Epic: Rise of a Legend"}]}"""
         answers["movie/8/alternative_titles"] = """{"titles":[{"title":"Songs"}]}"""
-        assertEquals("https://image.tmdb.org/t/p/w780/epic.jpg", picture(title("e1", "other", "Epic: Rise of a Legend", ""), "token"))
+        assertEquals("https://image.tmdb.org/t/p/w1280/epic.jpg", picture(title("e1", "other", "Epic: Rise of a Legend", ""), "token"))
         assertNull("not listed", picture(title("e2", "other", "Epic: Another Legend", ""), "token"))
     }
 
@@ -135,7 +135,7 @@ class RightTitleTest {
     @Test fun tmdbIsAskedForTheRightOneToo() {
         answers["search/multi"] = """{"results":[{"id":1,"media_type":"tv","name":"Fargo","first_air_date":"2014-04-15","backdrop_path":"/tv.jpg"},
             {"id":2,"media_type":"movie","title":"Fargo","release_date":"1996-03-08","backdrop_path":"/film.jpg"}]}"""
-        assertEquals("https://image.tmdb.org/t/p/w780/film.jpg", picture(title("f1", "movie", "Fargo", "1996"), "token"))
-        assertEquals("https://image.tmdb.org/t/p/w780/tv.jpg", picture(title("f2", "series", "Fargo", "2014"), "token"))
+        assertEquals("https://image.tmdb.org/t/p/w1280/film.jpg", picture(title("f1", "movie", "Fargo", "1996"), "token"))
+        assertEquals("https://image.tmdb.org/t/p/w1280/tv.jpg", picture(title("f2", "series", "Fargo", "2014"), "token"))
     }
 }

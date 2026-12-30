@@ -1,7 +1,6 @@
 package com.pova.ui.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -85,7 +84,7 @@ fun PosterFlightLayer(flight: PosterFlight, openKey: String?, pageArtHeight: and
             shown = origin
             travel.snapTo(0f)
             presence.snapTo(1f)
-            travel.animateTo(1f, spring(dampingRatio = 0.92f, stiffness = 260f, visibilityThreshold = 0.002f))
+            travel.animateTo(1f, tween(260, easing = com.pova.ui.theme.PovaMotion.ease))
             presence.animateTo(0f, tween(220))
             shown = null
         } else if (openKey == null && origin != null) {
@@ -93,7 +92,7 @@ fun PosterFlightLayer(flight: PosterFlight, openKey: String?, pageArtHeight: and
                 shown = origin
                 travel.snapTo(1f)
                 presence.snapTo(1f)
-                travel.animateTo(0f, spring(dampingRatio = 0.95f, stiffness = 320f, visibilityThreshold = 0.002f))
+                travel.animateTo(0f, tween(260, easing = com.pova.ui.theme.PovaMotion.ease))
                 presence.animateTo(0f, tween(90))
             }
             shown = null

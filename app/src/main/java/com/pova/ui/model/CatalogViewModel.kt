@@ -421,7 +421,7 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
     }
 
     /** Logos TMDB has for the large films, in English or their own language. */
-    private val moreLogos = androidx.compose.runtime.mutableStateMapOf<String, List<String>>()
+    private val heroArtwork = androidx.compose.runtime.mutableStateMapOf<String, com.pova.ui.data.TitleArt>()
     private fun logoKey(item: CatalogItem) = "${item.addonBaseUrl}:${item.type}:${item.id}"
 
     /** MetaHub has an address for every number, but not always a logo there. So TMDB is asked as well, before anybody sees the film. */
@@ -429,17 +429,18 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
         if (token.isBlank() || !tmdbArtworkEnabled) return
         val permits = Semaphore(2)
         coroutineScope {
-            items.filter { logoKey(it) !in moreLogos && (it.logoUrl.isNullOrBlank() || "images.metahub.space" in it.logoUrl) }.forEach { item ->
+            items.filter { logoKey(it) !in heroArtwork }.forEach { item ->
                 launch {
-                    val logos = permits.withPermit { kotlinx.coroutines.withTimeoutOrNull(6_000L) { Tmdb(token).art(item) } }?.logos.orEmpty()
-                    if (logos.isNotEmpty()) moreLogos[logoKey(item)] = logos
+                    val art = permits.withPermit { kotlinx.coroutines.withTimeoutOrNull(6_000L) { Tmdb(token).art(item) } }
+                    if (art != null && art != com.pova.ui.data.TitleArt()) heroArtwork[logoKey(item)] = art
                 }
             }
         }
     }
 
     /** All logos known for a film in the hero, best first. */
-    fun logosOf(item: CatalogItem): List<String> = (item.heroArt("logo") + moreLogos[logoKey(item)].orEmpty()).distinct()
+    fun artOf(item: CatalogItem) = if (tmdbMasterEnabled && tmdbArtworkEnabled) heroArtwork[logoKey(item)] else null
+    fun logosOf(item: CatalogItem): List<String> = (item.heroArt("logo") + artOf(item)?.logos.orEmpty()).distinct()
 
     /** Only a name is known, and its add-on can say more. */
     private fun unclear(item: CatalogItem) = !item.isLive && item.year.isBlank() && item.imdbKey == null && !item.id.startsWith("tt") && !item.id.startsWith("tmdb:") &&

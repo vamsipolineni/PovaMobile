@@ -92,8 +92,8 @@ object CinemetaEnricher {
         runtime = found.optString("runtime", ""),
         description = found.optString("description", ""),
         genres = found.optJSONArray("genres").toStringList().ifEmpty { found.optJSONArray("genre").toStringList() },
-        logoUrl = found.optString("logo").takeIf { it.startsWith("http") } ?: "https://images.metahub.space/logo/medium/$id/img",
-        backgroundUrl = found.optString("background").takeIf { it.startsWith("http") } ?: "https://images.metahub.space/background/medium/$id/img",
+        logoUrl = found.optString("logo").takeIf { it.startsWith("http") } ?: "https://images.metahub.space/logo/large/$id/img",
+        backgroundUrl = found.optString("background").takeIf { it.startsWith("http") } ?: "https://images.metahub.space/background/large/$id/img",
     )
 
     /** What the catalog says about a title whose number is known. No other title can come out of this. */
@@ -460,7 +460,7 @@ object CinemetaEnricher {
         val m = tmdbSearchCache.get(cacheKey(item)) ?: findAtTmdb(item, cleanName, normTarget, token)?.also { tmdbSearchCache.put(cacheKey(item), it) } ?: return item
         val tmdbId = m.optLong("id", 0L)
         val mediaType = m.optString("media_type", "movie")
-        var backdrop = m.optString("backdrop_path").takeIf { it.startsWith("/") }?.let { "https://image.tmdb.org/t/p/w780$it" }
+        var backdrop = m.optString("backdrop_path").takeIf { it.startsWith("/") }?.let { "https://image.tmdb.org/t/p/w1280$it" }
         var logoUrl: String? = null
         var runtimeText = ""
         var statusText = ""
@@ -497,14 +497,14 @@ object CinemetaEnricher {
                             val score = b.optDouble("vote_average", 0.0) + if (isTextless) 10.0 else 0.0
                             if (score > bestBackScore) {
                                 bestBackScore = score
-                                backdrop = "https://image.tmdb.org/t/p/w780$path"
+                                backdrop = "https://image.tmdb.org/t/p/w1280$path"
                             }
                         }
                     }
                 }
             }
         }
-        val poster = m.optString("poster_path").takeIf { it.startsWith("/") }?.let { "https://image.tmdb.org/t/p/w500$it" }
+        val poster = m.optString("poster_path").takeIf { it.startsWith("/") }?.let { "https://image.tmdb.org/t/p/w780$it" }
         val year = m.optString("release_date", m.optString("first_air_date", "")).take(4)
         val rating = m.optDouble("vote_average", 0.0).takeIf { it > 0.0 }?.let { String.format(Locale.US, "%.1f", it) }.orEmpty()
         val genreIds = m.optJSONArray("genre_ids")
@@ -729,7 +729,7 @@ object CinemetaEnricher {
                     imdbKey = ttId,
                     logoUrl = enrichedItem.logoUrl
                         ?: m.optString("logo").takeIf { it.startsWith("http") }
-                        ?: "https://images.metahub.space/logo/medium/$ttId/img",
+                        ?: "https://images.metahub.space/logo/large/$ttId/img",
                     backgroundUrl = m.optString("background").takeIf { it.startsWith("http") }
                         ?: enrichedItem.backgroundUrl,
                     description = enrichedItem.description.ifBlank { m.optString("description", "") },

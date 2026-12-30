@@ -273,7 +273,17 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
         state.loadDetails(baseItem, context.applicationContext)
     }
     val meta = state.detailsMeta
-    val item = meta?.item ?: baseItem
+    val original = meta?.item ?: baseItem
+    val omdbId = sequenceOf(original.imdbKey, original.id, baseItem.imdbKey, baseItem.id)
+        .filterNotNull().firstOrNull { it.matches(Regex("tt[0-9]+")) }
+    val omdbKey = state.settings.omdbKey.takeIf { state.settings.omdbEnabled && !original.isLive }.orEmpty()
+    var fallback by remember(baseItem, omdbId, omdbKey) { mutableStateOf<com.pova.ui.data.OmdbFacts?>(null) }
+    LaunchedEffect(baseItem, omdbId, omdbKey) {
+        if (omdbKey.isNotBlank() && omdbId != null && state.selectedDetails == baseItem) {
+            fallback = com.pova.ui.data.Omdb.lookup(context.cacheDir, omdbKey, omdbId, !state.isOffline)
+        }
+    }
+    val item = fallback?.fill(original, state.details.extras.facts.age) ?: original
     // Catalogs rarely carry an age rating; the page itself does.
     LaunchedEffect(item.certification, state.isKids) {
         if (state.isKids && com.pova.ui.data.KidsRules.isRatedOlder(item) && !state.mayWatch(item)) {
@@ -433,14 +443,15 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
                             )
                         }
                         val mdbImdbId = (item.imdbKey?.takeIf { it.isNotBlank() } ?: item.id).takeIf { it.matches(Regex("tt[0-9]+")) }
-                    var mdbRatings by remember(mdbImdbId, state.mdblistApiKey) { mutableStateOf<com.pova.ui.data.MdbListRatings?>(null) }
+                    var primaryRatings by remember(mdbImdbId, state.mdblistApiKey) { mutableStateOf<com.pova.ui.data.MdbListRatings?>(null) }
                     LaunchedEffect(mdbImdbId, state.mdblistApiKey, item.isSeries, state.mdblistMasterEnabled) {
                         if (mdbImdbId != null && state.mdblistMasterEnabled && state.mdblistApiKey.isNotBlank()) {
-                            mdbRatings = com.pova.ui.data.MdbList(state.mdblistApiKey).ratings(mdbImdbId, item.isSeries)
+                            primaryRatings = com.pova.ui.data.MdbList(state.mdblistApiKey).ratings(mdbImdbId, item.isSeries)
                         } else {
-                            mdbRatings = null
+                            primaryRatings = null
                         }
                     }
+                        val mdbRatings = fallback?.scores(primaryRatings, item.score() != null) ?: primaryRatings
                         topTenPlace(state, item)?.let { TopTenPlace(it) }
                         val seasonCount = seasons.count { it > 0 }
                         fun headerFacts(genres: List<String>) = listOf(
@@ -465,7 +476,13 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
                         val frames = if (item.isLive) emptyList() else highlights(item, extras.facts, item.isShow || episodes.isNotEmpty())
                         if (frames.isNotEmpty()) HighlightFrames(frames)
                         mdbRatings?.let { ratings ->
-                            val scores = scoresToShow(ratings, state)
+                            val scores = if (fallback != null && (!state.mdblistMasterEnabled || state.mdblistApiKey.isBlank())) {
+                                listOfNotNull(
+                                    ratings.imdb?.let { ScoreSite.IMDB to it },
+                                    ratings.tomatoes?.let { ScoreSite.TOMATOES to it },
+                                    ratings.metacritic?.let { ScoreSite.METACRITIC to it },
+                                )
+                            } else scoresToShow(ratings, state)
                             val online = ratings.releasedDigital.takeIf { state.mdblistDigitalEnabled }
                             if (scores.isNotEmpty() || !online.isNullOrBlank()) ScoreLogos(scores, online)
                         }

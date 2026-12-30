@@ -59,6 +59,7 @@ data class InstalledAddon(
     val configurationRequired: Boolean = false,
     val disabledResources: Set<String> = emptySet(),
     val disabledCatalogKeys: Set<String> = emptySet(),
+    val manifestLogo: String? = null,
 ) {
     fun hasManifestResource(name: String): Boolean = resources.any { it.equals(name, ignoreCase = true) }
     fun isResourceEnabled(name: String): Boolean =
@@ -327,6 +328,7 @@ object AddonRepository {
             enabled = true,
             configurable = configurable,
             configurationRequired = configurationRequired,
+            manifestLogo = json.optString("logo").trim().takeIf { it.startsWith("https://") || it.startsWith("http://") },
         )
     }
 
@@ -642,7 +644,7 @@ object AddonRepository {
             // Without one it stays empty. A poster has the name printed on it, and the page of a title must know the difference.
             backgroundUrl = m.optString("background").takeIf { it.startsWith("http") },
             logoUrl = m.optString("logo").takeIf { it.startsWith("http") }
-                ?: if (id.startsWith("tt")) "https://images.metahub.space/logo/medium/$id/img" else null,
+                ?: if (id.startsWith("tt")) "https://images.metahub.space/logo/large/$id/img" else null,
             posterShape = m.optString("posterShape", "poster").lowercase().ifBlank { "poster" },
             description = m.optString("description", ""),
             year = m.optString("releaseInfo", m.optString("year", "")).take(9),
