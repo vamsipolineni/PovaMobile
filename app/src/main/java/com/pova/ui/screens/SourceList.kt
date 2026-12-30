@@ -49,6 +49,10 @@ import androidx.compose.material3.MaterialTheme
 import com.pova.ui.components.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,6 +74,7 @@ import com.pova.ui.data.SourceFacts
 import com.pova.ui.data.SourceQuality
 import com.pova.ui.data.StreamSource
 import com.pova.ui.data.sourceFacts
+import com.pova.ui.data.rank
 import com.pova.ui.model.PovaAppState
 import com.pova.ui.theme.LocalPovaColors
 import com.pova.ui.theme.PovaShape
@@ -106,12 +111,39 @@ internal fun SourceList(
 
     val results = state.streamResults.toList()
     // Better sources can arrive while somebody scrolls. By their keys the rows on screen stay where they are.
-    val all = remember(results) {
+    val rules = state.settings.streamRules
+    val context = LocalContext.current
+    val display = androidx.compose.ui.platform.LocalView.current.display
+    val manager = remember(context) { context.getSystemService(ConnectivityManager::class.java) }
+    var device by remember(video, display, manager) {
+        mutableStateOf(com.pova.ui.data.StreamDevice.from(manager, display))
+    }
+    DisposableEffect(video, display, manager, rules.enabled) {
+        val callback = SourceNetworkCallback { mobile -> device = device.copy(mobile = mobile) }
+        val registered = rules.enabled && manager != null && runCatching {
+            manager.registerDefaultNetworkCallback(callback)
+        }.isSuccess
+        onDispose {
+            if (registered) runCatching { manager?.unregisterNetworkCallback(callback) }
+        }
+    }
+    var reveal by remember(video) { mutableStateOf(false) }
+    val listed = remember(results) {
         val met = mutableMapOf<String, Int>()
         results.map { source ->
             val name = "${source.addonName}|${source.url}"
             Listed(source, sourceFacts(source), name + "|" + met.merge(name, 1, Int::plus))
         }
+    }
+    val filtered = remember(listed, rules) {
+        if (!rules.enabled || !rules.hideCam) listed else listed.filterNot {
+            com.pova.ui.data.cameraCopy(it.source.name, it.source.title)
+        }
+    }
+    val all = remember(filtered, listed, reveal, order, rules, device) {
+        val rows = if (reveal) listed else filtered
+        if (order != SourceOrder.QUALITY || !rules.enabled) rows
+        else rows.map { it to rules.rank(it.facts, device) }.sortedBy { it.second }.map { it.first }
     }
     val qualities = remember(all) { SourceQuality.entries.filter { q -> all.any { it.facts.quality == q } } }
     val addons = remember(all) { all.map { it.source.addonName }.distinct() }
@@ -120,10 +152,10 @@ internal fun SourceList(
         (quality == null || row.facts.quality == quality) && (addon == null || s.addonName == addon) &&
             "${s.name} ${s.title} ${s.addonName}".contains(query.trim(), ignoreCase = true)
     }
-    val best = shown.firstOrNull().takeIf { !inPlayer }
+    val best = shown.firstOrNull().takeIf { !inPlayer && (!rules.enabled || order == SourceOrder.QUALITY) }
     val rest = shown.drop(if (best == null) 0 else 1).let { rows ->
         when (order) {
-            SourceOrder.QUALITY -> if (inPlayer) rows else rows.sortedBy { it.facts.quality }
+            SourceOrder.QUALITY -> if (inPlayer || rules.enabled) rows else rows.sortedBy { it.facts.quality }
             SourceOrder.LARGEST -> rows.sortedByDescending { it.facts.sizeMb }
             SourceOrder.SEEDS -> rows.sortedByDescending { it.facts.seeds }
         }
@@ -137,7 +169,15 @@ internal fun SourceList(
         if (state.isLoadingStreams) item("loading") {
             LinearProgressIndicator(Modifier.padding(bottom = PovaSpace.medium).fillMaxWidth().height(2.dp).clip(CircleShape), color = accent, trackColor = Color.White.copy(alpha = 0.12f))
         }
-        if (best != null) item("best") { TopPick(best, state, onQueued, choose) }
+        if (filtered.size < listed.size) item("hidden") {
+        TextButton(onClick = {
+            reveal = !reveal
+            quality = null
+            addon = null
+            query = ""
+        }) { Text(if (reveal) "Hide CAM / TS" else "Show all sources · ${listed.size - filtered.size} hidden", color = accent) }
+    }
+    if (best != null) item("best") { TopPick(best, state, onQueued, choose) }
         if (all.size > 1) item("choices") {
             Row(
                 Modifier.fillMaxWidth().padding(vertical = PovaSpace.medium).horizontalScroll(rememberScrollState()),
@@ -357,5 +397,20 @@ private fun <T> Choice(options: List<T>, selected: T, label: (T) -> String, onSe
             Icon(Icons.Rounded.ExpandMore, null, tint = Color.White.copy(alpha = 0.70f), modifier = Modifier.size(16.dp))
         }
         GlassMenu(open, { open = false }, options, selected, label, onSelect)
+    }
+}
+
+// Default network callbacks are ordered. Ignore a late loss from the previous network.
+internal class SourceNetworkCallback(private val changed: (Boolean) -> Unit) : ConnectivityManager.NetworkCallback() {
+    private var active: Network? = null
+    override fun onAvailable(network: Network) { active = network }
+    override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+        if (network == active) changed(capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR))
+    }
+    override fun onLost(network: Network) {
+        if (network == active) {
+            active = null
+            changed(false)
+        }
     }
 }

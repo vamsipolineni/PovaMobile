@@ -111,6 +111,37 @@ class OnlineRowsTest {
         assertTrue(top.all { it.id.startsWith("tt") })
     }
 
+    @Test fun heroFiltersBeforeExternalIdRequestsAndHidesKnownWatchedTitles() = runBlocking {
+        val films = (1..4).joinToString(",") { movie(it, "Film $it", if (it == 1) "2004-06-01" else "2020-06-01") }
+        answers["discover/movie"] = """{"results":[$films]}"""
+        answers["movie/3/external_ids"] = """{"imdb_id":"tt3"}"""
+        answers["movie/4/external_ids"] = """{"imdb_id":"tt4"}"""
+        val rules = TmdbFilters(from = 2010, hideWatched = true)
+        val result = com.pova.ui.screens.fetchTmdbHeroFeed("token", listOf("popular"),
+            selection = TmdbSelection(rules, listOf("movie:tmdb:2", "movie:tt3")), base = base)
+        assertEquals(listOf("Film 4"), result.map { it.title })
+        assertEquals(3, asked.size)
+        assertTrue(asked.first().contains("primary_release_date.gte=2010-01-01"))
+        assertEquals(setOf("movie/3/external_ids", "movie/4/external_ids"), asked.drop(1).toSet())
+    }
+
+    @Test fun unfilteredHeroUsesOriginalPopularFeed() = runBlocking {
+        answers["movie/popular"] = """{"results":[]}"""
+        com.pova.ui.screens.fetchTmdbHeroFeed("token", listOf("popular"), base = base)
+        assertEquals(listOf("movie/popular?page=1"), asked.toList())
+    }
+
+    @Test fun streamingFiltersBeforeRankingWithoutExtraRequests() = runBlocking {
+        val films = (1..6).joinToString(",") { movie(it, "Film $it", if (it == 1) "1999-06-01" else "2020-06-01") }
+        answers["discover/movie"] = """{"results":[$films]}"""
+        answers["discover/tv"] = """{"results":[]}"""
+        val filters = TmdbFilters(from = 2010, hideWatched = true)
+        val charts = tmdb.streaming(listOf(StreamingService(8, "Netflix", "IN")), TmdbSelection(filters, listOf("movie:tmdb:2")))
+        assertEquals(listOf("Film 3", "Film 4", "Film 5", "Film 6"), charts.single().titles.map { it.title })
+        assertEquals(2, asked.size)
+        assertTrue(asked.all { it.contains("with_watch_providers=8") && it.contains("2010-01-01") })
+    }
+
     @Test fun servicesShowFilmsAndSeriesByHowPopularTheyAre() = runBlocking {
         answers["watch/providers/movie"] = """{"results":[{"provider_id":8,"provider_name":"Netflix","display_priorities":{"IN":4}},{"provider_id":119,"provider_name":"Amazon Prime Video","display_priorities":{"IN":1}},
             {"provider_id":2,"provider_name":"Apple TV Store","display_priorities":{"IN":0}},{"provider_id":77,"provider_name":"MUBI Amazon Channel","display_priorities":{"IN":2}}]}"""

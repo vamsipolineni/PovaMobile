@@ -11,7 +11,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -77,8 +80,9 @@ internal fun licencePieces(text: String): List<String> = text.replace("\r", "").
 @Composable
 internal fun licenceText(files: List<String>): List<String> {
     val context = LocalContext.current
-    val pieces by produceState(emptyList<String>(), files) {
-        value = withContext(Dispatchers.IO) { files.flatMap { file -> runCatching { licencePieces(context.assets.open("licenses/$file").bufferedReader().use { it.readText() }) }.getOrDefault(emptyList()) } }
+    var pieces by remember(files) { mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(files) {
+        pieces = withContext(Dispatchers.IO) { files.flatMap { file -> runCatching { licencePieces(context.assets.open("licenses/$file").bufferedReader().use { it.readText() }) }.getOrDefault(emptyList()) } }
     }
     return pieces
 }

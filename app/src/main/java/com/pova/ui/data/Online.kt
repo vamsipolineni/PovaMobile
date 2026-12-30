@@ -74,6 +74,16 @@ object Online {
 
     fun clear() { client.cache?.evictAll() }
 
+    /** Only reuse external IDs already resolved on this device. Never contact a server. */
+    internal suspend fun cachedImdb(url: String): String? = try {
+        val request = Request.Builder().url(url).cacheControl(CacheControl.FORCE_CACHE).build()
+        read(request, background)?.let { JSONObject(it).optString("imdb_id") }
+    } catch (_: IOException) {
+        null
+    } catch (_: org.json.JSONException) {
+        null
+    }
+
     /** Null when there is no usable answer. Leaving the page stops the request. */
     suspend fun text(url: String, bearer: String? = null, keep: Int = DAY): String? = withContext(Dispatchers.IO) {
         val isBackground = currentCoroutineContext()[Lane] != null

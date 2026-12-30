@@ -19,6 +19,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -83,7 +84,9 @@ fun Modifier.glass(shape: Shape, dense: Boolean = false): Modifier {
     val surface = if (backdrop != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         frosted(backdrop, shape, tint.copy(alpha = strength))
     } else {
-        clip(shape).background(Brush.verticalGradient(listOf(lerp(tint, Color.White, 0.07f).copy(alpha = between(0.74f, 0.90f)), tint.copy(alpha = between(0.68f, 0.86f)))))
+        clip(shape).background(remember(tint, c.glass) {
+            Brush.verticalGradient(listOf(lerp(tint, Color.White, 0.07f).copy(alpha = between(0.74f, 0.90f)), tint.copy(alpha = between(0.68f, 0.86f))))
+        })
     }
     return surface.border(1.dp, glassRim, shape)
 }
@@ -98,7 +101,7 @@ private val paneFill = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.
 @Composable
 fun Modifier.pane(shape: Shape): Modifier {
     val c = LocalPovaColors.current
-    return if (c.glass == null) clip(shape).background(Brush.linearGradient(listOf(c.cardElevated, c.card)))
+    return if (c.glass == null) clip(shape).background(remember(c.cardElevated, c.card) { Brush.linearGradient(listOf(c.cardElevated, c.card)) })
         // The page has nearly the same colour: without these, small buttons vanish.
         .background(Color.White.copy(alpha = 0.06f)).border(1.dp, Color.White.copy(alpha = 0.16f), shape)
     else clip(shape).background(paneFill).border(1.dp, paneRim, shape)
@@ -131,16 +134,18 @@ fun Modifier.pageBackdrop(): Modifier {
     val c = LocalPovaColors.current
     if (c.look == PovaLook.MIDNIGHT) return background(Color.Black)
     val live = LocalLiveAccent.current
-    if (c.glow.isEmpty()) return drawBehind {
+    if (c.glow.isEmpty()) return drawWithCache {
         val (elevated, page) = pageTones(c.look, live?.value ?: c.accent)
-        drawRect(Brush.verticalGradient(0f to elevated, 0.46f to page, 1f to lerp(page, Color.Black, 0.28f)))
+        val fill = Brush.verticalGradient(0f to elevated, 0.46f to page, 1f to lerp(page, Color.Black, 0.28f))
+        onDrawBehind { drawRect(fill) }
     }
-    return background(c.background).drawBehind {
+    return background(c.background).drawWithCache {
         val reach = maxOf(size.width * 1.05f, size.height * 0.46f)
-        listOf(Offset(size.width * 0.05f, 0f), Offset(size.width * 1.04f, size.height * 0.42f), Offset(size.width * 0.05f, size.height * 1.03f))
-            .zip(c.glow).forEach { (centre, light) ->
-                drawRect(Brush.radialGradient(listOf(light.copy(alpha = 0.72f), light.copy(alpha = 0f)), centre, reach))
+        val fills = listOf(Offset(size.width * 0.05f, 0f), Offset(size.width * 1.04f, size.height * 0.42f), Offset(size.width * 0.05f, size.height * 1.03f))
+            .zip(c.glow).map { (centre, light) ->
+                Brush.radialGradient(listOf(light.copy(alpha = 0.72f), light.copy(alpha = 0f)), centre, reach)
             }
+        onDrawBehind { fills.forEach { drawRect(it) } }
     }
 }
 
@@ -151,17 +156,18 @@ private fun Modifier.frosted(backdrop: GlassBackdrop, shape: Shape, tint: Color)
     var origin by remember { mutableStateOf(Offset.Zero) }
     val effects = remember { GlassEffects() }
     val redraw = redrawWithContent()
-    return onGloballyPositioned { origin = it.positionInRoot() }.clip(shape).drawBehind {
-        redraw()
+    return onGloballyPositioned { origin = it.positionInRoot() }.clip(shape).drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
         val radius = (outline as? Outline.Rounded)?.roundRect?.topLeftCornerRadius?.x ?: 0f
-        layer.renderEffect = effects.of(size, radius, tint, density)
-        layer.record {
-            translate(backdrop.origin.x - origin.x, backdrop.origin.y - origin.y) { drawLayer(backdrop.layer) }
+        onDrawBehind {
+            redraw()
+            layer.renderEffect = effects.of(size, radius, tint, density)
+            layer.record {
+                translate(backdrop.origin.x - origin.x, backdrop.origin.y - origin.y) { drawLayer(backdrop.layer) }
+            }
+            drawLayer(layer)
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) drawRect(tint)
         }
-        drawLayer(layer)
-        // Android 12 has no edge to colour it, so the tint goes on top of the frost.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) drawRect(tint)
     }
 }
 

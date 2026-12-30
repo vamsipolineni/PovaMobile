@@ -127,7 +127,7 @@ internal fun ActorScreen(state: PovaAppState, member: CastMember) {
                 when {
                     page == null && !state.isOffline -> PovaInfinityLoader()
                     state.isOffline -> EmptyMessageCard("No Internet Connection", "Other titles appear when you are online again.", "!")
-                    else -> EmptyMessageCard("No other titles found", "A TMDB token in Settings → Sources & Catalogs lets pova look up everything an actor is in.", "")
+                    else -> EmptyMessageCard("No other titles found", "A TMDB token in Settings → Add-ons lets pova look up everything an actor is in.", "")
                 }
             }
         }

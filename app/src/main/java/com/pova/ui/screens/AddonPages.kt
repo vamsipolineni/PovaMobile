@@ -2,6 +2,7 @@
 
 package com.pova.ui.screens
 
+import com.pova.ui.data.TmdbSelection
 import com.pova.ui.components.GlassDialog
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material.icons.rounded.Person
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -130,6 +132,7 @@ internal fun LazyListScope.sourcesPage(state: PovaAppState) {
         }
     }
     item { AddAddon(state) }
+    item { GlassGroup({ GlassRow("Add-on health", "Response time and recent failures", onClick = { state.settingsSubRoute = "health" }) }) }
     if (state.installedAddons.isEmpty()) item { SmallNote("No add-ons yet. Films, details and streams all come from them.") }
     else {
         item { GroupTitle("Your add-ons") }
@@ -162,16 +165,17 @@ internal fun LazyListScope.sourcesPage(state: PovaAppState) {
     }
     item { GroupTitle("Extras") }
     item {
-        val open = { state.settingsSubRoute = "extras" }
         val hasTmdb = state.storage.getString("daily_token", "").isNotBlank()
         GlassGroup(
             {
+                val open = { state.settingsSubRoute = "tmdb" }
                 OpenRow(
                     { Badge("10", badgeColours[1]) }, "Daily Top 10", if (hasTmdb) "The most popular films today" else "Needs a free TMDB key", hasTmdb && state.tmdbMasterEnabled,
                     { if (hasTmdb) setTmdb(state, it) else open() }, onOpen = open,
                 )
             },
             {
+                val open = { state.settingsSubRoute = "mdblist" }
                 val hasKey = state.mdblistApiKey.isNotBlank()
                 OpenRow(
                     { Badge("★", badgeColours[0]) }, "Ratings", if (hasKey) "Scores from several websites" else "Needs a free MDBList key", hasKey && state.mdblistMasterEnabled,
@@ -179,6 +183,7 @@ internal fun LazyListScope.sourcesPage(state: PovaAppState) {
                 )
             },
             {
+                val open = { state.settingsSubRoute = "opensubtitles" }
                 val hasKey = state.subtitles.key.isNotBlank()
                 OpenRow(
                     { Badge("CC", badgeColours[2]) }, "Subtitles", if (hasKey) "More of them, in the player" else "Needs a free OpenSubtitles key", state.subtitles.isReady,
@@ -397,87 +402,101 @@ internal fun ServicesPage(state: PovaAppState) = Column(verticalArrangement = Ar
 private class Option(val name: String, val on: Boolean, val set: (Boolean) -> Unit)
 
 @Composable
-internal fun Extras(state: PovaAppState) = Column(verticalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
+internal fun Extras(state: PovaAppState, route: String) = Column(verticalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
     val save = { state.saveIntegrationPrefs() }
-    var token by remember { mutableStateOf(state.storage.getString("daily_token", "")) }
-    ExtraCard(
-        "10", badgeColours[1], "Film facts", "Top 10, similar titles, where to watch", token, "TMDB read access token", state.tmdbMasterEnabled, { setTmdb(state, it) },
-        check = { key -> checkKey({ Request.Builder().url("https://api.themoviedb.org/3/trending/movie/day").header("Authorization", "Bearer $key").build() }, "results") },
-        onSave = {
-            state.storage.saveString("daily_token", it)
-            token = it
-            setTmdb(state, it.isNotBlank(), newKey = true)
-        },
-        optionsTitle = "What it adds",
-        options = listOf(
-            Option("Daily Top 10", state.tmdbDailyChartEnabled) { state.tmdbDailyChartEnabled = it; save() },
-            Option("Hero choices", state.tmdbHeroFiltersEnabled) {
-                state.tmdbHeroFiltersEnabled = it
-                state.loadedTmdbHeroFilterKey = ""
-                save()
-                if (!it) state.rebuildHeroFromCurrentRows()
-            },
-            Option("Artwork", state.tmdbArtworkEnabled) { state.tmdbArtworkEnabled = it; save() },
-            Option("Similar titles", state.tmdbSimilarEnabled) { state.tmdbSimilarEnabled = it; save() },
-            Option("Collections", state.tmdbCollectionsEnabled) { state.tmdbCollectionsEnabled = it; save() },
-            Option("Where to watch", state.tmdbProvidersEnabled) { state.tmdbProvidersEnabled = it; save() },
-            Option("Episode pictures", state.tmdbEpisodeStillsEnabled) { state.tmdbEpisodeStillsEnabled = it; save() },
-            Option("Rating map", state.tmdbRatingMapEnabled) { state.tmdbRatingMapEnabled = it; save() },
-            Option("Popular on streaming", state.tmdbStreamingEnabled) { state.tmdbStreamingEnabled = it; save() },
-        ),
-        state,
-    )
-    if (token.isNotBlank() && state.tmdbMasterEnabled) {
-        val country = watchCountry(state)
-        var choosing by remember { mutableStateOf(false) }
-        GlassGroup({
-            Box {
-                GlassRow("Your country", com.pova.ui.data.WatchCountry.name(country) + " · For streaming services", onClick = { choosing = true })
-                GlassMenu(choosing, { choosing = false }, com.pova.ui.data.WatchCountry.all, country, com.pova.ui.data.WatchCountry::name) { state.watchCountry = it; save() }
+    when (route) {
+        "tmdb" -> {
+            SmallNote("TMDB adds film and series details, artwork and recommendations. Add a TMDB read access token, then choose which features to use.")
+            var token by remember { mutableStateOf(state.storage.getString("daily_token", "")) }
+            ExtraCard(
+                "10", badgeColours[1], "Film facts", "Top 10, similar titles, where to watch", token, "TMDB read access token", state.tmdbMasterEnabled, { setTmdb(state, it) },
+                check = { key -> checkKey({ Request.Builder().url("https://api.themoviedb.org/3/trending/movie/day").header("Authorization", "Bearer $key").build() }, "results") },
+                onSave = {
+                    state.storage.saveString("daily_token", it)
+                    token = it
+                    setTmdb(state, it.isNotBlank(), newKey = true)
+                },
+                optionsTitle = "What it adds",
+                options = listOf(
+                    Option("Daily Top 10", state.tmdbDailyChartEnabled) { state.tmdbDailyChartEnabled = it; save() },
+                    Option("Hero choices", state.tmdbHeroFiltersEnabled) {
+                        state.tmdbHeroFiltersEnabled = it
+                        state.loadedTmdbHeroFilterKey = ""
+                        save()
+                        if (!it) state.rebuildHeroFromCurrentRows()
+                    },
+                    Option("Artwork", state.tmdbArtworkEnabled) { state.tmdbArtworkEnabled = it; save() },
+                    Option("Similar titles", state.tmdbSimilarEnabled) { state.tmdbSimilarEnabled = it; save() },
+                    Option("Collections", state.tmdbCollectionsEnabled) { state.tmdbCollectionsEnabled = it; save() },
+                    Option("Where to watch", state.tmdbProvidersEnabled) { state.tmdbProvidersEnabled = it; save() },
+                    Option("Episode pictures", state.tmdbEpisodeStillsEnabled) { state.tmdbEpisodeStillsEnabled = it; save() },
+                    Option("Rating map", state.tmdbRatingMapEnabled) { state.tmdbRatingMapEnabled = it; save() },
+                    Option("Popular on streaming", state.tmdbStreamingEnabled) { state.tmdbStreamingEnabled = it; save() },
+                ),
+                state,
+            )
+            if (token.isNotBlank() && state.tmdbMasterEnabled) {
+                val country = watchCountry(state)
+                var choosing by remember { mutableStateOf(false) }
+                GlassGroup({
+                    Box {
+                        GlassRow("Your country", com.pova.ui.data.WatchCountry.name(country) + " · For streaming services", onClick = { choosing = true })
+                        GlassMenu(choosing, { choosing = false }, com.pova.ui.data.WatchCountry.all, country, com.pova.ui.data.WatchCountry::name) { state.watchCountry = it; save() }
+                    }
+                },
+                    if (!state.tmdbDailyChartEnabled) null else ({ GlassRow("Daily Top 10", "What it shows", onClick = { state.settingsSubRoute = "top10" }) }),
+                    if (!state.tmdbStreamingEnabled) null else ({ GlassRow("Streaming services", "Choose what Home shows", onClick = { state.settingsSubRoute = "services" }) }),
+                )
+                GlassGroup({
+                    GlassRow("Content filters", "Language, genres, ratings and more", onClick = { state.settingsSubRoute = "tmdbFilters" })
+                })
             }
-        },
-            if (!state.tmdbDailyChartEnabled) null else ({ GlassRow("Daily Top 10", "What it shows", onClick = { state.settingsSubRoute = "top10" }) }),
-            if (!state.tmdbStreamingEnabled) null else ({ GlassRow("Streaming services", "Choose what Home shows", onClick = { state.settingsSubRoute = "services" }) }),
-        )
+        }
+        "mdblist" -> {
+            SmallNote("MDBList brings ratings from several sites into title details. Add your API key to choose scores and show custom lists on Home.")
+            ExtraCard(
+                "★", badgeColours[0], "Ratings and lists", "Scores from several websites, lists on Home", state.mdblistApiKey, "MDBList key", state.mdblistMasterEnabled, { state.mdblistMasterEnabled = it; save() },
+                check = { key -> checkKey({ Request.Builder().url("https://api.mdblist.com/imdb/movie/tt0133093?apikey=" + android.net.Uri.encode(key)).build() }, "ratings") },
+                onSave = {
+                    state.mdblistApiKey = it
+                    state.mdblistMasterEnabled = it.isNotBlank()
+                    save()
+                },
+                optionsTitle = "What it adds",
+                options = listOf(
+                    Option("Lists on Home", state.mdblistListsEnabled) { state.mdblistListsEnabled = it; save() },
+                    Option("IMDb", state.mdblistImdbEnabled) { state.mdblistImdbEnabled = it; save() },
+                    Option("Rotten Tomatoes", state.mdblistRtEnabled) { state.mdblistRtEnabled = it; save() },
+                    Option("Popcorn", state.mdblistPopcornEnabled) { state.mdblistPopcornEnabled = it; save() },
+                    Option("Metacritic", state.mdblistMetacriticEnabled) { state.mdblistMetacriticEnabled = it; save() },
+                    Option("Letterboxd", state.mdblistLetterboxdEnabled) { state.mdblistLetterboxdEnabled = it; save() },
+                    Option("TMDb", state.mdblistTmdbEnabled) { state.mdblistTmdbEnabled = it; save() },
+                    Option("Trakt", state.mdblistTraktEnabled) { state.mdblistTraktEnabled = it; save() },
+                    Option("Average", state.mdblistAvgEnabled) { state.mdblistAvgEnabled = it; save() },
+                    Option("Online since", state.mdblistDigitalEnabled) { state.mdblistDigitalEnabled = it; save() },
+                ),
+                state,
+            )
+            if (state.mdblistMasterEnabled && state.mdblistListsEnabled && state.mdblistApiKey.isNotBlank()) ListsOnHome(state)
+        }
+        "opensubtitles" -> {
+            SmallNote("OpenSubtitles finds subtitles in the player. Add an API key and choose your languages. Signing in is optional and can increase your daily download limit.")
+            val subtitles = state.subtitles
+            ExtraCard(
+                "CC", badgeColours[2], "Subtitles", "From OpenSubtitles, in the player", subtitles.key, "OpenSubtitles API key", subtitles.isOn, subtitles::switch,
+                check = { key ->
+                    checkKey({
+                        Request.Builder().url("https://api.opensubtitles.com/api/v1/subtitles?imdb_id=133093&languages=en").header("Api-Key", key)
+                            .header("User-Agent", com.pova.ui.data.OpenSubtitles.AGENT).header("Accept", "application/json").build()
+                    }, "data")
+                },
+                onSave = subtitles::saveKey, optionsTitle = "Languages",
+                options = com.pova.ui.data.OpenSubtitles.names.map { (code, name) -> Option(name, code in subtitles.languages) { subtitles.pick(code, it) } },
+                state,
+            )
+            if (subtitles.isReady) SubtitleAccount(subtitles)
+        }
     }
-    ExtraCard(
-        "★", badgeColours[0], "Ratings and lists", "Scores from several websites, lists on Home", state.mdblistApiKey, "MDBList key", state.mdblistMasterEnabled, { state.mdblistMasterEnabled = it; save() },
-        check = { key -> checkKey({ Request.Builder().url("https://api.mdblist.com/imdb/movie/tt0133093?apikey=" + android.net.Uri.encode(key)).build() }, "ratings") },
-        onSave = {
-            state.mdblistApiKey = it
-            state.mdblistMasterEnabled = it.isNotBlank()
-            save()
-        },
-        optionsTitle = "What it adds",
-        options = listOf(
-            Option("Lists on Home", state.mdblistListsEnabled) { state.mdblistListsEnabled = it; save() },
-            Option("IMDb", state.mdblistImdbEnabled) { state.mdblistImdbEnabled = it; save() },
-            Option("Rotten Tomatoes", state.mdblistRtEnabled) { state.mdblistRtEnabled = it; save() },
-            Option("Popcorn", state.mdblistPopcornEnabled) { state.mdblistPopcornEnabled = it; save() },
-            Option("Metacritic", state.mdblistMetacriticEnabled) { state.mdblistMetacriticEnabled = it; save() },
-            Option("Letterboxd", state.mdblistLetterboxdEnabled) { state.mdblistLetterboxdEnabled = it; save() },
-            Option("TMDb", state.mdblistTmdbEnabled) { state.mdblistTmdbEnabled = it; save() },
-            Option("Trakt", state.mdblistTraktEnabled) { state.mdblistTraktEnabled = it; save() },
-            Option("Average", state.mdblistAvgEnabled) { state.mdblistAvgEnabled = it; save() },
-            Option("Online since", state.mdblistDigitalEnabled) { state.mdblistDigitalEnabled = it; save() },
-        ),
-        state,
-    )
-    if (state.mdblistMasterEnabled && state.mdblistListsEnabled && state.mdblistApiKey.isNotBlank()) ListsOnHome(state)
-    val subtitles = state.subtitles
-    ExtraCard(
-        "CC", badgeColours[2], "Subtitles", "From OpenSubtitles, in the player", subtitles.key, "OpenSubtitles API key", subtitles.isOn, subtitles::switch,
-        check = { key ->
-            checkKey({
-                Request.Builder().url("https://api.opensubtitles.com/api/v1/subtitles?imdb_id=133093&languages=en").header("Api-Key", key)
-                    .header("User-Agent", com.pova.ui.data.OpenSubtitles.AGENT).header("Accept", "application/json").build()
-            }, "data")
-        },
-        onSave = subtitles::saveKey, optionsTitle = "Languages",
-        options = com.pova.ui.data.OpenSubtitles.names.map { (code, name) -> Option(name, code in subtitles.languages) { subtitles.pick(code, it) } },
-        state,
-    )
-    if (subtitles.isReady) SubtitleAccount(subtitles)
     SmallNote("Your keys stay on this device.", Icons.Rounded.Lock)
 }
 
@@ -559,10 +578,40 @@ private fun ExtraCard(
             Text("$optionsTitle · ${options.count { it.on }} of ${options.size} on", Modifier.weight(1f), color = Color.White, fontSize = PovaTextSize.body, fontWeight = FontWeight.SemiBold)
             Text(if (choosing) "Done" else "Choose", color = LocalPovaColors.current.accent, fontSize = PovaTextSize.body, fontWeight = FontWeight.Bold)
         }
-        if (choosing) FlowRow(horizontalArrangement = Arrangement.spacedBy(PovaSpace.small), verticalArrangement = Arrangement.spacedBy(PovaSpace.small)) {
-            options.forEach { option -> OptPill(option.name, option.on) { option.set(!option.on) } }
+        if (choosing) {
+            if (optionsTitle == "Languages") {
+                SmallNote("Search for subtitles in the selected languages. Keep at least one language selected.")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(PovaSpace.small), verticalArrangement = Arrangement.spacedBy(PovaSpace.small)) {
+                    options.forEach { option -> OptPill(option.name, option.on) { option.set(!option.on) } }
+                }
+            } else options.forEach { option ->
+                SwitchRow(option.name, optionHelp(option.name), option.on, onChange = option.set)
+            }
         }
     }
+}
+
+private fun optionHelp(name: String) = when (name) {
+    "Daily Top 10" -> "Show a ranked row of popular titles on Home."
+    "Hero choices" -> "Choose TMDB feeds for the large banner on Home."
+    "Artwork" -> "Use TMDB backdrops and title logos."
+    "Similar titles" -> "Suggest related films and series on the details page."
+    "Collections" -> "Show other films in the same collection."
+    "Where to watch" -> "List streaming services available in your country."
+    "Episode pictures" -> "Show a still image for each episode when available."
+    "Rating map" -> "Compare episode ratings across seasons."
+    "Popular on streaming" -> "Show popular titles from your chosen services on Home."
+    "Lists on Home" -> "Add MDBList lists as rows on Home."
+    "IMDb" -> "Show the IMDb audience rating out of 10."
+    "Rotten Tomatoes" -> "Show the percentage of positive critic reviews."
+    "Popcorn" -> "Show the Rotten Tomatoes audience score."
+    "Metacritic" -> "Show the weighted critic score out of 100."
+    "Letterboxd" -> "Show how Letterboxd members rated the film."
+    "TMDb" -> "Show the TMDB community rating."
+    "Trakt" -> "Show the Trakt community rating."
+    "Average" -> "Show the combined rating supplied by MDBList."
+    "Online since" -> "Show the digital release date when known."
+    else -> "Show this score on title details."
 }
 
 // ---- What the hero shows
@@ -600,13 +649,16 @@ internal fun HeroChoice(state: PovaAppState) {
             if (picks.isEmpty()) addAll(state.heroSourceRowKeys.distinct().take(2))
         }
     }
-    var rows by remember { mutableStateOf(rowPicks.isNotEmpty()) }
+    var rows by remember { mutableStateOf(false) }
     fun toggle(selected: MutableList<String>, key: String) {
         if (selected.remove(key)) return
         if (selected.size == 2) selected.removeAt(0)
         selected.add(key)
     }
-    val done = { state.settingsSubRoute = "layout" }
+    val done = {
+        rows = false
+        state.settingsSubRoute = "layout"
+    }
     fun keep(feeds: String) {
         state.storage.saveString("hero_tmdb_filters", feeds)
         state.heroTmdbFiltersRaw = feeds
@@ -614,7 +666,7 @@ internal fun HeroChoice(state: PovaAppState) {
     }
     Column(verticalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
         Text("Pick up to two. They fill the large cards on Home.", color = Color.White.copy(alpha = 0.70f), fontSize = PovaTextSize.body)
-        if (token.isBlank()) GlassGroup({ GlassRow("These need a free TMDB key", "Add it in Extras", Icons.Rounded.Lock, { state.settingsSubRoute = "extras" }) })
+        if (token.isBlank()) GlassGroup({ GlassRow("These need a free TMDB key", "Add it in Extras", Icons.Rounded.Lock, { state.settingsSubRoute = "tmdb" }) })
         heroFeeds.chunked(if (isWide) 4 else 2).forEach { line ->
             Row(horizontalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
                 line.forEach { feed ->
@@ -644,7 +696,7 @@ internal fun HeroChoice(state: PovaAppState) {
                 keep("")
                 state.setHeroSources(rowPicks.toList())
                 done()
-            } else if (picks.isNotEmpty() && token.isBlank()) state.settingsSubRoute = "extras" else {
+            } else if (picks.isNotEmpty() && token.isBlank()) state.settingsSubRoute = "tmdb" else {
                 val wanted = picks.toList()
                 keep(wanted.joinToString(","))
                 if (wanted.isEmpty()) {
@@ -652,14 +704,17 @@ internal fun HeroChoice(state: PovaAppState) {
                     state.rebuildHeroFromCurrentRows()
                     state.syncCatalogs()
                 } else com.pova.ui.PovaApp.scope.launch(Dispatchers.Main) {
-                    val items = fetchTmdbHeroFeed(token, wanted, country)
+                    val filters = state.settings.tmdbFilters
+                    val watched = if (filters.hideWatched) state.watchedKeys.toList() else emptyList()
+                    val items = fetchTmdbHeroFeed(token, wanted, country, TmdbSelection(filters, watched))
                     // The choice may have changed again while this was loading.
-                    if (items.isNotEmpty() && state.heroTmdbFiltersRaw == wanted.joinToString(",")) {
+                    if ((items.isNotEmpty() || filters.active) && state.heroTmdbFiltersRaw == wanted.joinToString(",") &&
+                        filters == state.settings.tmdbFilters && (!filters.hideWatched || watched == state.watchedKeys.toList())) {
                         state.catalog.heroItems.clear()
                         state.enrichedHeroKeys.clear()
                         state.catalog.heroItems.addAll(items)
                         state.heroIndex = 0
-                        state.loadedTmdbHeroFilterKey = "$token|${wanted.joinToString(",")}|${state.tmdbHeroFiltersEnabled}"
+                        state.loadedTmdbHeroFilterKey = "$token|${wanted.joinToString(",")}|${state.tmdbHeroFiltersEnabled}|$country|$filters|${watched.hashCode()}"
                     }
                 }
                 done()
@@ -680,6 +735,45 @@ private fun FeedTile(feed: HeroFeed, chosen: Boolean, modifier: Modifier, onClic
         SerifTitle(feed.name, Modifier.align(Alignment.BottomStart).padding(PovaSpace.medium), size = 16.sp)
         if (chosen) Box(Modifier.align(Alignment.TopEnd).padding(PovaSpace.small).size(26.dp).clip(CircleShape).accentFill(), Alignment.Center) {
             Icon(Icons.Rounded.Check, "Chosen", tint = c.onAccent, modifier = Modifier.size(17.dp))
+        }
+    }
+}
+
+@Composable
+internal fun HealthPage(state: PovaAppState) {
+    val history = com.pova.ui.data.addonHealth
+    val revision by history.updates.collectAsState()
+    val scope = rememberCoroutineScope()
+    var testing by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
+        SmallNote("Last 10 requests per add-on during this session. Time averages successful replies. Failing means the last request failed. Slow means 3 seconds or longer.")
+        val enabled = state.installedAddons.filter { it.enabled }
+        if (enabled.isNotEmpty()) {
+            MainButton(if (testing) "Checking…" else "Test enabled add-ons", Modifier.fillMaxWidth(), icon = null) {
+                if (!testing) {
+                    testing = true
+                    scope.launch {
+                        try {
+                            for (addon in enabled) {
+                                if (state.installedAddons.none { it.enabled && it.manifestUrl == addon.manifestUrl }) continue
+                                try {
+                                    com.pova.ui.data.AddonRepository.fetchManifest(addon.manifestUrl)
+                                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                                catch (_: Exception) { /* The failed request is already counted. */ }
+                            }
+                        } finally { testing = false }
+                    }
+                }
+            }
+            SmallNote("Checks manifests only. No automatic tests or disabling.")
+        } else SmallNote("No enabled add-ons.")
+        state.installedAddons.forEach { addon ->
+            val recent = remember(revision, addon.baseUrl) { history.recent(addon.baseUrl) }
+            GlassGroup({
+                SwitchRow(addon.name, if (addon.enabled) com.pova.ui.data.healthSummary(recent) else "Paused", addon.enabled) {
+                    scope.launch { state.toggleAddonEnabled(addon) }
+                }
+            })
         }
     }
 }

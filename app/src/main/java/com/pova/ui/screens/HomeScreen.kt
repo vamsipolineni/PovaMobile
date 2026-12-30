@@ -1,5 +1,6 @@
 package com.pova.ui.screens
 
+import com.pova.ui.data.TmdbSelection
 import com.pova.ui.components.christmasSnow
 import com.pova.ui.components.christmasLights
 import com.pova.ui.components.christmasHat
@@ -214,13 +215,17 @@ private fun HeroLoader(state: PovaAppState) {
         state.storage.getString("daily_token", "")
     }
     val heroFiltersRaw = state.heroTmdbFiltersRaw
-    val desiredTmdbKey = "$tmdbToken|$heroFiltersRaw|${state.tmdbMasterEnabled && state.tmdbHeroFiltersEnabled}"
+    val filters = state.settings.tmdbFilters
+    val watched = if (filters.hideWatched) state.watchedKeys.toList() else emptyList()
+    val desiredTmdbKey = remember(tmdbToken, heroFiltersRaw, state.tmdbMasterEnabled, state.tmdbHeroFiltersEnabled, filters, watched, country) {
+        "$tmdbToken|$heroFiltersRaw|${state.tmdbMasterEnabled && state.tmdbHeroFiltersEnabled}|$country|$filters|${watched.hashCode()}"
+    }
     LaunchedEffect(desiredTmdbKey, state.isOffline, state.hasEnabledAddons) {
         if (!state.hasEnabledAddons || state.isOffline || !state.tmdbMasterEnabled || !state.tmdbHeroFiltersEnabled || tmdbToken.isBlank() || heroFiltersRaw.isBlank()) return@LaunchedEffect
         if (state.loadedTmdbHeroFilterKey == desiredTmdbKey && state.heroItems.isNotEmpty()) return@LaunchedEffect
         val keys = heroFiltersRaw.split(",").filter { it.isNotBlank() }
-        val tmdbItems = fetchTmdbHeroFeed(tmdbToken, keys, country)
-        if (tmdbItems.isNotEmpty()) {
+        val tmdbItems = fetchTmdbHeroFeed(tmdbToken, keys, country, TmdbSelection(filters, watched))
+        if (tmdbItems.isNotEmpty() || filters.active) {
             androidx.compose.runtime.snapshotFlow { state.catalog.heroHeld || state.catalog.homeHidden }.first { !it }
             androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
                 state.catalog.heroItems.clear()
@@ -471,7 +476,7 @@ fun HomeScreen(state: PovaAppState) {
                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 48.dp)) {
                     EmptyMessageCard(
                         title = if (state.hasSelectedHomeCatalogs) "No Content Returned" else "No Home catalogs selected",
-                        message = if (!state.hasSelectedHomeCatalogs) "Enable Catalog and choose rows in Settings → Sources & Catalogs."
+                        message = if (!state.hasSelectedHomeCatalogs) "Enable Catalog and choose rows in Settings → Add-ons."
                                       else state.addonError ?: "Your enabled addons didn't return any movies or shows yet.",
                         iconText = "!",
                         actionLabel = if (state.hasSelectedHomeCatalogs) "Retry Loading" else null,
@@ -507,8 +512,8 @@ fun HomeScreen(state: PovaAppState) {
         val lists = if (state.isKids) emptyList() else extras.listRows
         val rowsByKey = (state.catalogRows + lists).associateBy { it.key }
         val allHomeKeys = buildList {
-            if (hasMosaic) add("premiere_mosaic")
             if (hasCw) add("cw_row")
+            if (hasMosaic) add("premiere_mosaic")
             if (hasGilded) add("gilded_chart")
             if (hasStreaming) add("streaming_today")
             lists.forEach { add(it.key) }

@@ -304,6 +304,9 @@ internal fun DownloadShelf(state: PovaAppState) {
                     }
                 }.getOrDefault(emptyList())
             }
+            if (downloads.isNotEmpty() && downloads.all {
+                    it.status == DownloadManager.STATUS_SUCCESSFUL || it.status == DownloadManager.STATUS_FAILED
+                }) break
             delay(2000)
             lifecycle.untilSeen()
         }

@@ -73,8 +73,15 @@ class HeroPickerCheck {
         tap("Use these · 2 of 2")
         assertEquals("Beta,Alpha",storage.getString("hero_source_keys",""))
         assertEquals("Beta · Alpha",heroChoiceNames(state))
+        rule.onNodeWithText("Beta").assertDoesNotExist()
         rule.runOnIdle { page++ }
+        rule.onNodeWithText("Beta").assertDoesNotExist()
+        rule.onNodeWithText("Use these · 2 of 2").assertExists()
+        tap("Or use up to two add-on rows")
         rule.onAllNodesWithContentDescription("Chosen", useUnmergedTree = true).assertCountEquals(2)
+        tap("Or use up to two add-on rows")
+        rule.runOnIdle { page++ }
+        rule.onNodeWithText("Alpha").assertDoesNotExist()
         rule.onNodeWithText("Use these · 2 of 2").assertExists()
         val restored = SettingsViewModel(storage, AppSession(storage))
         assertEquals(listOf("Beta", "Alpha"), restored.heroSourceRowKeys.toList())
@@ -99,6 +106,7 @@ class HeroPickerCheck {
         tap("Gamma")
         tap("Use these · 2 of 2")
         assertEquals(listOf("Alpha","Gamma"),state.heroSourceRowKeys.toList())
+        tap("Or use up to two add-on rows")
         tap("Alpha")
         tap("Use these · 1 of 2")
         assertEquals(listOf("Gamma"),state.heroSourceRowKeys.toList())

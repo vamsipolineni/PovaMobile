@@ -34,6 +34,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Celebration
@@ -123,11 +125,11 @@ import kotlinx.coroutines.launch
 
 /** Where Back leads from a settings page: null is the main one. */
 internal fun settingsParent(route: String?): String? = when {
-    route == "subtitles" -> "playback"
+    route == "health" -> "discovery"
     route == "hero" -> "layout"
     siteOf(route) != null -> "sync"
-    route == "top10" || route == "services" -> "extras"
-    route == "extras" || route == "live" || route?.startsWith("addon:") == true -> "discovery"
+    route == "top10" || route == "services" || route == "tmdbFilters" -> "tmdb"
+    route == "tmdb" || route == "mdblist" || route == "opensubtitles" || route == "live" || route?.startsWith("addon:") == true -> "discovery"
     route?.startsWith("licence:") == true -> "licences"
     else -> null
 }
@@ -202,14 +204,13 @@ private fun SettingsHome(state: PovaAppState) {
         item { ProfileBand(state) }
         item {
             val addons = state.installedAddons.count { it.enabled }
-            val people = state.profiles.size
             val tiles = listOf(
                 Tile("Appearance", "Theme, language, glass", Icons.Rounded.Palette, open("appearance")),
-                Tile("Layout", "Hero, rows and menu", Icons.Rounded.Widgets, open("layout")),
-                Tile("Sources", if (addons == 1) "1 add-on on" else "$addons add-ons on", Icons.Rounded.Extension, open("discovery")),
-                Tile("Playback", "Sound, subtitles", Icons.Rounded.PlayCircle, open("playback")),
-                Tile("Profiles", (if (people == 1) "1 person" else "$people people") + if (state.pin.isSet) " · PIN is set" else "", Icons.Rounded.Group, open("profiles")),
-                Tile("Your year", "A card to share", Icons.Rounded.Celebration, open("year")),
+                Tile("Home & layout", "Hero, rows and menu", Icons.Rounded.Widgets, open("layout")),
+                Tile("Playback", "Gestures and speed", Icons.Rounded.PlayCircle, open("playback")),
+                Tile("Subtitles", "Fonts, size and style", Icons.Rounded.Subtitles, open("subtitles")),
+                Tile("Sources", "Quality and sorting", Icons.Rounded.Dns, open("sorting")),
+                Tile("Add-ons", "$addons on · Health", Icons.Rounded.Extension, open("discovery")),
             )
             Column(verticalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
                 tiles.chunked(if (isWide) 3 else 2).forEach { row ->
@@ -220,6 +221,8 @@ private fun SettingsHome(state: PovaAppState) {
         item { GroupTitle("You") }
         item {
             GlassGroup(
+                { GlassRow("Profiles", if (state.pin.isSet) "Manage profiles and PIN" else "Manage profiles", Icons.Rounded.Group, open("profiles")) },
+                { GlassRow("Your year", "A card to share", Icons.Rounded.Celebration, open("year")) },
                 { GlassRow("Your profile", "Saved and watched", Icons.Rounded.Person, open("account")) },
                 if (state.account.isReady) ({ GlassRow("Account", state.account.email ?: "Not logged in", Icons.Rounded.CloudQueue, open("login")) }) else null,
                 { GlassRow("Keep in sync", state.sync.links.filter { it.isLinked }.joinToString { it.site.label }.ifEmpty { "Trakt, SIMKL and AniList" }, Icons.Rounded.Sync, open("sync")) },
@@ -384,10 +387,15 @@ private fun SettingsPage(route: String, state: PovaAppState) {
                         "appearance" -> "Appearance"
                         "layout" -> "Layout"
                         "hero" -> "Hero shows"
-                        "discovery" -> "Sources"
-                        "extras" -> "Extras"
+                        "discovery" -> "Add-ons"
+                        "sorting" -> "Sources"
+                        "health" -> "Add-on health"
+                        "tmdb" -> "TMDB"
+                        "mdblist" -> "MDBList"
+                        "opensubtitles" -> "OpenSubtitles"
                         "top10" -> "Daily Top 10"
                         "services" -> "Streaming services"
+                        "tmdbFilters" -> "Content filters"
                         "live" -> "Add a playlist"
                         "subtitles" -> "Subtitles"
                         "account" -> "Your profile"
@@ -412,10 +420,13 @@ private fun SettingsPage(route: String, state: PovaAppState) {
             route == "layout" -> layoutPage(state)
             route == "hero" -> item { HeroChoice(state) }
             route == "discovery" -> sourcesPage(state)
+            route == "sorting" -> item { SortingPage(state) }
+            route == "health" -> item { HealthPage(state) }
             route == "live" -> playlistsPage(state)
-            route == "extras" -> item { Extras(state) }
+            route == "tmdb" || route == "mdblist" || route == "opensubtitles" -> item { Extras(state, route) }
             route == "top10" -> item { TopTenPage(state) }
             route == "services" -> item { ServicesPage(state) }
+            route == "tmdbFilters" -> item { TmdbFiltersPage(state) }
             route == "subtitles" -> item { SubtitlePage(state) }
             route == "account" -> item { ProfilePage(state) }
             route == "profiles" -> item { ProfilesPage(state) }
@@ -562,6 +573,16 @@ private fun HeroDrawing(style: HeroStyle) {
 }
 
 private fun LazyListScope.playbackPage(state: PovaAppState) {
+    val prefs = state.settings
+    item {
+        GlassGroup(
+            { SwitchRow("Hold for 2× speed", "Release to return to your speed", prefs.holdSpeed) { prefs.holdSpeed = it; state.persistPrefs() } },
+            { ChoiceRow("Double-tap to seek", com.pova.ui.model.seekIntervals, prefs.tapSeconds, { "$it s" }) { prefs.tapSeconds = it; state.persistPrefs() } },
+            { SwitchRow("Brightness swipe", "Slide up or down on the left", prefs.brightnessSwipe) { prefs.brightnessSwipe = it; state.persistPrefs() } },
+            { SwitchRow("Volume swipe", "Slide up or down on the right", prefs.volumeSwipe) { prefs.volumeSwipe = it; state.persistPrefs() } },
+        )
+    }
+    item { GroupTitle("Episodes and playback") }
     item {
         GlassGroup(
             { SwitchRow("Play next episode", "Counts down, then starts it", state.autoPlayNext) { state.autoPlayNext = it; state.persistPrefs() } },
@@ -581,11 +602,53 @@ private fun LazyListScope.playbackPage(state: PovaAppState) {
             { ChoiceRow("Speed", (0..4).toList(), state.defaultSpeedIdx, { listOf("0.75×", "1×", "1.25×", "1.5×", "2×")[it] }) { state.defaultSpeedIdx = it; state.persistPrefs() } },
         )
     }
-    item { GlassGroup({ GlassRow("Subtitles", "Size, background and edge", onClick = { state.settingsSubRoute = "subtitles" }) }) }
+}
+
+@Composable
+private fun SortingPage(state: PovaAppState) {
+    val rules = state.settings.streamRules
+    fun save(next: com.pova.ui.data.StreamRules) {
+        state.settings.streamRules = next
+        next.save(state.storage)
+    }
+    val options = com.pova.ui.data.StreamRules.qualities
+    Column(verticalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
+        GlassGroup({ SwitchRow("Smart sorting", "Rank sources when choosing a stream", rules.enabled) { save(rules.copy(enabled = it)) } })
+        if (rules.enabled) GlassGroup(
+            { ChoiceRow("Mobile data", options, rules.mobile, { it }) { save(rules.copy(mobile = it)) } },
+            { ChoiceRow("Wi-Fi", options, rules.wifi, { it }) { save(rules.copy(wifi = it)) } },
+            { SwitchRow("Prefer cached streams", "Within the same resolution", rules.cached) { save(rules.copy(cached = it)) } },
+            { ChoiceRow("Picture format", com.pova.ui.data.StreamRules.pictures, rules.picture, { it }) { save(rules.copy(picture = it)) } },
+            { SwitchRow("Hide CAM and TS", "Show all sources to see hidden copies", rules.hideCam) { save(rules.copy(hideCam = it)) } },
+        )
+        SmallNote("Ranking uses source labels and display capabilities. Automatic episode playback keeps your previous source preferences.")
+        GlassGroup({ GlassRow("Add-ons", "Manage providers and check health", onClick = { state.settingsSubRoute = "discovery" }) })
+    }
 }
 
 @Composable
 private fun SubtitlePage(state: PovaAppState) = Column(verticalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
+    val context = LocalContext.current
+    val profile = state.activeProfile.id
+    val scope = rememberCoroutineScope()
+    var revision by remember(profile) { mutableStateOf(0) }
+    var busy by remember { mutableStateOf(false) }
+    val imported = captionTypeface(profile, revision)
+    fun changeFont(uri: android.net.Uri?) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            try {
+                changeCaptionFont(context, profile, uri)
+                revision++
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { state.toastMessage = "Choose a valid TTF or OTF font up to 20 MB." }
+            finally { busy = false }
+        }
+    }
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) changeFont(uri) }
     Box(Modifier.fillMaxWidth().height(208.dp).clip(RoundedCornerShape(26.dp)).border(1.dp, cardRim, RoundedCornerShape(26.dp)), Alignment.BottomCenter) {
         Scene(R.drawable.sample_ferry, Modifier.fillMaxSize())
         val edge = when (state.subtitleEdgeMode) {
@@ -598,6 +661,7 @@ private fun SubtitlePage(state: PovaAppState) = Column(verticalArrangement = Arr
             Modifier.padding(PovaSpace.roomy).clip(RoundedCornerShape(8.dp))
                 .background(Color.Black.copy(alpha = listOf(0f, 0.5f, 1f)[state.subtitleBgMode.coerceIn(0, 2)])).padding(horizontal = 12.dp, vertical = 6.dp),
             color = Color.White, fontSize = listOf(14.sp, 18.sp, 23.sp, 28.sp)[state.subtitleSizeLevel.coerceIn(0, 3)],
+            fontFamily = imported?.let { androidx.compose.ui.text.font.FontFamily(it) },
             fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, style = TextStyle(shadow = edge),
         )
     }
@@ -605,6 +669,11 @@ private fun SubtitlePage(state: PovaAppState) = Column(verticalArrangement = Arr
         { ChoiceRow("Text size", (0..3).toList(), state.subtitleSizeLevel, { listOf("Small", "Normal", "Large", "XL")[it] }) { state.subtitleSizeLevel = it; state.persistPrefs() } },
         { ChoiceRow("Background", (0..2).toList(), state.subtitleBgMode, { listOf("None", "See-through", "Solid")[it] }) { state.subtitleBgMode = it; state.persistPrefs() } },
         { ChoiceRow("Edge", (0..2).toList(), state.subtitleEdgeMode, { listOf("Outline", "Shadow", "None")[it] }) { state.subtitleEdgeMode = it; state.persistPrefs() } },
+    )
+    GlassGroup(
+        { GlassRow(if (busy) "Loading font…" else if (imported == null) "Import subtitle font" else "Replace subtitle font",
+            "TTF or OTF from this device", onClick = { if (!busy) pick.launch(arrayOf("*/*")) }) },
+        if (imported == null) null else ({ GlassRow("Use default font", "Remove the imported font", onClick = { changeFont(null) }) }),
     )
     SmallNote("The picture above changes as you choose.")
 }
@@ -668,15 +737,15 @@ private fun BackupPage(state: PovaAppState) {
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
-        BackupCard(Icons.Rounded.Backup, "Save a backup", "One file with your settings, add-ons and library") {
+        BackupCard(Icons.Rounded.Backup, "Save a backup", "Includes installed add-ons, app settings, saved titles, watch history, playback progress and custom lists.") {
             MainButton("Save backup file", Modifier.fillMaxWidth(), icon = null) {
                 save.launch("pova-backup-${java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())}.json")
             }
         }
-        BackupCard(Icons.Rounded.Restore, "Restore", "Bring everything back from that file") {
+        BackupCard(Icons.Rounded.Restore, "Restore", "Choose a Pova backup to restore your settings, add-ons and library.") {
             PovaButton("Choose a file", Modifier.fillMaxWidth(), main = false) { restore.launch(arrayOf("application/json", "text/plain")) }
         }
-        SmallNote("Handy for a new phone. Keep the file somewhere safe, and don't share it: add-on addresses can be private. Your TMDB key is not in it.", Icons.Rounded.Info)
+        SmallNote("Backups exclude TMDB and MDBList keys, the OpenSubtitles API key and login, PINs and live TV playlists.\n\nKeep your backup private. Add-on links can contain personal access tokens.", Icons.Rounded.Info)
     }
 }
 

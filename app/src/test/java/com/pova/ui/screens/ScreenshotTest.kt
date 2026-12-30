@@ -366,6 +366,53 @@ class ScreenshotTest {
     @Test fun premiumRows() = screen("premium_rows", { fill(it); it.showHero = false }) { HomeScreen(it) }
 @Test fun namedRows() = screen("rows_named", { fill(it); it.showHero = false; it.rowStyle = com.pova.ui.model.RowStyle.NAMED }) { HomeScreen(it) }
     @Test fun framedRows() = screen("rows_framed", { fill(it); it.showHero = false; it.rowStyle = com.pova.ui.model.RowStyle.FRAMED }, act = colours) { HomeScreen(it) }
+    @Test @Config(qualifiers = "w390dp-h320dp-xhdpi")
+    fun recommendationPosters() {
+        val source = gallery.first()
+        val matches = gallery.drop(1).take(4).mapIndexed { index, item ->
+            item.copy(type = source.type, genres = source.genres, rating = "8.$index", backgroundUrl = "art:white")
+        }
+        screen("recommendation_posters", { state ->
+            state.catalog.catalogRows.clear()
+            state.catalog.catalogRows.add(CatalogRow("test:movie:row", "Related", matches))
+        }, act = {
+            see("Because you watched " + source.title)
+            val sizes = matches.take(3).map { item ->
+                rule.onNodeWithText(item.title).assertDoesNotExist()
+                val node = rule.onNodeWithContentDescription(item.title).fetchSemanticsNode()
+                assertTrue(node.config.contains(androidx.compose.ui.semantics.SemanticsProperties.StateDescription))
+                node.size
+            }
+            assertTrue(sizes.maxOf { it.width } - sizes.minOf { it.width } <= 1)
+            rule.onNodeWithContentDescription(matches.last().title).assertDoesNotExist()
+        }) { state -> Column { Mosaic(state, listOf(source)) } }
+    }
+
+    @Test fun recommendationsBelowContinueWatching() {
+        val store = storage()
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            PovaTheme(Color(0xFF48B861), PovaLook.ARTWORK, 1f) {
+                val state = rememberPovaAppState(store)
+                remember {
+                    fill(state)
+                    state.showHero = false
+                    state.library.continueWatching.clear()
+                    state.library.continueWatching.add(gallery.first().copy(positionMs = 100_000L, durationMs = 5_000_000L))
+                    state.catalog.catalogRows.clear()
+                    state.catalog.catalogRows.add(CatalogRow("a:movie:top", "Test · Top Movies",
+                        gallery.drop(1).map { it.copy(genres = gallery.first().genres) }))
+                    true
+                }
+                HomeScreen(state)
+            }
+        }
+        rule.mainClock.advanceTimeBy(700)
+        val watching = rule.onNodeWithText("Continue Watching").fetchSemanticsNode().boundsInRoot
+        val picks = rule.onNodeWithText("Because you watched " + gallery.first().title).fetchSemanticsNode().boundsInRoot
+        assertTrue(watching.bottom <= picks.top)
+    }
+
     @Test fun streamingRow() = screen("rows_streaming", {
         fill(it); it.showHero = false; it.watchCountry = "IN"
         it.homeRowOrder.addAll(listOf("streaming_today", "a:movie:top"))
@@ -587,7 +634,7 @@ class ScreenshotTest {
     }
 
     @Test fun premiumDiscover() = screen("premium_discover", { fill(it) }) { SearchScreen(it) }
-    @Test @Config(qualifiers = "w390dp-h2000dp-xhdpi") fun extrasWithSubtitles() = settingsPage("extras_subtitles", "extras") { it.subtitles.saveKey("0123456789abcdef") }
+    @Test @Config(qualifiers = "w390dp-h2000dp-xhdpi") fun extrasWithSubtitles() = settingsPage("extras_subtitles", "opensubtitles") { it.subtitles.saveKey("0123456789abcdef") }
     @Test fun subtitlesInPlayer() = shoot("subtitles_in_player") {
         Box(Modifier.fillMaxSize().background(Color.Black).padding(24.dp)) {
             androidx.compose.foundation.layout.Column {
@@ -1129,15 +1176,54 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w390dp-h1860dp-xhdpi") fun premiumLayout() = settingsPage("layout", "layout")
     @Test @Config(qualifiers = "w390dp-h1360dp-xhdpi") fun premiumHeroShows() = settingsPage("hero_shows", "hero") { it.heroTmdbFiltersRaw = "popular,in_theatres" }
     @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi") fun premiumPlayback() = settingsPage("playback", "playback")
+    @Test fun smartSortingSettings() = settingsPage("smart_sorting", "sorting")
+    @Test fun addonHealthSettings() = settingsPage("addon_health", "health", act = {
+        rule.onNodeWithText("Test enabled add-ons").fetchSemanticsNode()
+    })
     @Test fun premiumSubtitles() = settingsPage("subtitles", "subtitles")
     @Test @Config(qualifiers = "w390dp-h1100dp-xhdpi") fun premiumAddons() = settingsPage("addons", "discovery")
     @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi") fun premiumAddon() = settingsPage("addon", "addon:https://north.test/manifest.json")
-    @Test fun premiumExtras() = settingsPage("extras", "extras")
-    @Test @Config(qualifiers = "w390dp-h1100dp-xhdpi") fun extrasWithAKey() = settingsPage("extras_key", "extras") { it.watchCountry = "IN"; it.storage.saveString("daily_token", "key") }
+    @Test @Config(qualifiers = "w390dp-h1250dp-xhdpi")
+    fun tmdbContentFilters() = settingsPage("tmdb_content_filters", "tmdbFilters") {
+        it.settings.applyTmdbFilters(com.pova.ui.data.TmdbFilters(languages = setOf("te", "en"), include = setOf(28, 53),
+            exclude = setOf(27), from = 2015, until = 2026, rating = 7.0, votes = 1000, hideWatched = true))
+    }
+
+    @Test @Config(qualifiers = "w390dp-h1500dp-xhdpi")
+    fun tmdbOptionsHelp() = settingsPage("tmdb_options_help", "tmdb", act = {
+        rule.onNodeWithText("Choose").performClick()
+        rule.mainClock.advanceTimeBy(500)
+        rule.onNodeWithText("Show a ranked row of popular titles on Home.").assertExists()
+    })
+
+    @Test @Config(qualifiers = "w390dp-h1500dp-xhdpi")
+    fun mdbOptionsHelp() = settingsPage("mdb_options_help", "mdblist", act = {
+        rule.onNodeWithText("Choose").performClick()
+        rule.mainClock.advanceTimeBy(500)
+        rule.onNodeWithText("Show the Rotten Tomatoes audience score.").assertExists()
+    })
+
+    @Test fun tmdbFilterPersistence() {
+        val store = storage()
+        fun settings() = com.pova.ui.model.SettingsViewModel(store, com.pova.ui.model.AppSession(store))
+        val defaults = settings()
+        assertFalse(defaults.tmdbFilters.active)
+        val choice = com.pova.ui.data.TmdbFilters(languages = setOf("te"), rating = 7.5, hideWatched = true)
+        defaults.applyTmdbFilters(choice)
+        val reopened = settings()
+        assertEquals(choice, reopened.tmdbFilters)
+        reopened.applyTmdbFilters(com.pova.ui.data.TmdbFilters.none)
+        assertFalse(settings().tmdbFilters.active)
+        assertEquals("tmdb", settingsParent("tmdbFilters"))
+    }
+
+    @Test fun premiumExtras() = settingsPage("extras", "tmdb")
+    @Test fun extrasRatings() = settingsPage("extras_ratings", "mdblist")
+    @Test @Config(qualifiers = "w390dp-h1100dp-xhdpi") fun extrasWithAKey() = settingsPage("extras_key", "tmdb") { it.watchCountry = "IN"; it.storage.saveString("daily_token", "key") }
     /** The page with the TMDB switch, off and with a key. */
     private fun restart(name: String, act: () -> Unit = {}, done: (PovaAppState) -> Unit = {}, onRestart: (PovaAppState) -> Unit = {}) {
         var state: PovaAppState? = null
-        screen(name, { settle(it, "extras"); it.storage.saveString("daily_token", "key"); it.tmdbMasterEnabled = false; state = it }, act = {
+        screen(name, { settle(it, "tmdb"); it.storage.saveString("daily_token", "key"); it.tmdbMasterEnabled = false; state = it }, act = {
             assertFalse(state!!.shell.asksRestart)
             rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("a switch") { it.config.contains(androidx.compose.ui.semantics.SemanticsActions.OnClick) && it.size == androidx.compose.ui.unit.IntSize(80, 46) })[0].performClick()
             rule.mainClock.advanceTimeBy(500)
@@ -1162,7 +1248,7 @@ class ScreenshotTest {
         assertTrue("TMDB was saved before", saved.getNow(false))
     }
     @Test fun restartOnlyWhenTmdbComesOn() = screen("restart_not_asked", { s ->
-        settle(s, "extras")
+        settle(s, "tmdb")
         fun asked(on: Boolean, newKey: Boolean = false) = s.shell.run { setTmdb(s, on, newKey); asksRestart.also { asksRestart = false } }
         s.storage.saveString("daily_token", ""); assertFalse("no key", asked(true, newKey = true)); asked(false)
         s.storage.saveString("daily_token", "key"); assertTrue("switched on", asked(true))

@@ -1,5 +1,7 @@
 package com.pova.ui.model
 
+import com.pova.ui.data.TmdbFilters
+
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -51,6 +53,15 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
     var showHero by mutableStateOf(storage.getBool("show_hero", true))
     var heroCinematicBg by mutableStateOf(storage.getBool("hero_cinematic_bg", true))
     var showHeroRating by mutableStateOf(storage.getBool("show_hero_rating", true))
+    internal var tmdbFilters by mutableStateOf(TmdbFilters.decode(storage.getString(TmdbFilters.key, "")))
+        private set
+
+    internal fun applyTmdbFilters(filters: TmdbFilters) {
+        if (filters == tmdbFilters) return
+        storage.saveString(TmdbFilters.key, filters.encode())
+        tmdbFilters = filters
+    }
+
     var heroTmdbFiltersRaw by mutableStateOf(storage.getString("hero_tmdb_filters", ""))
     // Manageable TMDB integration toggles
     var tmdbMasterEnabled by mutableStateOf(storage.getBool("tmdb_master_on", true))
@@ -129,6 +140,11 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
     var hardwareDecoding by mutableStateOf(storage.getBool("hw_decode", true))
     var smartDownloads by mutableStateOf(storage.getBool("smart_downloads", false))
     var autoPlayNext by mutableStateOf(storage.getBool("auto_play_next", true))
+    internal var streamRules by mutableStateOf(com.pova.ui.data.StreamRules.read(storage))
+    var holdSpeed by mutableStateOf(storage.getBool("hold_speed", true))
+    var tapSeconds by mutableIntStateOf(seekSeconds(storage.getString("tap_seconds", "10")))
+    var brightnessSwipe by mutableStateOf(storage.getBool("brightness_swipe", true))
+    var volumeSwipe by mutableStateOf(storage.getBool("volume_swipe", true))
     var skipIntroEnabled by mutableStateOf(storage.getBool("skip_intro", true))
     var moreIntros by mutableStateOf(storage.getBool("more_intros", true))
     var preferredAudioLang by mutableStateOf(storage.getString("pref_audio_lang", "auto"))
@@ -207,6 +223,11 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
         storage.saveBool("hw_decode", hardwareDecoding)
         storage.saveBool("auto_play_next", autoPlayNext)
         storage.saveBool("smart_downloads", smartDownloads)
+        streamRules.save(storage)
+        storage.saveBool("hold_speed", holdSpeed)
+        storage.saveString("tap_seconds", tapSeconds.toString())
+        storage.saveBool("brightness_swipe", brightnessSwipe)
+        storage.saveBool("volume_swipe", volumeSwipe)
         storage.saveBool("skip_intro", skipIntroEnabled)
         storage.saveBool("more_intros", moreIntros)
         storage.saveString("pref_audio_lang", preferredAudioLang)
@@ -282,6 +303,7 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
         showHero = storage.getBool("show_hero", true)
         heroCinematicBg = storage.getBool("hero_cinematic_bg", true)
         showHeroRating = storage.getBool("show_hero_rating", true)
+        tmdbFilters = TmdbFilters.decode(storage.getString(TmdbFilters.key, ""))
         heroTmdbFiltersRaw = storage.getString("hero_tmdb_filters", "")
         tmdbMasterEnabled = storage.getBool("tmdb_master_on", true)
         tmdbDailyChartEnabled = storage.getBool("tmdb_daily_chart", true)
@@ -333,6 +355,11 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
         episodeAlerts = storage.getBool("episode_alerts", true)
         autoPlayNext = storage.getBool("auto_play_next", true)
         smartDownloads = storage.getBool("smart_downloads", false)
+        streamRules = com.pova.ui.data.StreamRules.read(storage)
+        holdSpeed = storage.getBool("hold_speed", true)
+        tapSeconds = seekSeconds(storage.getString("tap_seconds", "10"))
+        brightnessSwipe = storage.getBool("brightness_swipe", true)
+        volumeSwipe = storage.getBool("volume_swipe", true)
         skipIntroEnabled = storage.getBool("skip_intro", true)
         moreIntros = storage.getBool("more_intros", true)
         preferredAudioLang = storage.getString("pref_audio_lang", "auto")

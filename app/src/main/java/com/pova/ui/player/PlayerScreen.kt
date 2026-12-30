@@ -77,7 +77,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
-import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
@@ -221,7 +220,8 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
     var ended by remember { mutableStateOf(false) }
     val orbit = LocalPovaColors.current.accent
     var captionColor by remember { mutableIntStateOf(0) }
-    var captionFont by remember { mutableIntStateOf(0) }
+    val importedFont = com.pova.ui.screens.captionTypeface(state.activeProfile.id)
+    var captionFont by remember(importedFont) { mutableIntStateOf(if (importedFont == null) 0 else 3) }
     var bufferedMs by remember { mutableLongStateOf(0L) }
     var videoTracks by remember { mutableStateOf<List<Triple<Int, Tracks.Group, Int>>>(emptyList()) }
     var pickedHeight by remember { mutableStateOf<Int?>(null) }
@@ -252,7 +252,11 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
                     .setPreferredAudioLanguage(state.preferredAudioLang).build()
             }
             addListener(object : Player.Listener {
-                override fun onRenderedFirstFrame() { renderedFrame = true; onStarted() }
+                override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                if (!cast.isCasting) currentPosMs = newPosition.positionMs.coerceAtLeast(0L)
+            }
+
+            override fun onRenderedFirstFrame() { renderedFrame = true; onStarted() }
 
                 override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
                     if (timeline.isEmpty) return
@@ -329,9 +333,11 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
     val onlineTracks=remember { androidx.compose.runtime.mutableStateListOf<Pair<String,String>>().apply {addAll(session.stream.captions)} }
     var fetching by remember { mutableStateOf(false) }
     val foundSubtitles = remember { androidx.compose.runtime.mutableStateListOf<com.pova.ui.data.FoundSubtitle>() }
-    var pickedSubtitle by remember { mutableStateOf<Long?>(null) }
+    var external by remember { mutableStateOf<ExternalCaptions?>(null) }
+    var captionView by remember { mutableStateOf<androidx.media3.ui.SubtitleView?>(null) }
+    val pickedSubtitle = external?.fileId
     val captionScope=rememberCoroutineScope()
-    var captionInput by remember { mutableStateOf<String?>(null) }
+    val captionInput = external?.input
     var subtitleShift by remember { mutableIntStateOf(0) }
     fun shiftSubtitles(byMs: Int?) {
         val timing = engine.subtitleTiming
@@ -340,29 +346,28 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
         interactionTick++
     }
     var captionJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-    fun attachCaption(input:String, found: Long? = null) {
+    fun cancelImport() {
         captionJob?.cancel()
-        captionJob=captionScope.launch {
-            captionError=null
+        captionError = null
+    }
+    fun attachCaption(input: String = "", found: Long? = null, label: String = "Imported",
+                      resolve: suspend () -> String = { input }) {
+        cancelImport()
+        captionJob = captionScope.launch {
+            captionError = "Loading subtitles…"
             try {
-                val path=prepareOrbitCaption(context,input)
-                val external=MediaItem.SubtitleConfiguration.Builder(android.net.Uri.fromFile(path))
-                    .setMimeType(when (path.extension) {
-                        "ass" -> androidx.media3.common.MimeTypes.TEXT_SSA
-                        "vtt" -> "text/vtt"
-                        else -> "application/x-subrip"
-                    })
-                    .setSelectionFlags(C.SELECTION_FLAG_DEFAULT).setLanguage("und").setLabel("Imported").build()
-                val item=exoPlayer.currentMediaItem?.buildUpon()?.setSubtitleConfigurations(listOf(external))?.build() ?: return@launch
-                exoPlayer.trackSelectionParameters=exoPlayer.trackSelectionParameters.buildUpon()
-                    .clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT,false)
-                    .setPreferredTextLanguage("und").build()
-                exoPlayer.setMediaItem(item,exoPlayer.currentPosition)
-                exoPlayer.prepare()
-                captionInput=input
-                pickedSubtitle=found
-            } catch(e:kotlinx.coroutines.CancellationException){throw e}
-            catch(e:Exception){captionError="Could not load subtitles. Use UTF-8 ASS, VTT or SRT."}
+                val url = resolve()
+                val path = prepareOrbitCaption(context, url)
+                val track = parseExternal(path, url, found, label)
+                exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
+                    .clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+                selectedSub = null
+                external = track
+                captionError = null
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: com.pova.ui.data.SubtitleProblem) { captionError = e.message }
+            catch (_: java.io.IOException) { captionError = "Could not read the subtitle file. Check the link or try another track." }
+            catch (_: Exception) { captionError = "No readable subtitles. Choose a UTF-8 ASS, VTT or SRT file." }
         }
     }
     val picker=androidx.activity.compose.rememberLauncherForActivityResult(
@@ -416,7 +421,14 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
         var lastSave = lastLook
         var savedPos = 0L
         while (true) {
-            if (showControls || cast.isCasting || showsNextUp(currentPosMs, durationMs)) delay(500)
+            if (!cast.isCasting && !isPlaying && !isBuffering) {
+                // Seek and resume events wake a paused player without a continuous half-second poll.
+                val position = currentPosMs
+                kotlinx.coroutines.withTimeoutOrNull(2_000) {
+                    androidx.compose.runtime.snapshotFlow { isPlaying || isBuffering || cast.isCasting || currentPosMs != position }.first { it }
+                }
+                lastLook = android.os.SystemClock.elapsedRealtime()
+            } else if (showControls || cast.isCasting || showsNextUp(currentPosMs, durationMs)) delay(500)
             else kotlinx.coroutines.withTimeoutOrNull(2_000) { androidx.compose.runtime.snapshotFlow { showControls }.first { it } }
             // Off the screen there is nothing to follow, unless a television plays on.
             if (!cast.isCasting) lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.STARTED) }
@@ -439,8 +451,8 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
     }
 
     // Apply live subtitle styling whenever settings change
-    LaunchedEffect(playerViewRef, state.subtitleSizeLevel, state.subtitleBgMode, state.subtitleEdgeMode,captionColor,captionBottom,captionBold,captionFont) {
-        playerViewRef?.subtitleView?.let { sv ->
+    LaunchedEffect(playerViewRef, captionView, state.subtitleSizeLevel, state.subtitleBgMode, state.subtitleEdgeMode,captionColor,captionBottom,captionBold,captionFont) {
+        listOfNotNull(playerViewRef?.subtitleView, captionView).forEach { sv ->
             val fracSizes = floatArrayOf(0.042f, 0.055f, 0.068f, 0.082f)
             val bgColors = intArrayOf(android.graphics.Color.TRANSPARENT, 0x99000000.toInt(), android.graphics.Color.BLACK)
             val edgeTypes = intArrayOf(
@@ -459,7 +471,7 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
                     android.graphics.Color.TRANSPARENT,
                     edgeTypes[state.subtitleEdgeMode.coerceIn(0, 2)],
                     android.graphics.Color.BLACK,
-                    android.graphics.Typeface.create(listOf(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.SERIF, android.graphics.Typeface.MONOSPACE)[captionFont], if (captionBold) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL),
+                    android.graphics.Typeface.create(listOf(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.SERIF, android.graphics.Typeface.MONOSPACE, importedFont ?: android.graphics.Typeface.DEFAULT)[captionFont], if (captionBold) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL),
                 ),
             )
         }
@@ -592,12 +604,38 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
             modifier = Modifier.fillMaxSize(),
         )
 
-        // Touch gesture layer: single-tap controls toggle, double-tap -10s/+10s seek, vertical left=brightness / right=volume
+        if (external != null) {
+            AndroidView(factory = { ctx -> androidx.media3.ui.SubtitleView(ctx).also { captionView = it } },
+                modifier = Modifier.fillMaxSize())
+            DisposableEffect(captionView, external, subtitleShift, exoPlayer) {
+                val stop = captionView?.let { external?.bind(exoPlayer, it, subtitleShift) }
+                onDispose { stop?.invoke() }
+            }
+            DisposableEffect(Unit) { onDispose { captionView = null } }
+        }
+
+        val prefs = state.settings
+        val canHold = com.pova.ui.model.holdAllowed(prefs.holdSpeed, isLocked, onAir, cast.isCasting)
+        var holding by remember { mutableStateOf(false) }
+        if (holding && canHold) {
+            DisposableEffect(exoPlayer) {
+                val oldSpeed = exoPlayer.playbackParameters
+                exoPlayer.setPlaybackSpeed(2f)
+                onDispose { exoPlayer.playbackParameters = oldSpeed }
+            }
+            Text("▶▶  2×", Modifier.align(Alignment.TopCenter).padding(top = 18.dp)
+                .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(24.dp))
+                .padding(horizontal = 18.dp, vertical = 8.dp), color = Color.White)
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(isLocked) {
+                .pointerInput(isLocked, onAir, canHold, prefs.tapSeconds) {
                     detectTapGestures(
+                        onLongPress = if (canHold) ({ _ -> if (exoPlayer.isPlaying) holding = true }) else null,
+                        onPress = {
+                            try { tryAwaitRelease() } finally { holding = false }
+                        },
                         onTap = {
                             if (panel.isNotEmpty()) {
                                 panel = ""
@@ -609,12 +647,13 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
                         onDoubleTap = { offset ->
                             if (isLocked || onAir) return@detectTapGestures
                             val isLeft = offset.x < size.width / 2f
-                            val delta = if (isLeft) -10_000L else 10_000L
+                            val seconds = prefs.tapSeconds
+                            val delta = seconds * if (isLeft) -1000L else 1000L
                             val target = (exoPlayer.currentPosition + delta).coerceIn(0L, durationMs.coerceAtLeast(1L))
                             exoPlayer.seekTo(target)
                             state.tap()
                             currentPosMs = target
-                            seekBadge = if (isLeft) "« 10s" else "10s »"
+                            seekBadge = if (isLeft) "« ${seconds}s" else "${seconds}s »"
                             interactionTick++
                         },
                     )
@@ -624,6 +663,7 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
                     detectVerticalDragGestures { change, dragAmount ->
                         change.consume()
                         val isLeftSide = change.position.x < size.width / 2f
+                        if (if (isLeftSide) !prefs.brightnessSwipe else !prefs.volumeSwipe) return@detectVerticalDragGestures
                         val delta = -dragAmount / size.height.toFloat() * 1.4f
                         if (isLeftSide) {
                             brightness = (brightness + delta).coerceIn(0.05f, 1f)
@@ -744,16 +784,20 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
                         captionError = problem ?: when {
                             onlineTracks.isNotEmpty() || foundSubtitles.isNotEmpty() -> null
                             state.subtitles.isReady -> "No subtitles found in your languages."
-                            else -> "No subtitles found. Add an OpenSubtitles key in Settings, under Sources, to find more."
+                            else -> "No subtitles found. Add an OpenSubtitles key in Settings, under Add-ons, to find more."
                         }
                     } finally {fetching=false}
                 }
         }
         fun off() {
+        cancelImport()
+        external = null
             exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
             selectedSub = null
         }
         fun read(g: Tracks.Group, i: Int) {
+        cancelImport()
+        external = null
             exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
                 .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i)).build()
             selectedSub = g to i
@@ -771,7 +815,8 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
         }
         @Composable
         fun SubtitleList() {
-            PanelRow("Off", selectedSub == null) { off() }
+            PanelRow("Off", selectedSub == null && external == null) { off() }
+        if (external?.input?.startsWith("content:") == true) PanelRow("Imported", true) {}
             // One line for each language; where it has several, they open on a page of their own.
             subtitleTracks.groupBy { language(it.first) }.forEach { (name, all) ->
                 PanelRow(name, all.any { selectedSub == (it.second to it.third) }, "${all.size}".takeIf { all.size > 1 }) {
@@ -781,16 +826,12 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
             foundSubtitles.forEach { one ->
                 val about = listOfNotNull(com.pova.ui.data.OpenSubtitles.names[one.language], one.release.ifEmpty { null }, if (one.forDeaf) "With sound notes" else null)
                 PanelRow(about.joinToString(" · "), pickedSubtitle == one.file) {
-                    if (!fetching && pickedSubtitle != one.file) captionScope.launch {
-                        fetching = true
-                        captionError = null
-                        try { attachCaption(state.subtitles.linkOf(one), one.file) }
-                        catch (e: com.pova.ui.data.SubtitleProblem) { captionError = e.message }
-                        finally { fetching = false }
+                    if (pickedSubtitle != one.file) attachCaption(found = one.file, label = about.firstOrNull() ?: "Imported") {
+                        state.subtitles.linkOf(one)
                     }
                 }
             }
-            onlineTracks.forEachIndexed { n, (lang, url) -> PanelRow("Online · $lang · ${n + 1}", captionInput == url) { attachCaption(url) } }
+            onlineTracks.forEachIndexed { n, (lang, url) -> PanelRow("Online · $lang · ${n + 1}", captionInput == url) { attachCaption(url, label = lang) } }
             captionError?.let { Text(it, Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = Color.White, fontSize = 13.sp) }
             PanelRow(if (fetching) "Searching…" else "Find subtitles") { findSubtitles() }
             PanelRow("Upload subtitles") { picker.launch(arrayOf("*/*")) }
@@ -875,7 +916,7 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
                     "Language" -> PanelCard { subtitleTracks.filter { language(it.first) == openLanguage }.forEach { (label, g, i) -> PanelRow(label.substringAfter(" · "), selectedSub == (g to i)) { read(g, i) } } }
                     "Subtitle timing" -> PanelTiming(subtitleShift, ::shiftSubtitles)
                     "Subtitle style" -> PanelCard {
-                        PanelChoice("Font", listOf("Default", "Serif", "Mono"), captionFont) { captionFont = it }
+                        PanelChoice("Font", listOfNotNull("Default", "Serif", "Mono", importedFont?.let { "Imported" }), captionFont) { captionFont = it }
                         PanelSlider("Text size", listOf("75%", "100%", "125%", "150%")[state.subtitleSizeLevel.coerceIn(0, 3)], state.subtitleSizeLevel.toFloat(), 0f..3f, 2) { state.subtitleSizeLevel = Math.round(it); state.persistPrefs() }
                         PanelSlider("Position", if (captionBottom == 8) "Default" else "$captionBottom%", captionBottom.toFloat(), 8f..32f, 2) { captionBottom = Math.round(it) }
                         PanelColours("Colour", listOf("White" to Color.White, "Yellow" to Color(0xFFFFE45C), "Cyan" to Color(0xFF5CE1F2)), captionColor) { captionColor = it }
@@ -894,7 +935,7 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, isStart: B
                                 }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                val reads = subtitleTracks.firstOrNull { selectedSub == (it.second to it.third) }?.let { language(it.first) } ?: "Off"
+                                val reads = external?.label ?: subtitleTracks.firstOrNull { selectedSub == (it.second to it.third) }?.let { language(it.first) } ?: "Off"
                                 val hears = audioTracks.firstOrNull { selectedAudio == (it.second to it.third) }?.let { language(it.first) } ?: "Original"
                                 PanelTile("Subtitles", reads, Icons.Outlined.Subtitles, Modifier.weight(1f)) { go("Subtitles") }
                                 PanelTile("Audio", hears, Icons.Rounded.MusicNote, Modifier.weight(1f), audioTracks.size > 1) { go("Audio") }

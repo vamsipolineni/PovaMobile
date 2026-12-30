@@ -1,5 +1,6 @@
 package com.pova.ui.screens
 
+import com.pova.ui.data.TmdbSelection
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.foundation.shape.CircleShape
@@ -24,6 +25,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import com.pova.ui.components.panel
 import com.pova.ui.components.RealPosterImage
+import com.pova.ui.components.cardRim
+import com.pova.ui.components.ratingPill
 import com.pova.ui.components.posterSpot
 import com.pova.ui.components.facts
 import com.pova.ui.components.meltLeft
@@ -59,10 +62,13 @@ internal fun HomeExtrasLoader(state: PovaAppState) {
             lifecycle.untilSeen()
         }
     }
-    LaunchedEffect(token, state.isOffline, state.tmdbStreamingEnabled, country, state.settings.pickedServices) {
+    val filters = state.settings.tmdbFilters
+    val watched = if (filters.hideWatched) state.watchedKeys.toList() else emptyList()
+    LaunchedEffect(token, state.isOffline, state.tmdbStreamingEnabled, country, state.settings.pickedServices, filters, watched) {
+        extras.clearStaleStreaming(watched)
         // After what is on the screen first.
         delay(1_200)
-        if (token.isNotBlank() && !state.isOffline && state.tmdbStreamingEnabled) extras.refreshStreaming(country)
+        if (token.isNotBlank() && !state.isOffline && state.tmdbStreamingEnabled) extras.refreshStreaming(country, watched)
     }
     LaunchedEffect(state.mdblistApiKey, state.mdblistMasterEnabled, state.mdblistListsEnabled, state.isOffline) {
         delay(1_500)
@@ -256,26 +262,33 @@ internal fun Mosaic(state:PovaAppState, history:List<CatalogItem>) {
     } ?: return
     Text("Because you watched "+picks.first.title,Modifier.padding(horizontal=PovaSpace.large),color=Color.White,
         fontSize=PovaTextSize.heading,lineHeight=24.sp,letterSpacing=(-0.25).sp,fontFamily=com.pova.ui.theme.PovaDisplayFont,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
-    Row(Modifier.fillMaxWidth().padding(18.dp,12.dp).height(234.dp),horizontalArrangement=Arrangement.spacedBy(PovaSpace.small)) {
-        MosaicTile(picks.second[0],state,Modifier.weight(1.1f).fillMaxHeight())
-        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(PovaSpace.small)){
-            for(i in 1..2) MosaicTile(picks.second[i],state,Modifier.weight(1f).fillMaxWidth())
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(PovaSpace.small),
+    ) {
+        picks.second.forEach { item ->
+            MosaicTile(item, state, Modifier.weight(1f).aspectRatio(2f / 3f))
         }
     }
 }
 
 @Composable
-private fun MosaicTile(item:CatalogItem,state:PovaAppState,modifier:Modifier){
+private fun MosaicTile(item: CatalogItem, state: PovaAppState, modifier: Modifier) {
     val spot = com.pova.ui.components.rememberPosterSpot()
-    Box(modifier.posterSpot(spot).clip(RoundedCornerShape(com.pova.ui.theme.CardCorner.poster)).clickable { state.openDetails(item, spot, item.backgroundUrl ?: item.posterUrl) }){
-        RealPosterImage(item.backgroundUrl?:item.posterUrl,item.title,Modifier.fillMaxSize())
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(.85f)))))
-        Text(item.title,Modifier.align(Alignment.BottomStart).padding(10.dp),color=Color.White,
-            fontWeight=FontWeight.Bold,fontSize=PovaTextSize.strong,maxLines=2,overflow=TextOverflow.Ellipsis)
+    val picture = item.posterUrl ?: item.backgroundUrl
+    val shape = RoundedCornerShape(com.pova.ui.theme.CardCorner.poster)
+    val card = modifier.posterSpot(spot).clip(shape).border(1.dp, cardRim, shape)
+        .clickable { state.openDetails(item, spot, picture) }
+    Box(if (state.showPosterMeta) card.ratingPill(item) else card) {
+        RealPosterImage(picture, item.title, Modifier.fillMaxSize(), nameMatters = true)
     }
 }
 
-internal suspend fun fetchTmdbHeroFeed(token: String, filterKeys: List<String>, country: String = "US"): List<CatalogItem> =
+internal suspend fun fetchTmdbHeroFeed(
+    token: String, filterKeys: List<String>, country: String = "US",
+    selection: TmdbSelection = TmdbSelection.all,
+    base: String = com.pova.ui.data.CinemetaEnricher.tmdbBase,
+): List<CatalogItem> =
     withContext(Dispatchers.IO) {
         if (token.isBlank()) return@withContext emptyList()
         val keys = if (filterKeys.isEmpty()) listOf("popular") else filterKeys.take(2)
@@ -301,9 +314,15 @@ internal suspend fun fetchTmdbHeroFeed(token: String, filterKeys: List<String>, 
                 "currently_airing" -> "tv/on_the_air?page=1" to true
                 else -> "movie/popular?page=1" to false
             }
-            val arr = Online.json("https://api.themoviedb.org/3/$endpoint", token, 6 * Online.HOUR)?.optJSONArray("results") ?: continue
+            val discover = "discover/movie?sort_by=popularity.desc"
+            val path = if (key == "popular") {
+                selection.filters.query(discover, false).takeUnless { it == discover } ?: endpoint
+            } else selection.filters.query(endpoint, isSeries)
+            val arr = Online.json("$base/$path", token, 6 * Online.HOUR)?.optJSONArray("results") ?: continue
             val limit = minOf(arr.length(), if (keys.size == 1) 10 else 5)
-            val rawObjs = (0 until limit).mapNotNull { arr.optJSONObject(it) }
+            val rawObjs = (0 until arr.length()).asSequence().mapNotNull { arr.optJSONObject(it) }
+                .filter { selection.filters.matches(it, isSeries) && !selection.hidden(isSeries, it.optInt("id"), null) }
+                .take(limit).toList()
             val fetched = kotlinx.coroutines.coroutineScope {
                 rawObjs.map { obj ->
                     async {
@@ -315,8 +334,9 @@ internal suspend fun fetchTmdbHeroFeed(token: String, filterKeys: List<String>, 
                         val backdrop = obj.optString("backdrop_path").takeIf { it.startsWith("/") }?.let { "https://image.tmdb.org/t/p/w1280$it" }
                         val dateStr = if (isSeries) obj.optString("first_air_date") else obj.optString("release_date")
                         val vote = obj.optDouble("vote_average", 0.0)
-                        val imdb = Online.json("https://api.themoviedb.org/3/${if (isSeries) "tv" else "movie"}/$tmdbId/external_ids", token, 30 * Online.DAY)
+                        val imdb = Online.json("$base/${if (isSeries) "tv" else "movie"}/$tmdbId/external_ids", token, 30 * Online.DAY)
                             ?.optString("imdb_id")?.takeIf { it.matches(Regex("tt[0-9]+")) }
+                        if (selection.hidden(isSeries, tmdbId, imdb)) return@async null
                         CatalogItem(
                             id = imdb ?: "tmdb:$tmdbId",
                             type = if (isSeries) "series" else "movie",

@@ -1,5 +1,6 @@
 package com.pova.ui.model
 
+import com.pova.ui.data.TmdbSelection
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -69,15 +70,32 @@ class HomeExtras(private val storage: PovaStorage, private val settings: Setting
         return true
     }
 
-    suspend fun refreshStreaming(country: String) {
+    private var lastSelection = TmdbSelection.all.filters
+    private var lastWatched = emptyList<String>()
+
+    internal fun clearStaleStreaming(watched: List<String>) {
+        val filters = settings.tmdbFilters
+        if (lastSelection != filters || lastWatched != watched) {
+            streaming = emptyList()
+            streamingFor = ""
+            lastSelection = filters
+            lastWatched = watched
+        }
+    }
+
+    suspend fun refreshStreaming(country: String, watched: List<String> = emptyList()) {
+        clearStaleStreaming(watched)
+        val filters = settings.tmdbFilters
         if (!refreshServices(country)) return
         val chosen = services.orEmpty().filter(settings::shows)
         val wanted = "$country ${LocalDate.now()} ${chosen.map { it.name }}"
         if (streamingFor == wanted) return
         if (!streamingFor.startsWith(country)) streaming = emptyList()
         else streaming = streaming.filter { shown -> chosen.any { it.name == shown.name } }
-        val fresh = kotlinx.coroutines.withContext(com.pova.ui.data.Online.InBackground) { Tmdb(token).streaming(chosen) }
-        if (fresh.isEmpty() && chosen.isNotEmpty()) return
+        val fresh = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO + com.pova.ui.data.Online.InBackground) {
+            Tmdb(token).streaming(chosen, TmdbSelection(filters, watched))
+        }
+        if (filters != settings.tmdbFilters || lastWatched != watched || (fresh.isEmpty() && chosen.isNotEmpty())) return
         streaming = fresh
         streamingFor = wanted
     }

@@ -246,7 +246,7 @@ object AddonRepository {
         val parsed = manifestUrl.toHttpUrl()
         val baseUrl = parsed.newBuilder().encodedPath(parsed.encodedPath.dropLast("manifest.json".length))
             .build().toString().let { if (parsed.query == null) it.trimEnd('/') else it }
-        val json = getJson(manifestUrl)
+        val json = addonHealth.measure(baseUrl, "Manifest") { getJson(manifestUrl) }
 
         val id = json.optString("id", baseUrl)
         val name = json.optString("name", "Addon")
@@ -344,7 +344,7 @@ object AddonRepository {
         }
         val encoded = if (extras.isEmpty()) "" else "/" + extras.joinToString("&")
         val url = endpoint(addon.baseUrl, "catalog/${segment(catalog.type)}/${segment(catalog.id)}$encoded.json")
-        val json = getJson(url)
+        val json = addonHealth.measure(addon.baseUrl, "Catalog") { getJson(url) }
         val metas = json.optJSONArray("metas") ?: return emptyList()
         return buildList {
             for (i in 0 until metas.length()) {
@@ -395,7 +395,7 @@ object AddonRepository {
                     try {
                         val encodedId = URLEncoder.encode(item.id, "UTF-8").replace("+", "%20")
                         val url = endpoint(addon.baseUrl, "meta/${segment(item.type)}/$encodedId.json")
-                        val json = getJson(url, pageClient)
+                        val json = addonHealth.measure(addon.baseUrl, "Details") { getJson(url, pageClient) }
                         val meta = json.optJSONObject("meta")?.takeIf { it.length() > 0 } ?: return@withTimeoutOrNull null
                         val updated = parseMetaSummary(meta, addon, item.type, item) ?: item
                         val castArr = meta.optJSONArray("cast")
@@ -562,7 +562,9 @@ object AddonRepository {
 
     suspend fun fetchCaptions(addon:InstalledAddon,type:String,videoId:String):List<Pair<String,String>> {
         val encoded=URLEncoder.encode(videoId,"UTF-8").replace("+","%20")
-        val rows=getJson(endpoint(addon.baseUrl, "subtitles/${segment(type)}/$encoded.json"),streamClient)
+        val rows = addonHealth.measure(addon.baseUrl, "Subtitles") {
+            getJson(endpoint(addon.baseUrl, "subtitles/${segment(type)}/$encoded.json"), streamClient)
+        }
             .optJSONArray("subtitles") ?: return emptyList()
         return (0 until rows.length()).mapNotNull { n ->
             val row=rows.optJSONObject(n) ?: return@mapNotNull null
@@ -574,7 +576,7 @@ object AddonRepository {
     suspend fun fetchStreams(addon: InstalledAddon, type: String, videoId: String): List<StreamSource> {
         val encodedId = URLEncoder.encode(videoId, "UTF-8").replace("+", "%20")
         val url = endpoint(addon.baseUrl, "stream/${segment(type)}/$encodedId.json")
-        val streams = getJson(url, streamClient).optJSONArray("streams") ?: return emptyList()
+        val streams = addonHealth.measure(addon.baseUrl, "Streams") { getJson(url, streamClient) }.optJSONArray("streams") ?: return emptyList()
         return buildList {
             for (index in 0 until streams.length()) {
                 val entry = streams.optJSONObject(index) ?: continue

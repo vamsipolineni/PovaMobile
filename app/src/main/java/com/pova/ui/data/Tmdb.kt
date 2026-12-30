@@ -224,14 +224,31 @@ class Tmdb(private val token: String, private val base: String = CinemetaEnriche
     }
 
     /** What is popular on each of these services. */
-    suspend fun streaming(services: List<StreamingService>): List<ServiceChart> = coroutineScope {
+    suspend fun streaming(services: List<StreamingService>) = streaming(services, TmdbSelection.all)
+
+    internal suspend fun streaming(services: List<StreamingService>, selection: TmdbSelection): List<ServiceChart> = coroutineScope {
         services.map { service ->
             async {
                 val titles = listOf(false, true).flatMap { series ->
-                    get("discover/${kind(series)}?with_watch_providers=${service.id}&watch_region=${service.country}&with_watch_monetization_types=flatrate&sort_by=popularity.desc")
-                        ?.optJSONArray("results").objects().mapNotNull { found -> title(found, series)?.let { it to found.optDouble("popularity", 0.0) } }
+                    val path = "discover/${kind(series)}?with_watch_providers=${service.id}&watch_region=${service.country}&with_watch_monetization_types=flatrate&sort_by=popularity.desc"
+                    get(selection.filters.query(path, series))?.optJSONArray("results").objects().mapNotNull { found ->
+                        if (!selection.filters.matches(found, series)) return@mapNotNull null
+                        title(found, series)?.let { it to found.optDouble("popularity", 0.0) }
+                    }
                 }
-                ServiceChart(service.id, service.name, titles.filter { it.first.posterUrl != null }.sortedByDescending { it.second }.map { it.first }.distinctBy { it.type to it.id }.take(10), service.country)
+                val ranked = titles.filter { it.first.posterUrl != null }.sortedByDescending { it.second }
+                    .map { it.first }.distinctBy { it.type to it.id }
+                val picked = mutableListOf<CatalogItem>()
+                for (item in ranked) {
+                    if (selection.needsIds) {
+                        val id = item.id.removePrefix(MARK).toIntOrNull() ?: continue
+                        val imdb = Online.cachedImdb("$base/${kind(item.isSeries)}/$id/external_ids")
+                        if (selection.hidden(item.isSeries, id, imdb)) continue
+                    }
+                    picked.add(item)
+                    if (picked.size == 10) break
+                }
+                ServiceChart(service.id, service.name, picked, service.country)
             }
         }.awaitAll().filter { it.titles.size >= 3 }
     }

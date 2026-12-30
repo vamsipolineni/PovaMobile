@@ -149,7 +149,8 @@ internal fun clock(time: Long): String {
 @Composable
 internal fun programmesNow(live: LiveViewModel, channel: LiveChannel): Pair<Programme?, Programme?> {
     val now = live.now
-    val found by produceState(live.remembered(channel), channel.key, now, live.guideChange) { value = live.upNext(channel) }
+    var found by remember(channel.key) { mutableStateOf(live.remembered(channel)) }
+    LaunchedEffect(channel.key, now, live.guideChange) { found = live.upNext(channel) }
     val on = found.firstOrNull { it.start <= now && it.end > now }
     return on to found.firstOrNull { it.start > now }
 }

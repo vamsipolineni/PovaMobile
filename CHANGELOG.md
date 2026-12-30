@@ -1,5 +1,25 @@
 # What changed in pova
 
+## 1.0.5
+
+### Added
+- Hold to play at twice the speed. Choose a double-tap jump of 5, 10, 15 or 30 seconds and control the brightness and volume gestures separately.
+- Import a TTF or OTF subtitle font for your profile.
+- Choose source preferences for mobile data and Wi-Fi, cached streams, HDR and Dolby Vision. Hide CAM and telesync copies or reveal all sources.
+- View recent add-on response times and failures, pause an add-on or check enabled manifests.
+
+### Changed
+- External ASS, SRT and VTT subtitles follow the playback clock without reloading the video.
+- Settings now has separate pages for playback, subtitles, sources and add-ons.
+- Reuse background gradients and glass outlines, and reduce idle player and completed download polling.
+
+### Fixed
+- Hero shows retains both selected add-on rows and opens with the list collapsed.
+- Transport stream files with metadata after the .ts extension stay visible.
+- Setup messages now point to Add-ons.
+- The open source picker follows changes between Wi-Fi and mobile data.
+- Subtitle font import rejects incomplete headers before replacing the current font.
+
 ## 1.0.4
 
 ### Added
