@@ -67,7 +67,7 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
         }
         if (hero != null) {
             append(hero.genres)
-            if (pair.size < 2) append(learnedGenres[logoKey(hero)].orEmpty())
+            if (pair.size < 2) append(learnedGenres[genreKey(hero)].orEmpty())
         }
         for (source in sources) append(source)
         return pair
@@ -76,7 +76,7 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
     internal fun rememberHeaderGenres(hero: CatalogItem, genres: List<String>) {
         if (genres.size <= headerGenres(hero).size) return
         if (learnedGenres.size >= 64) learnedGenres.remove(learnedGenres.keys.first())
-        learnedGenres[logoKey(hero)] = genres
+        learnedGenres[genreKey(hero)] = genres
     }
     var heroIndex by mutableIntStateOf(0)
     val hasEnabledAddons: Boolean get() = installedAddons.any { it.enabled }
@@ -399,7 +399,7 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
                 }
             }
         }
-        kotlinx.coroutines.withContext(com.pova.ui.data.Online.InBackground) { findLogos(heroItems.filter { item -> waiting.any { key(it) == key(item) } }, activeTmdbToken) }
+        kotlinx.coroutines.withContext(com.pova.ui.data.Online.InBackground) { findLogos(heroItems.toList(), activeTmdbToken) }
         // Some lists give only a name, and several films can have it. The add-on's own page has the year, so those are looked up once more.
         val names = waiting.mapTo(HashSet()) { key(it) }
         val (nowUnclear, laterUnclear) = heroItems.toList().filter { key(it) in names && unclear(it) }.partition { first != null && key(it) == key(first) }
@@ -422,16 +422,17 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
 
     /** Logos TMDB has for the large films, in English or their own language. */
     private val heroArtwork = androidx.compose.runtime.mutableStateMapOf<String, com.pova.ui.data.TitleArt>()
-    private fun logoKey(item: CatalogItem) = "${item.addonBaseUrl}:${item.type}:${item.id}"
+    private fun genreKey(item: CatalogItem) = "${item.addonBaseUrl}:${item.type}:${item.id}"
+    private fun logoKey(item: CatalogItem) = "${settings.artLanguage}:${settings.activeFanKey.isNotEmpty()}:${tmdbArtworkEnabled && tmdbMasterEnabled}:${item.addonBaseUrl}:${item.type}:${item.id}"
 
     /** MetaHub has an address for every number, but not always a logo there. So TMDB is asked as well, before anybody sees the film. */
     private suspend fun findLogos(items: List<CatalogItem>, token: String) {
-        if (token.isBlank() || !tmdbArtworkEnabled) return
+        if ((token.isBlank() || !tmdbArtworkEnabled) && settings.activeFanKey.isBlank()) return
         val permits = Semaphore(2)
         coroutineScope {
             items.filter { logoKey(it) !in heroArtwork }.forEach { item ->
                 launch {
-                    val art = permits.withPermit { kotlinx.coroutines.withTimeoutOrNull(6_000L) { Tmdb(token).art(item) } }
+                    val art = permits.withPermit { kotlinx.coroutines.withTimeoutOrNull(6_000L) { com.pova.ui.data.OptionalMedia.art(item, if (tmdbArtworkEnabled) token else "", settings.activeFanKey, settings.artLanguage) } }
                     if (art != null && art != com.pova.ui.data.TitleArt()) heroArtwork[logoKey(item)] = art
                 }
             }
@@ -439,8 +440,8 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
     }
 
     /** All logos known for a film in the hero, best first. */
-    fun artOf(item: CatalogItem) = if (tmdbMasterEnabled && tmdbArtworkEnabled) heroArtwork[logoKey(item)] else null
-    fun logosOf(item: CatalogItem): List<String> = (item.heroArt("logo") + artOf(item)?.logos.orEmpty()).distinct()
+    fun artOf(item: CatalogItem) = if ((tmdbMasterEnabled && tmdbArtworkEnabled) || settings.activeFanKey.isNotBlank()) heroArtwork[logoKey(item)] else null
+    fun logosOf(item: CatalogItem): List<String> = (artOf(item)?.logos.orEmpty() + item.heroArt("logo")).distinct()
 
     /** Only a name is known, and its add-on can say more. */
     private fun unclear(item: CatalogItem) = !item.isLive && item.year.isBlank() && item.imdbKey == null && !item.id.startsWith("tt") && !item.id.startsWith("tmdb:") &&

@@ -119,7 +119,7 @@ class Release107Test {
         val data = JSONObject("""{"genres":["Action"],"parentsGuide":{"Violence":"Moderate","Nudity":"None"},"contentWarnings":["Language","Violence","Unknown"]}""")
         assertEquals(listOf("Language","Violence"),advisoryTags(data))
         assertTrue(advisoryTags(JSONObject("""{"genres":["Violence"]}""")).isEmpty())
-        assertTrue(advisoryLines("PG",emptyList(),false).isEmpty())
+        assertEquals(listOf("RATED PG"), advisoryLines("PG",emptyList(),false))
         for (type in listOf("movie","series")) {
             val item = film.copy(type=type, certification="PG",advisories=advisoryTags(data))
             val rows = com.pova.ui.screens.detailRows(item,null,TitleFacts(),"",0,0)

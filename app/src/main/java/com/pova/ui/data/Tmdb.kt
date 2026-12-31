@@ -23,6 +23,7 @@ data class TitleFacts(
     val creators: List<String> = emptyList(), val directors: List<String> = emptyList(), val writers: List<String> = emptyList(),
     val networks: List<String> = emptyList(), val studios: List<String> = emptyList(), val budget: Long = 0L, val revenue: Long = 0L,
     val cast: List<CastMember> = emptyList(), /** As it is written in the country, like 16+ or TV-MA. */ val age: String = "",
+    val advisories: List<String> = emptyList(),
 )
 
 /** What TMDB adds to the page of one title. */
@@ -100,7 +101,12 @@ class Tmdb(private val token: String, private val base: String = CinemetaEnriche
     }
 
     /** Pictures without letters on them, and logos: English ones first, then those in the title's own language. */
-    suspend fun art(item: CatalogItem): TitleArt {
+    internal suspend fun tvdb(item: CatalogItem): Long? {
+        val number = placeOf(item)?.takeIf { it.first == "tv" }?.second ?: return null
+        return get("tv/$number/external_ids", 30 * Online.DAY)?.optLong("tvdb_id")?.takeIf { it > 0 }
+    }
+
+    suspend fun art(item: CatalogItem, preference: String = "Automatic"): TitleArt {
         if (token.isBlank() || item.isLive) return TitleArt()
         val (kind, number) = placeOf(item) ?: return TitleArt()
         val found = get("$kind/$number?append_to_response=images&include_image_language=$ART_LANGUAGES") ?: return TitleArt()
@@ -110,7 +116,12 @@ class Tmdb(private val token: String, private val base: String = CinemetaEnriche
         fun best(field: String) = images.optJSONArray(field).objects().filter { it.optString("file_path").startsWith("/") }.sortedByDescending { it.optDouble("vote_average", 0.0) }
         val wide = best("backdrops").firstOrNull { language(it).isEmpty() }
         val logos = best("logos")
-        val ordered = listOf("en", own, "").distinct().mapNotNull { wanted -> logoPath(logos.filter { language(it) == wanted }) }
+        val priority = when (preference) {
+            "Original" -> listOf(own, "en", "")
+            "Text-free" -> listOf("", "en", own)
+            else -> listOf("en", own, "")
+        }
+        val ordered = priority.distinct().mapNotNull { wanted -> logoPath(logos.filter { language(it) == wanted }) }
         return TitleArt(
             wide?.let { "https://image.tmdb.org/t/p/w1280${it.optString("file_path")}" },
             ordered.map { "https://image.tmdb.org/t/p/w500$it" },
@@ -143,6 +154,18 @@ class Tmdb(private val token: String, private val base: String = CinemetaEnriche
     }
 
     /** For whom a title is, in [country], or else in the United States, whose ratings are known almost everywhere. */
+    internal fun descriptors(page: JSONObject, country: String?): List<String> {
+        val places = (page.optJSONObject("content_ratings") ?: page.optJSONObject("release_dates"))
+            ?.optJSONArray("results").objects()
+        for (region in listOfNotNull(country, "US").distinct()) {
+            val entry = places.firstOrNull { it.optString("iso_3166_1") == region } ?: continue
+            val record = entry.optJSONArray("release_dates").objects()
+                .firstOrNull { it.optString("certification").isNotBlank() } ?: entry
+            if (record.optString("certification", record.optString("rating")) == age(page, country)) return advisoryTags(record)
+        }
+        return emptyList()
+    }
+
     private fun age(page: JSONObject, country: String?): String {
         fun word(o: JSONObject, field: String) = if (o.isNull(field)) "" else o.optString(field).trim()
         val places = (page.optJSONObject("content_ratings") ?: page.optJSONObject("release_dates"))?.optJSONArray("results").objects()
@@ -162,6 +185,7 @@ class Tmdb(private val token: String, private val base: String = CinemetaEnriche
         val minutes = page.optInt("runtime").takeIf { it > 0 } ?: page.optJSONArray("episode_run_time")?.optInt(0) ?: 0
         return TitleFacts(
             age = age(page, country),
+            advisories = descriptors(page, country),
             originalTitle = word("original_title").ifEmpty { word("original_name") }, status = word("status"),
             released = word("release_date").ifEmpty { word("first_air_date") }, runtime = if (minutes > 0) "$minutes min" else "", genres = names("genres"),
             countries = names("production_countries"), language = if (code.isEmpty() || code == "xx") "" else Locale(code).getDisplayLanguage(Locale.ENGLISH),

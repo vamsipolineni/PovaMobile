@@ -62,6 +62,20 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             }
             try {
                 task.execute(DownloadEngine(), { freshLink(it, app.storage.loadAddons()) }) { PovaDownloader.save(task) }
+                updates.cancel()
+                if (task.status == FastDownloadStatus.COMPLETED || task.status == FastDownloadStatus.FAILED) {
+                    val manager = applicationContext.getSystemService(NotificationManager::class.java)
+                    if (manager.areNotificationsEnabled() && app.storage.getBool("download_alerts", true)) {
+                        val open = PendingIntent.getActivity(applicationContext, 0,
+                            com.pova.ui.AppLink.Downloads.intent(applicationContext), PendingIntent.FLAG_IMMUTABLE)
+                        val alert = NotificationCompat.Builder(applicationContext, DOWNLOAD_CHANNEL)
+                            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                            .setContentTitle(task.title).setAutoCancel(true).setOnlyAlertOnce(true)
+                            .setContentText(if (task.status == FastDownloadStatus.COMPLETED) "Download complete" else "Download failed")
+                            .setContentIntent(open).build()
+                        try { manager.notify("result", taskId.hashCode(), alert) } catch (_: SecurityException) { }
+                    }
+                }
                 Result.success()
             } finally {
                 updates.cancel()

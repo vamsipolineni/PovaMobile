@@ -30,6 +30,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -384,7 +386,9 @@ class ScreenshotTest {
                 node.size
             }
             assertTrue(sizes.maxOf { it.width } - sizes.minOf { it.width } <= 1)
-            rule.onNodeWithContentDescription(matches.last().title).assertDoesNotExist()
+            rule.onNodeWithContentDescription(matches[1].title).performTouchInput { swipeLeft() }
+            rule.mainClock.advanceTimeBy(1500)
+            rule.onNodeWithContentDescription(matches.last().title).assertIsDisplayed()
         }) { state -> Column { Mosaic(state, listOf(source)) } }
     }
 
@@ -603,8 +607,9 @@ class ScreenshotTest {
         fun middle(name: String) = rule.onAllNodes(androidx.compose.ui.test.hasContentDescription(name)).fetchSemanticsNodes().first().boundsInRoot
         val centre = rule.onRoot().fetchSemanticsNode().size.width / 2f
         assertEquals(centre, middle("Glass Reef").center.x, 4f)
+        val posterY = middle("Glass Reef").center.y
         rule.onRoot().performTouchInput {
-            down(androidx.compose.ui.geometry.Offset(width * 0.7f, 260.dp.toPx()))
+            down(androidx.compose.ui.geometry.Offset(width * 0.7f, posterY))
             repeat(8) { advanceEventTime(16); moveBy(androidx.compose.ui.geometry.Offset(-width * 0.04f, 0f)) }
         }
         rule.mainClock.advanceTimeBy(32)

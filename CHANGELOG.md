@@ -1,5 +1,16 @@
 # What changed in pova
 
+## 1.0.8
+
+- Series Details now uses swipeable episode cards with artwork, progress and short descriptions.
+- Home shows up to ten recommendations, watched percentages and more compact poster sizes. Both Top 10 layouts and recommendations follow poster size.
+- Added Inter typography, more space below Live TV filters and per-profile channel group memory.
+- Added optional Fanart.tv artwork, artwork language selection and AniList broadcast times.
+- Show age ratings even without advisory descriptors and use available structured advisories.
+- Added subtitle style preview during playback, encoding options, a single retry for temporary download errors, series speed memory, cumulative seek feedback and picture-in-picture bounds.
+- Added download storage information, completion and failure alerts and separate resets for Appearance, Playback and Subtitles.
+- Kept existing per-profile removal of individual recent searches.
+
 ## 1.0.7
 
 ### Added

@@ -54,7 +54,7 @@ class DetailsViewModel(private val storage: PovaStorage, private val settings: S
         private set
 
     /** Whether [art] can come at all. */
-    val usesArt: Boolean get() = !isOffline && settings.tmdbMasterEnabled && settings.tmdbArtworkEnabled && storage.getString("daily_token", "").isNotBlank()
+    val usesArt: Boolean get() = !isOffline && (settings.activeFanKey.isNotBlank() || settings.tmdbMasterEnabled && settings.tmdbArtworkEnabled && storage.getString("daily_token", "").isNotBlank())
 
     /** True until TMDB was asked everything that the page knows. A logo may still come. */
     var isLookingForArt by mutableStateOf(false)
@@ -64,7 +64,9 @@ class DetailsViewModel(private val storage: PovaStorage, private val settings: S
 
     /** Not waited for long: the page shows what the add-on has, and changes to this with a soft fade. */
     private suspend fun loadArt(item: CatalogItem, opened: CatalogItem, context: android.content.Context) {
-        val found = kotlinx.coroutines.withTimeoutOrNull(6_000L) { tmdb().art(item) } ?: TitleArt()
+        val found = kotlinx.coroutines.withTimeoutOrNull(6_000L) { com.pova.ui.data.OptionalMedia.art(item,
+            if (settings.tmdbMasterEnabled && settings.tmdbArtworkEnabled) storage.getString("daily_token", "") else "",
+            settings.activeFanKey, settings.artLanguage) } ?: TitleArt()
         // What is on the page already stays there. What was found now only adds to it.
         val before = art.takeIf { selectedDetails == opened } ?: TitleArt()
         val both = TitleArt(before.wide ?: found.wide, (before.logos + found.logos).distinct(), before.tall ?: found.tall)
@@ -72,7 +74,7 @@ class DetailsViewModel(private val storage: PovaStorage, private val settings: S
         if (before.logos.isEmpty()) both.logos.firstOrNull()?.let { logo ->
             runCatching { coil3.SingletonImageLoader.get(context).enqueue(coil3.request.ImageRequest.Builder(context).data(logo).build()) }
         }
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { knownArt.keep(opened, if (found == TitleArt()) both else found) }
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { if (settings.artLanguage == "Automatic" && settings.activeFanKey.isBlank()) knownArt.keep(opened, if (found == TitleArt()) both else found) }
         standsStill()
         if (selectedDetails == opened) art = both
     }
@@ -151,7 +153,7 @@ class DetailsViewModel(private val storage: PovaStorage, private val settings: S
         extras = TitleExtras()
         sameGenres = emptyList()
         art = if (usesArt) {
-            val previous = knownArt.of(item)
+            val previous = if (settings.artLanguage == "Automatic" && settings.activeFanKey.isBlank()) knownArt.of(item) else null
             if (hero == null) previous else TitleArt(hero.wide ?: previous?.wide,
                 (hero.logos + previous?.logos.orEmpty()).distinct(), hero.tall ?: previous?.tall)
         } else null

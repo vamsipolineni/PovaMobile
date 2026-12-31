@@ -13,7 +13,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-internal val credentialNames = setOf("daily_token", "mdblist_api_key", Omdb.KEY,
+internal val credentialNames = setOf("daily_token", "mdblist_api_key", Omdb.KEY, OptionalMedia.KEY,
     "opensubtitles_key", "opensubtitles_password", "opensubtitles_token")
 
 private fun deviceKey(name: String, create: Boolean): SecretKey {
@@ -77,6 +77,7 @@ internal class CredentialStore(
             "daily_token" -> "TMDB"
             "mdblist_api_key" -> "MDBList"
             Omdb.KEY -> "OMDb"
+            OptionalMedia.KEY -> "Fanart.tv"
             else -> "OpenSubtitles"
         }
         notice.value = when(e) {

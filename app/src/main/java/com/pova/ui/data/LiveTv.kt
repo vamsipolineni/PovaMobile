@@ -151,6 +151,8 @@ class LiveTv(private val context: Context, private val storage: PovaStorage, pri
 
     fun favourites(profile: String): List<String> = strings("live_favourites|$profile")
     fun saveFavourites(profile: String, keys: List<String>) = storage.saveString("live_favourites|$profile", JSONArray(keys).toString())
+    fun group(profile: String) = storage.getString("live_group|$profile", "All")
+    fun saveGroup(profile: String, group: String) = storage.saveString("live_group|$profile", group)
     fun last(profile: String): String = storage.getString("live_last|$profile", "")
     fun saveLast(profile: String, key: String) = storage.saveString("live_last|$profile", key)
 

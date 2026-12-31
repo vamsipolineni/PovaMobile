@@ -129,7 +129,7 @@ internal fun settingsParent(route: String?): String? = when {
     route == "hero" -> "layout"
     siteOf(route) != null -> "sync"
     route == "top10" || route == "services" || route == "tmdbFilters" -> "tmdb"
-    route == "tmdb" || route == "mdblist" || route == "opensubtitles" || route == "omdb" || route == "live" || route?.startsWith("addon:") == true -> "discovery"
+    route == "tmdb" || route == "mdblist" || route == "opensubtitles" || route == "omdb" || route == "fanart" || route == "live" || route?.startsWith("addon:") == true -> "discovery"
     route?.startsWith("licence:") == true -> "licences"
     else -> null
 }
@@ -406,6 +406,7 @@ private fun SettingsPage(route: String, state: PovaAppState) {
                         "mdblist" -> "MDBList"
                         "opensubtitles" -> "OpenSubtitles"
                         "omdb" -> "OMDb"
+                        "fanart" -> "Fanart.tv"
                         "top10" -> "Daily Top 10"
                         "services" -> "Streaming services"
                         "tmdbFilters" -> "Content filters"
@@ -436,7 +437,7 @@ private fun SettingsPage(route: String, state: PovaAppState) {
             route == "sorting" -> item { SortingPage(state) }
             route == "health" -> item { HealthPage(state) }
             route == "live" -> playlistsPage(state)
-            route == "tmdb" || route == "mdblist" || route == "opensubtitles" || route == "omdb" -> item { Extras(state, route) }
+            route == "tmdb" || route == "mdblist" || route == "opensubtitles" || route == "omdb" || route == "fanart" -> item { Extras(state, route) }
             route == "top10" -> item { TopTenPage(state) }
             route == "services" -> item { ServicesPage(state) }
             route == "tmdbFilters" -> item { TmdbFiltersPage(state) }
@@ -449,6 +450,9 @@ private fun SettingsPage(route: String, state: PovaAppState) {
             siteOf(route) != null -> item { SitePage(state, siteOf(route)!!) }
             route == "backup" -> item { BackupPage(state) }
             route == "playback" -> playbackPage(state)
+        }
+        if (route == "appearance" || route == "playback" || route == "subtitles") item {
+            SectionReset(state, route)
         }
     }
 }
@@ -594,6 +598,13 @@ private fun LazyListScope.playbackPage(state: PovaAppState) {
             { SwitchRow("Brightness swipe", "Slide up or down on the left", prefs.brightnessSwipe) { prefs.brightnessSwipe = it; state.persistPrefs() } },
             { SwitchRow("Volume swipe", "Slide up or down on the right", prefs.volumeSwipe) { prefs.volumeSwipe = it; state.persistPrefs() } },
         )
+    }
+    item {
+        val prefs = state.settings
+        GlassGroup({ SwitchRow("Download notifications", "When a download finishes or fails", prefs.downloadAlerts) {
+            prefs.downloadAlerts = it
+            state.storage.saveBool("download_alerts", it)
+        } })
     }
     item { GroupTitle("Episodes and playback") }
     item {
@@ -763,7 +774,7 @@ private fun BackupPage(state: PovaAppState) {
         BackupCard(Icons.Rounded.Restore, "Restore", "Choose a Pova backup to restore your settings, add-ons and library.") {
             PovaButton("Choose a file", Modifier.fillMaxWidth(), main = false) { restore.launch(arrayOf("application/json", "text/plain")) }
         }
-        SmallNote("Backups exclude TMDB, MDBList and OMDb keys, the OpenSubtitles API key and login, PINs and live TV playlists.\n\nKeep your backup private. Add-on links can contain personal access tokens.", Icons.Rounded.Info)
+        SmallNote("Backups exclude Fanart.tv, TMDB, MDBList and OMDb keys, the OpenSubtitles API key and login, PINs and live TV playlists.\n\nKeep your backup private. Add-on links can contain personal access tokens.", Icons.Rounded.Info)
     }
 }
 
@@ -781,4 +792,26 @@ private fun BackupCard(icon: ImageVector, title: String, note: String, button: @
         }
     }
     button()
+}
+
+@Composable
+private fun SectionReset(state: PovaAppState, route: String) {
+    var asking by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val label = "Reset $route"
+    GlassPill(label, Icons.Rounded.RestartAlt) { asking = true }
+    if (asking) com.pova.ui.components.GlassDialog({ asking = false }, label) {
+        SmallNote(when (route) {
+            "appearance" -> "Restore theme, glass, effects, artwork preference and language defaults."
+            "playback" -> "Restore gestures, playback defaults, skips, smart downloads and download alerts. Keep saved series choices."
+            else -> "Restore text size, background and edge. Keep your imported font."
+        })
+        GlassPill("Reset", danger = true) {
+            state.settings.resetSection(route)
+            if (route == "appearance") com.pova.ui.data.Lang.use(context, com.pova.ui.data.AppLanguage.ENGLISH)
+            state.persistPrefs()
+            asking = false
+        }
+        GlassPill("Cancel") { asking = false }
+    }
 }

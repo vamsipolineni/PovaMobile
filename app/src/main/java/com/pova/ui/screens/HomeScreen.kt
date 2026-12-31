@@ -200,10 +200,10 @@ internal fun CatalogItem.pagePictures(art: com.pova.ui.data.TitleArt?, upright: 
 /** An add-on's picture may have the name printed on it. Those of MetaHub, and those TMDB marks, have none. */
 internal fun mayHaveLetters(url: String, art: com.pova.ui.data.TitleArt?) = "images.metahub.space" !in url && art?.isClean(url) != true
 
-/** The logos for the page of a title: the add-on's own, then TMDB's, then the one MetaHub has for its number. */
+/** The logos for the page of a title: the selected providers first, then the add-on and MetaHub. */
 internal fun CatalogItem.pageLogos(art: com.pova.ui.data.TitleArt?): List<String> {
     val (guessed, own) = heroArt("logo").partition { "images.metahub.space" in it }
-    return (own + art?.logos.orEmpty() + guessed).distinct()
+    return (art?.logos.orEmpty() + own + guessed).distinct()
 }
 
 /** How long a film stays in the hero, and in how many steps its dot fills. */
@@ -240,7 +240,7 @@ private fun HeroLoader(state: PovaAppState) {
             }
         }
     }
-    LaunchedEffect(state.heroItems.map { Triple(it.addonBaseUrl,it.type,it.id) }, state.isOffline) {
+    LaunchedEffect(state.heroItems.map { Triple(it.addonBaseUrl,it.type,it.id) }, state.isOffline, state.settings.artLanguage, state.settings.activeFanKey, state.tmdbArtworkEnabled) {
         if (state.heroItems.isNotEmpty() && !state.isOffline) {
             state.enrichHeroItems(context)
         }
@@ -609,7 +609,7 @@ private fun WatchingCard(state: PovaAppState, item: CatalogItem, width: androidx
                 Column(Modifier.weight(1f), Arrangement.spacedBy(PovaSpace.micro)) {
                     NameText(item.title, color = Color.White, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val left = item.timeLeftLabel.takeIf { state.showCwTime && it.isNotEmpty() }
-                    val words = listOfNotNull(item.lastEpisodeLabel?.takeIf { it.isNotBlank() && it != item.title }?.let(::shortEpisode), left?.let { com.pova.ui.data.Lang.t(it) }).joinToString(" · ")
+                    val words = listOfNotNull(watchedPercent(item.positionMs, item.durationMs).takeIf { state.showCwBar }, item.lastEpisodeLabel?.takeIf { it.isNotBlank() && it != item.title }?.let(::shortEpisode), left?.let { com.pova.ui.data.Lang.t(it) }).joinToString(" · ")
                     if (words.isNotEmpty()) NameText(words, color = Color.White.copy(alpha = 0.78f), fontSize = PovaTextSize.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Box(
@@ -621,3 +621,6 @@ private fun WatchingCard(state: PovaAppState, item: CatalogItem, width: androidx
         }
     }
 }
+
+internal fun watchedPercent(position: Long, duration: Long): String? =
+    if (duration <= 0L) null else "${(position.coerceIn(0, duration).toDouble() * 100 / duration).toInt()}%"

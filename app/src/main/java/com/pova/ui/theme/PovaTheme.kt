@@ -89,21 +89,21 @@ val LocalPovaColors = compositionLocalOf {
 @OptIn(ExperimentalTextApi::class)
 val PovaDisplayFont = FontFamily(
     Font(
-        resId = R.font.manrope_var,
+        resId = R.font.inter_var,
         weight = FontWeight.Medium,
         variationSettings = FontVariation.Settings(
             FontVariation.weight(500),
         ),
     ),
     Font(
-        resId = R.font.manrope_var,
+        resId = R.font.inter_var,
         weight = FontWeight.SemiBold,
         variationSettings = FontVariation.Settings(
             FontVariation.weight(600),
         ),
     ),
     Font(
-        resId = R.font.manrope_var,
+        resId = R.font.inter_var,
         weight = FontWeight.Bold,
         variationSettings = FontVariation.Settings(
             FontVariation.weight(700),
@@ -114,40 +114,40 @@ val PovaDisplayFont = FontFamily(
 @OptIn(ExperimentalTextApi::class)
 val PovaBodyFont = FontFamily(
     Font(
-        resId = R.font.plus_jakarta_sans_var,
+        resId = R.font.inter_var,
         weight = FontWeight.Normal,
         variationSettings = FontVariation.Settings(FontVariation.weight(400)),
     ),
     Font(
-        resId = R.font.plus_jakarta_sans_var,
+        resId = R.font.inter_var,
         weight = FontWeight.Medium,
         variationSettings = FontVariation.Settings(FontVariation.weight(500)),
     ),
     Font(
-        resId = R.font.plus_jakarta_sans_var,
+        resId = R.font.inter_var,
         weight = FontWeight.SemiBold,
         variationSettings = FontVariation.Settings(FontVariation.weight(600)),
     ),
     Font(
-        resId = R.font.plus_jakarta_sans_var,
+        resId = R.font.inter_var,
         weight = FontWeight.Bold,
         variationSettings = FontVariation.Settings(FontVariation.weight(700)),
     ),
     Font(
-        resId = R.font.plus_jakarta_sans_var,
+        resId = R.font.inter_var,
         weight = FontWeight.ExtraBold,
         variationSettings = FontVariation.Settings(FontVariation.weight(800)),
     ),
 )
 
 private val PovaTypography = Typography(
-    displayLarge = TextStyle(fontFamily = PovaDisplayFont, fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold, fontSize = 37.sp, lineHeight = 44.sp, letterSpacing = (-0.8).sp),
-    displayMedium = TextStyle(fontFamily = PovaDisplayFont, fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold, fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-0.6).sp),
-    displaySmall = TextStyle(fontFamily = PovaDisplayFont, fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold, fontSize = 26.sp, lineHeight = 32.sp, letterSpacing = (-0.4).sp),
-    headlineLarge = TextStyle(fontFamily = PovaDisplayFont, fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.5).sp),
-    headlineMedium = TextStyle(fontFamily = PovaDisplayFont, fontFeatureSettings = "tnum", fontWeight = FontWeight.Medium, fontSize = 24.sp, lineHeight = 28.sp, letterSpacing = (-0.35).sp),
-    headlineSmall = TextStyle(fontFamily = PovaDisplayFont, fontFeatureSettings = "tnum", fontWeight = FontWeight.Medium, fontSize = 20.sp, lineHeight = 24.sp, letterSpacing = (-0.25).sp),
-    titleLarge = TextStyle(fontFamily = PovaDisplayFont, fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 25.sp, letterSpacing = (-0.25).sp),
+    displayLarge = TextStyle(fontFamily = PovaDisplayFont, fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold, fontSize = 37.sp, lineHeight = 44.sp, letterSpacing = (-0.8).sp),
+    displayMedium = TextStyle(fontFamily = PovaDisplayFont, fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold, fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-0.6).sp),
+    displaySmall = TextStyle(fontFamily = PovaDisplayFont, fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 32.sp, letterSpacing = (-0.4).sp),
+    headlineLarge = TextStyle(fontFamily = PovaDisplayFont, fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.5).sp),
+    headlineMedium = TextStyle(fontFamily = PovaDisplayFont, fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 28.sp, letterSpacing = (-0.35).sp),
+    headlineSmall = TextStyle(fontFamily = PovaDisplayFont, fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 24.sp, letterSpacing = (-0.25).sp),
+    titleLarge = TextStyle(fontFamily = PovaDisplayFont, fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 25.sp, letterSpacing = (-0.25).sp),
     titleMedium = TextStyle(fontFamily = PovaBodyFont, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = (-0.1).sp),
     titleSmall = TextStyle(fontFamily = PovaBodyFont, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, lineHeight = 18.sp, letterSpacing = 0.sp),
     bodyLarge = TextStyle(fontFamily = PovaBodyFont, fontWeight = FontWeight.Normal, fontSize = 14.5.sp, lineHeight = 21.sp, letterSpacing = 0.sp),

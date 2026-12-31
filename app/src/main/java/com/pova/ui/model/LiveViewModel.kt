@@ -51,10 +51,13 @@ class LiveViewModel(context: Context, storage: PovaStorage, private val profiles
     var problem by mutableStateOf<String?>(null)
 
     // What the page shows
-    private var chosenGroup by mutableStateOf(ALL)
+    private val chosenGroups = androidx.compose.runtime.mutableStateMapOf<String, String>()
     var group: String
-        get() = chosenGroup
-        set(value) { chosenGroup = value; if (query.isNotBlank()) search() }
+        get() {
+            val id = profiles.activeProfile.id
+            return (chosenGroups[id] ?: tv.group(id)).takeIf { it in known.byGroup } ?: ALL
+        }
+        set(value) { val id = profiles.activeProfile.id; chosenGroups[id] = value; tv.saveGroup(id, value); if (query.isNotBlank()) search() }
     var searching by mutableStateOf(false)
     private var typed by mutableStateOf("")
     var query: String
@@ -127,7 +130,6 @@ class LiveViewModel(context: Context, storage: PovaStorage, private val profiles
         val found = tv.channels()
         val playing = playlists.map { it.id }.toSet()
         setChannels(found.filter { it.playlist in playing })
-        if (group != ALL && group !in groups) group = ALL
         if (query.isNotBlank()) search()
     }
 

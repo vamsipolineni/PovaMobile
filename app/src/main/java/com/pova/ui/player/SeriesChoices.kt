@@ -43,6 +43,12 @@ internal class SeriesChoices(private val store: PovaStorage, private val key: St
     val enabled get() = key != null
     val audio = TrackChoice.from(data.optJSONObject("audio"))
     val text = TrackChoice.from(data.optJSONObject("text"))
+    val speed get() = data.optInt("speed", -1).takeIf { it in 0..6 }
+    fun speed(index: Int?) {
+        if (key == null) return
+        if (index == null) data.remove("speed") else data.put("speed", index)
+        store.saveString(key, data.toString())
+    }
     val delay = data.optInt("delay").coerceIn(-SubtitleTiming.LIMIT_MS,SubtitleTiming.LIMIT_MS)
     var manualText = false
     var manualAudio = false
@@ -60,6 +66,6 @@ internal class SeriesChoices(private val store: PovaStorage, private val key: St
         pendingAudio = null
         pendingText = null
         for (name in listOf("audio","text","delay")) data.remove(name)
-        if (key != null) store.saveString(key,"{}")
+        if (key != null) store.saveString(key,data.toString())
     }
 }

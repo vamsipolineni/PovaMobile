@@ -204,6 +204,21 @@ internal fun LazyListScope.sourcesPage(state: PovaAppState) {
             },
             {
                 val settings = state.settings
+                val open = { state.settingsSubRoute = "fanart" }
+                OpenRow({ ServiceIcon(R.drawable.fanart) }, "Fanart.tv", "Logos and backgrounds",
+                    settings.activeFanKey.isNotBlank(), {
+                        if (settings.fanKey.isBlank()) open() else {
+                            settings.fanOn = it
+                            state.saveIntegrationPrefs()
+                        }
+                    }, onOpen = open)
+            },
+            { SwitchRow("AniList schedules", "Next anime broadcast in your time zone", state.settings.airing) {
+                state.settings.airing = it
+                state.saveIntegrationPrefs()
+            } },
+            {
+                val settings = state.settings
                 val open = { state.settingsSubRoute = "omdb" }
                 OpenRow({ ServiceIcon(R.drawable.omdb_logo) }, "OMDb", "Missing ratings and awards",
                     settings.omdbEnabled && settings.omdbKey.isNotBlank(), {
@@ -509,6 +524,15 @@ internal fun Extras(state: PovaAppState, route: String) = Column(verticalArrange
                 state,
             )
             if (state.mdblistMasterEnabled && state.mdblistListsEnabled && state.mdblistApiKey.isNotBlank()) ListsOnHome(state)
+        }
+        "fanart" -> {
+            val settings = state.settings
+            SmallNote("Optional logos and backgrounds for Hero and Details. Use a Fanart.tv project API key. Keys are excluded from backups.")
+            ExtraCard(R.drawable.fanart, "Fanart.tv", "Logos and backgrounds", settings.fanKey,
+                "Project API key", settings.fanOn, { settings.fanOn = it; save() },
+                check = { key -> checkKey({ com.pova.ui.data.OptionalMedia.request("movies/550", key) }, "tmdb_id") },
+                onSave = { settings.fanKey = it; settings.fanOn = it.isNotBlank(); save() },
+                optionsTitle = "", options = emptyList(), state = state)
         }
         "omdb" -> {
             val settings = state.settings

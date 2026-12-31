@@ -167,6 +167,7 @@ internal fun serviceColour(name: String) = Color(
 @Composable
 internal fun Gilded(state: PovaAppState) {
     val extras = state.catalog.extras
+    val scale = chartScale(state.posterSize)
     val films = extras.daily
     val date = extras.dailyDate
     val catalog = state.catalogRows.toList()
@@ -191,7 +192,7 @@ internal fun Gilded(state: PovaAppState) {
             val picture = film.backgroundUrl ?: film.posterUrl
             val match = matches[film.id] ?: film
             Box(
-                Modifier.size(280.dp, 162.dp)
+                Modifier.size(280.dp * scale, 162.dp * scale)
                     .pictureCard(RoundedCornerShape(com.pova.ui.theme.CardCorner.large))
                     .combinedClickable(onLongClick = { state.posterPopupItem = match }) { state.openDetails(match, spot, picture) },
             ) {
@@ -213,18 +214,18 @@ internal fun Gilded(state: PovaAppState) {
 private fun NumberCard(state: PovaAppState, place: Int, film: CatalogItem, match: CatalogItem) {
     val spot = com.pova.ui.components.rememberPosterSpot()
     val picture = film.posterUrl ?: film.backgroundUrl
-    // The same size for everybody: larger letters would not fit behind the poster.
-    val size = with(androidx.compose.ui.platform.LocalDensity.current) { 150.dp.toSp() }
+    val scale = chartScale(state.posterSize)
+    val size = with(androidx.compose.ui.platform.LocalDensity.current) { (150.dp * scale).toSp() }
     Box(
-        Modifier.size(if (place < 10) 156.dp else 214.dp, 178.dp)
+        Modifier.size((if (place < 10) 156.dp else 214.dp) * scale, 178.dp * scale)
             .combinedClickable(
                 interactionSource = null, indication = androidx.compose.foundation.LocalIndication.current,
                 onLongClick = { state.posterPopupItem = match }, onClick = { state.openDetails(match, spot, picture) },
             ),
     ) {
-        PlaceNumber(place, Modifier.align(Alignment.BottomStart).wrapContentSize(Alignment.BottomStart, unbounded = true).offset(x = (-3).dp, y = 34.dp), size)
+        PlaceNumber(place, Modifier.align(Alignment.BottomStart).wrapContentSize(Alignment.BottomStart, unbounded = true).offset(x = (-3).dp, y = 34.dp * scale), size)
         RealPosterImage(
-            picture, film.title, Modifier.align(Alignment.TopEnd).size(108.dp, 160.dp).posterSpot(spot).pictureCard(RoundedCornerShape(com.pova.ui.theme.CardCorner.poster)), nameMatters = true,
+            picture, film.title, Modifier.align(Alignment.TopEnd).size(108.dp * scale, 160.dp * scale).posterSpot(spot).pictureCard(RoundedCornerShape(com.pova.ui.theme.CardCorner.poster)), nameMatters = true,
         )
     }
 }
@@ -256,18 +257,21 @@ internal fun Mosaic(state:PovaAppState, history:List<CatalogItem>) {
             val related=pool.mapNotNull { item ->
                 val hits=item.genres.count { it.trim().lowercase() in genres }
                 if(hits==0 || seen.any { it.sameTitle(item) }) null else item to (hits*3+if(item.type==seed.type) 1 else 0)
-            }.sortedByDescending { it.second }.take(3).map { it.first }
-            if(related.size==3) seed to related else null
+            }.sortedByDescending { it.second }.take(10).map { it.first }
+            if(related.isNotEmpty()) seed to related else null
         }.firstOrNull()
     } ?: return
     Text("Because you watched "+picks.first.title,Modifier.padding(horizontal=PovaSpace.large),color=Color.White,
         fontSize=18.sp,lineHeight=24.sp,letterSpacing=(-0.25).sp,fontFamily=com.pova.ui.theme.PovaDisplayFont,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
+    val width = if (state.posterSize == com.pova.ui.model.PosterSize.COMPACT)
+        (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 36.dp - PovaSpace.small * 2) / 3
+    else rowPosterSize(state).width
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(PovaSpace.small),
     ) {
-        picks.second.forEach { item ->
-            MosaicTile(item, state, Modifier.weight(1f).aspectRatio(2f / 3f))
+        items(picks.second, key = { it.type + ":" + it.id }) { item ->
+            MosaicTile(item, state, Modifier.width(width).aspectRatio(2f / 3f))
         }
     }
 }
@@ -368,4 +372,9 @@ internal fun premiereTint(color:Color):Color {
     var result = Color(android.graphics.Color.HSVToColor(hsv))
     while (result.luminance() < .24f) result = androidx.compose.ui.graphics.lerp(result, Color.White, .09f)
     return result
+}
+
+internal fun chartScale(size: com.pova.ui.model.PosterSize) = when (size) {
+    com.pova.ui.model.PosterSize.COMPACT -> 1f
+    else -> size.heightDp * 1.14f / 160f
 }

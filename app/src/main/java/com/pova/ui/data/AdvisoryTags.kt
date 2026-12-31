@@ -25,7 +25,7 @@ internal fun advisoryTags(meta: JSONObject): List<String> {
         }
         result.add(tag)
     }
-    for (key in listOf("advisory","advisories","contentAdvisory","contentWarnings","parentalAdvisory","parentsGuide")) {
+    for (key in listOf("descriptors","advisory","advisories","contentAdvisory","contentWarnings","parentalAdvisory","parentsGuide")) {
         when (val field = meta.opt(key)) {
             is String -> field.split(',', ';', '|').forEach(::append)
             is JSONArray -> for (i in 0 until field.length()) {

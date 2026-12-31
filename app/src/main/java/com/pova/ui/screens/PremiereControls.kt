@@ -320,6 +320,19 @@ internal fun DownloadShelf(state: PovaAppState) {
         )
     }.onFailure { state.toastMessage = "Could not open this download" }
 
+    val files = PovaDownloader.tasks.map { it.filePath to it.status }
+    var space by remember { mutableStateOf("") }
+    LaunchedEffect(files, refreshTick, downloads) {
+        space = withContext(Dispatchers.IO) {
+            val dir = context.getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES) ?: context.filesDir
+            val used = files.distinctBy { it.first }.sumOf { java.io.File(it.first).length() }
+            val available = runCatching { android.os.StatFs(dir.absolutePath).availableBytes }.getOrNull()
+                ?: return@withContext ""
+            val free = formatDownloadBytes(available).ifBlank { "0 KB" }
+            "$free free  ·  ${formatDownloadBytes(used).ifBlank { "0 KB" }} used by Pova downloads"
+        }
+    }
+    if (space.isNotEmpty()) Text(space, Modifier.padding(vertical = 8.dp), color = Color.White.copy(alpha = .72f), fontSize = PovaTextSize.small)
     if (fastDownloads.isEmpty() && downloads.isEmpty()) {
         com.pova.ui.components.EmptyMessageCard(
             "Your offline collection", "Tap Download beside any direct video source to watch offline anytime.", "",

@@ -184,7 +184,6 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, stopAtEnd:
     var isMuted by remember { mutableStateOf(false) }
     var currentPosMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
-    var speedIdx by remember { mutableIntStateOf(state.defaultSpeedIdx.coerceIn(0, 4)) }
     val speeds = remember { listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f, 0.5f, 1.75f) }
     var panel by remember { mutableStateOf("") }
     var sleepMinutes by remember { mutableIntStateOf(0) }
@@ -203,6 +202,7 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, stopAtEnd:
     var playerViewRef by remember { mutableStateOf<PlayerView?>(null) }
     var gestureHudText by remember { mutableStateOf<String?>(null) }
     var gestureHudProgress by remember { mutableFloatStateOf(0f) }
+    val taps = remember { SeekTaps() }
     var seekBadge by remember { mutableStateOf<String?>(null) }
     var brightness by remember {
         mutableFloatStateOf(
@@ -238,6 +238,7 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, stopAtEnd:
     val choices = remember(state.activeProfile.id, session.item.id) {
         SeriesChoices(state.storage, if (channel == null) seriesKey(state.activeProfile.id,session.item) else null)
     }
+    var speedIdx by remember(choices) { mutableIntStateOf(choices.speed ?: state.defaultSpeedIdx.coerceIn(0, speeds.lastIndex)) }
     val engineScope = rememberCoroutineScope()
     val engine = remember {
         PlayerEngine(context, engineScope, session, state.hardwareDecoding, state.autoSwitchesLeft,
@@ -260,7 +261,7 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, stopAtEnd:
         exoPlayer.apply {
             if (choices.text?.origin == "off") trackSelectionParameters = trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT,true).build()
-            setPlaybackSpeed(speeds[state.defaultSpeedIdx.coerceIn(0, speeds.lastIndex)])
+            setPlaybackSpeed(speeds[speedIdx])
             if (state.preferredAudioLang != "auto") {
                 trackSelectionParameters = trackSelectionParameters.buildUpon()
                     .setPreferredAudioLanguage(state.preferredAudioLang).build()
@@ -385,6 +386,8 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, stopAtEnd:
         interactionTick++
     }
     var captionJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val encodings = listOf("UTF-8", "Windows-1252", "Windows-1251", "Shift_JIS", "GB18030", "Windows-1256")
+    var encoding by remember { mutableIntStateOf(0) }
     val requests = remember { CaptionRequests() }
     fun cancelImport() {
         requests.invalidate()
@@ -402,7 +405,9 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, stopAtEnd:
             captionError = "Loading subtitles…"
             try {
                 val url = resolve()
-                val path = prepareOrbitCaption(context, url)
+                val path = com.pova.ui.screens.retryCaption(url.startsWith("https://")) {
+                    prepareOrbitCaption(context, url, encodings[encoding])
+                }
                 val track = parseExternal(path, url, found, label)
                 coroutineContext.ensureActive()
                 if (request != requests.current) return@launch
@@ -498,9 +503,10 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, stopAtEnd:
         }
     }
 
+    var preview by remember { mutableStateOf<androidx.media3.ui.SubtitleView?>(null) }
     // Apply live subtitle styling whenever settings change
-    LaunchedEffect(playerViewRef, captionView, state.subtitleSizeLevel, state.subtitleBgMode, state.subtitleEdgeMode,captionColor,captionBottom,captionBold,captionFont) {
-        listOfNotNull(playerViewRef?.subtitleView, captionView).forEach { sv ->
+    LaunchedEffect(preview, playerViewRef, captionView, state.subtitleSizeLevel, state.subtitleBgMode, state.subtitleEdgeMode,captionColor,captionBottom,captionBold,captionFont) {
+        listOfNotNull(playerViewRef?.subtitleView, captionView, preview).forEach { sv ->
             val fracSizes = floatArrayOf(0.042f, 0.055f, 0.068f, 0.082f)
             val bgColors = intArrayOf(android.graphics.Color.TRANSPARENT, 0x99000000.toInt(), android.graphics.Color.BLACK)
             val edgeTypes = intArrayOf(
@@ -511,7 +517,8 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, stopAtEnd:
             sv.setBottomPaddingFraction(captionBottom/100f)
             sv.setApplyEmbeddedStyles(false)
             sv.setApplyEmbeddedFontSizes(false)
-            sv.setFractionalTextSize(fracSizes[state.subtitleSizeLevel.coerceIn(0, 3)])
+            if (sv === preview) sv.setFixedTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 300f * fracSizes[state.subtitleSizeLevel.coerceIn(0, 3)])
+            else sv.setFractionalTextSize(fracSizes[state.subtitleSizeLevel.coerceIn(0, 3)])
             sv.setStyle(
                 CaptionStyleCompat(
                     listOf(android.graphics.Color.WHITE,android.graphics.Color.YELLOW,android.graphics.Color.CYAN)[captionColor],
@@ -710,11 +717,14 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, stopAtEnd:
                             val isLeft = offset.x < size.width / 2f
                             val seconds = prefs.tapSeconds
                             val delta = seconds * if (isLeft) -1000L else 1000L
-                            val target = (exoPlayer.currentPosition + delta).coerceIn(0L, durationMs.coerceAtLeast(1L))
+                            if (durationMs <= 0L) return@detectTapGestures
+                            val from = exoPlayer.currentPosition
+                            val target = (from + delta).coerceIn(0L, durationMs)
+                            val moved = taps.add(target - from, android.os.SystemClock.elapsedRealtime())
                             exoPlayer.seekTo(target)
                             state.tap()
                             currentPosMs = target
-                            seekBadge = if (isLeft) "« ${seconds}s" else "${seconds}s »"
+                            seekBadge = if (isLeft) "−${moved}s" else "+${moved}s"
                             interactionTick++
                         },
                     )
@@ -1062,7 +1072,15 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, stopAtEnd:
                             add(PlayerButton("Lock", Icons.Outlined.LockOpen) { panel = ""; isLocked = true; showControls = false })
                             if (context.packageManager.hasSystemFeature("android.software.picture_in_picture")) add(PlayerButton("Picture in picture", Icons.Outlined.PictureInPictureAlt) {
                                 panel = ""; showControls = false
-                                runCatching { activity?.enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().build()) }
+                                runCatching { val hint = android.graphics.Rect()
+                                    val surface = playerViewRef?.videoSurfaceView ?: playerViewRef
+                                    val params = android.app.PictureInPictureParams.Builder()
+                                    if (surface?.getGlobalVisibleRect(hint) == true && !hint.isEmpty) {
+                                        params.setSourceRectHint(hint)
+                                        if (hint.width().toFloat() / hint.height() in 0.42f..2.38f)
+                                            params.setAspectRatio(android.util.Rational(hint.width(), hint.height()))
+                                    }
+                                    activity?.enterPictureInPictureMode(params.build()) }
                             })
                             if (session.stream.url?.startsWith("http") == true) add(PlayerButton("Cast to TV", Icons.Rounded.Cast) { toggle("Cast to TV") })
                             add(PlayerButton(resizeModes[resizeModeIdx].second, listOf(Icons.Rounded.Fullscreen, Icons.Rounded.FitScreen, Icons.Rounded.FullscreenExit)[resizeModeIdx]) { resizeModeIdx = (resizeModeIdx + 1) % 3; interactionTick++ })
@@ -1092,8 +1110,23 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, stopAtEnd:
                     "Audio" -> PanelCard { AudioList() }
                     "Subtitles" -> PanelCard { SubtitleList() }
                     "Language" -> PanelCard { subtitleTracks.filter { language(it.first) == openLanguage }.forEach { (label, g, i) -> PanelRow(label.substringAfter(" · "), selectedSub == (g to i)) { read(g, i) } } }
+                    "File encoding" -> PanelCard {
+                        encodings.forEachIndexed { i, name ->
+                            PanelRow(name, i == encoding) {
+                                encoding = i
+                                external?.let { attachCaption(it.input, it.fileId, it.label, automatic = true) }
+                                goBack()
+                            }
+                        }
+                    }
                     "Subtitle timing" -> PanelTiming(subtitleShift, ::shiftSubtitles)
                     "Subtitle style" -> PanelCard {
+                        AndroidView(factory = { ctx -> androidx.media3.ui.SubtitleView(ctx).also {
+                            preview = it
+                            it.setCues(listOf(androidx.media3.common.text.Cue.Builder().setText("A quiet night by the sea.").build()))
+                        } }, modifier = Modifier.fillMaxWidth().height(86.dp).background(Color.DarkGray))
+                        DisposableEffect(Unit) { onDispose { preview = null } }
+                        PanelLink("File encoding", Icons.Outlined.Subtitles, encodings[encoding]) { go("File encoding") }
                         PanelChoice("Font", listOfNotNull("Default", "Serif", "Mono", importedFont?.let { "Imported" }), captionFont) { captionFont = it }
                         PanelSlider("Text size", listOf("75%", "100%", "125%", "150%")[state.subtitleSizeLevel.coerceIn(0, 3)], state.subtitleSizeLevel.toFloat(), 0f..3f, 2) { state.subtitleSizeLevel = Math.round(it); state.persistPrefs() }
                         PanelSlider("Position", if (captionBottom == 8) "Default" else "$captionBottom%", captionBottom.toFloat(), 8f..32f, 2) { captionBottom = Math.round(it) }
@@ -1138,7 +1171,13 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, stopAtEnd:
                         videoTracks.forEach { PanelRow("${it.first}p", pickedHeight == it.first) { pick(it) } }
                         }
                     }
-                    "Speed" -> PanelCard { speeds.sorted().forEach { rate -> PanelRow(if (rate == 1f) "Normal" else rate.toString().removeSuffix(".0") + "×", speeds[speedIdx] == rate) { speedIdx = speeds.indexOf(rate); exoPlayer.setPlaybackSpeed(rate) } } }
+                    "Speed" -> PanelCard { speeds.sorted().forEach { rate -> PanelRow(if (rate == 1f) "Normal" else rate.toString().removeSuffix(".0") + "×", speeds[speedIdx] == rate) { speedIdx = speeds.indexOf(rate); choices.speed(speedIdx); exoPlayer.setPlaybackSpeed(rate) } }
+                        if (choices.enabled) PanelRow("Use default speed", choices.speed == null) {
+                            choices.speed(null)
+                            speedIdx = state.defaultSpeedIdx.coerceIn(0, speeds.lastIndex)
+                            exoPlayer.setPlaybackSpeed(speeds[speedIdx])
+                        }
+                    }
                     "Sleep timer" -> PanelCard {
                         listOf(0, 15, 30, 60).forEach { m ->
                             PanelRow(if (m == 0) "Off" else "$m min", !stopAtEnd.value && m == sleepMinutes) {
@@ -1207,11 +1246,14 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, stopAtEnd:
             }
         }
 
-        val advisory = remember(session.item, state.detailsMeta?.item, channel != null) {
+        val advisory = remember(session.item, state.detailsMeta?.item, state.details.selectedDetails, state.details.extras.facts, channel != null) {
             val item = session.item
             val full = state.detailsMeta?.item?.takeIf { it.id == item.id && it.type == item.type }
-            advisoryLines(item.certification.ifBlank { full?.certification.orEmpty() },
-                item.advisories.ifEmpty { full?.advisories.orEmpty() }, item.isLive || channel != null)
+            val facts = state.details.extras.facts.takeIf {
+                state.details.selectedDetails?.let { it.id == item.id && it.type == item.type } == true
+            }
+            advisoryLines(item.certification.ifBlank { full?.certification.orEmpty().ifBlank { facts?.age.orEmpty() } },
+                facts?.advisories.orEmpty().ifEmpty { item.advisories.ifEmpty { full?.advisories.orEmpty() } }, item.isLive || channel != null)
         }
         val firstStart = remember { isStart }
         var remaining by remember { mutableLongStateOf(5_000L) }
@@ -1331,3 +1373,14 @@ internal fun endTimerLabel(type: String, live: Boolean, remote: Boolean): String
 }
 
 internal fun needsHeaderWarning(headers: Map<String,String>) = headers.isNotEmpty()
+
+internal class SeekTaps {
+    private var time = 0L
+    private var total = 0L
+    fun add(delta: Long, now: Long): Long {
+        if (now - time >= 700 || (delta < 0) != (total < 0)) total = 0
+        time = now
+        total += delta
+        return kotlin.math.abs(total) / 1000
+    }
+}

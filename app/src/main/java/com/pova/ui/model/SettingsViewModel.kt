@@ -89,6 +89,10 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
     /** Where titles are watched; blank follows the phone. */
     var watchCountry by mutableStateOf(storage.getString("watch_country", ""))
     // Manageable MDBList integration state & toggles
+    var fanKey by mutableStateOf(storage.getString(com.pova.ui.data.OptionalMedia.KEY, ""))
+    var fanOn by mutableStateOf(storage.getBool("fanart_on", false))
+    var airing by mutableStateOf(storage.getBool("anime_airing", false))
+    val activeFanKey get() = if (fanOn) fanKey else ""
     var omdbKey by mutableStateOf(storage.getString(com.pova.ui.data.Omdb.KEY, ""))
     var omdbEnabled by mutableStateOf(storage.getBool("omdb_on", false))
     var mdblistMasterEnabled by mutableStateOf(storage.getBool("mdb_master_on", true))
@@ -240,6 +244,46 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
         storage.saveString("def_speed_idx", defaultSpeedIdx.toString())
     }
 
+    var artLanguage by mutableStateOf(storage.getString("art_language", "Automatic"))
+    var downloadAlerts by mutableStateOf(storage.getBool("download_alerts", true))
+
+    fun resetSection(route: String) {
+        when (route) {
+            "appearance" -> {
+                look = PovaLook.MIDNIGHT
+                glassOn = false
+                christmas = false
+                effects = Effects.AUTOMATIC
+                glassStrength = 1f
+                accentColor = Color(0xFF48B861)
+                artLanguage = "Automatic"
+                storage.saveString("art_language", artLanguage)
+                storage.saveString("language", "en")
+            }
+            "playback" -> {
+                holdSpeed = true
+                tapSeconds = 10
+                brightnessSwipe = true
+                volumeSwipe = true
+                hardwareDecoding = true
+                smartDownloads = false
+                autoPlayNext = true
+                skipIntroEnabled = true
+                moreIntros = true
+                preferredAudioLang = "auto"
+                defaultResizeMode = 0
+                defaultSpeedIdx = 1
+                downloadAlerts = true
+                storage.saveBool("download_alerts", true)
+            }
+            "subtitles" -> {
+                subtitleSizeLevel = 1
+                subtitleBgMode = 0
+                subtitleEdgeMode = 0
+            }
+        }
+    }
+
     fun resetLayout() {
         heroStyle = HeroStyle.DEFAULT
         showHero = true
@@ -278,6 +322,9 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
         storage.saveBool("top_ten_week", topTenWeek)
         storage.saveBool("top_ten_here", topTenHere)
         storage.saveString("streaming_services", pickedServices.entries.joinToString("\n") { it.key + if (it.value) "=1" else "=0" })
+        storage.saveString(com.pova.ui.data.OptionalMedia.KEY, fanKey)
+        storage.saveBool("fanart_on", fanOn)
+        storage.saveBool("anime_airing", airing)
         storage.saveString(com.pova.ui.data.Omdb.KEY, omdbKey)
         storage.saveBool("omdb_on", omdbEnabled)
         storage.saveBool("mdb_master_on", mdblistMasterEnabled)
@@ -296,6 +343,11 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
     }
 
     fun reload() {
+        fanKey = storage.getString(com.pova.ui.data.OptionalMedia.KEY, "")
+        fanOn = storage.getBool("fanart_on", false)
+        airing = storage.getBool("anime_airing", false)
+        artLanguage = storage.getString("art_language", "Automatic")
+        downloadAlerts = storage.getBool("download_alerts", true)
         look = savedLook()
         glassOn = storage.getBool("liquid_glass", false)
         christmas = storage.getBool("christmas", false)

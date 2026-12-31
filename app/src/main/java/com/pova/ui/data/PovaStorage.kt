@@ -510,7 +510,7 @@ class PovaStorage(context: Context, private val db: PovaDatabase, scope: Corouti
         while (keys.hasNext()) {
             val key = keys.next()
             val entry = prefsObj.getJSONObject(key)
-            if (key == Omdb.KEY || key in OpenSubtitles.secrets || key in setOf("daily_token", "mdblist_api_key") ||
+            if (key == OptionalMedia.KEY || key == Omdb.KEY || key in OpenSubtitles.secrets || key in setOf("daily_token", "mdblist_api_key") ||
                 PinLock.isSecret(key) || SyncKeys.isSecret(key)) continue
             require(entry.has("value") && !entry.isNull("value"))
             if (isLibraryKey(key)) {

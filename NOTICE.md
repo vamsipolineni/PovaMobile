@@ -9,8 +9,7 @@ decoders handle audio. Full text: [GPL-3.0.txt](app/src/main/assets/licenses/GPL
 
 The fonts are licensed under the **SIL Open Font License 1.1**:
 
-- Manrope: [Manrope-OFL.txt](app/src/main/assets/licenses/Manrope-OFL.txt)
-- Plus Jakarta Sans: [PlusJakartaSans-OFL.txt](app/src/main/assets/licenses/PlusJakartaSans-OFL.txt)
+- Inter — [SIL Open Font License](app/src/main/assets/licenses/Inter-OFL.txt)
 
 These texts are also inside the APK, under `assets/licenses`, and in the app under **Settings → Licences**.
 

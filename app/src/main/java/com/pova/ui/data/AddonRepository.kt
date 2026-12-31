@@ -134,6 +134,7 @@ data class EpisodeItem(
     val released: String,
     /** Out of ten; zero when the add-on names none. */
     val score: Double = 0.0,
+    val runtime: String = "",
 )
 
 /** The open film catalog writes "0" for an episode without votes. */
@@ -492,6 +493,9 @@ object AddonRepository {
                                         overview = v.optString("overview", v.optString("description", "")),
                                         released = v.optString("released", "").take(10),
                                         score = v.episodeScore(),
+                                        runtime = v.optString("runtime", "").trim().let { raw ->
+                                            raw.toIntOrNull()?.let { if (it > 0) "$it min" else "" } ?: raw
+                                        },
                                     ),
                                 )
                             }

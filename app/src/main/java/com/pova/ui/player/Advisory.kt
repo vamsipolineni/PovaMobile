@@ -37,7 +37,6 @@ internal fun advisoryLines(age: String, descriptors: List<String>, live: Boolean
     fun clean(value: String) = value.trim().takeUnless { it.uppercase() in setOf("", "N/A", "NULL", "UNKNOWN") }
     val rating = clean(age)?.uppercase()?.removePrefix("RATED ")?.trim()?.takeIf { it.isNotEmpty() }
     val tags = descriptors.mapNotNull(::clean).distinctBy { it.lowercase() }.take(3).joinToString(" · ")
-    if (tags.isBlank()) return emptyList()
     return listOfNotNull(rating?.let { "RATED $it" }, tags.takeIf { it.isNotEmpty() })
 }
 

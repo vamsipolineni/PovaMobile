@@ -227,6 +227,7 @@ private fun ChannelsPage(state: PovaAppState, live: LiveViewModel) {
             LazyRow(Modifier.padding(top = PovaSpace.roomy), horizontalArrangement = Arrangement.spacedBy(PovaSpace.small), contentPadding = PaddingValues(horizontal = margin)) {
                 items(listOf(LiveViewModel.ALL) + live.groups) { group -> OptPill(group, live.group == group) { live.group = group } }
             }
+            Spacer(Modifier.height(12.dp))
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = channels, contentPadding = PaddingValues(bottom = PovaSpace.dock)) {
             val last = live.last

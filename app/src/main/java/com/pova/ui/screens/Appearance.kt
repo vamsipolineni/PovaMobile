@@ -73,6 +73,11 @@ internal fun Appearance(state: PovaAppState) = Column(verticalArrangement = Arra
     }
     if (LocalChristmas.current.isHere) ChristmasCard(state)
     GlassSwitchCard(state)
+    GlassGroup({ ChoiceRow("Artwork language", listOf("Automatic", "English", "Original", "Text-free"),
+        state.settings.artLanguage, { it }) {
+        state.settings.artLanguage = it
+        state.storage.saveString("art_language", it)
+    } })
     Column(Modifier.fillMaxWidth().pictureCard(RoundedCornerShape(24.dp)).padding(PovaSpace.large), Arrangement.spacedBy(PovaSpace.medium)) {
         SerifTitle("Language", size = 18.sp)
         val context = androidx.compose.ui.platform.LocalContext.current

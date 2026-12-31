@@ -156,17 +156,18 @@ class HeaderLoadingRegressionTest {
         val cast = rule.onNodeWithText("Cast")
         cast.assertIsDisplayed()
         val before = cast.fetchSemanticsNode().boundsInRoot.top
-        rule.onNodeWithText("1. Arrival").assertDoesNotExist()
+        rule.onNodeWithText("Arrival", useUnmergedTree = true).assertDoesNotExist()
         val episode = EpisodeItem("s1e1", "Arrival", 1, 1, thumbnail = null, overview = "", released = "")
         val page = FullMeta(series, emptyList(), listOf(episode))
         update { state.detailsMeta = page }
-        rule.onNodeWithText("1. Arrival").assertIsDisplayed()
+        rule.onNodeWithText("Arrival", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText("E1", useUnmergedTree = true).assertIsDisplayed()
         // Three placeholder rows collapse to a single episode while the cast still waits.
         assertTrue(before > cast.fetchSemanticsNode().boundsInRoot.top)
         rule.onNodeWithText("Iris Lane").assertDoesNotExist()
         update { state.detailsMeta = page.copy(cast = listOf("Iris Lane")) }
         rule.onNodeWithText("Iris Lane", useUnmergedTree = true).assertIsDisplayed()
-        rule.onNodeWithText("1. Arrival").assertIsDisplayed()
+        rule.onNodeWithText("Arrival", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test fun terminalEmptyResponseRemovesShimmerAndRetryCanComplete() {
