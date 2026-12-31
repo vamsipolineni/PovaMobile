@@ -32,11 +32,12 @@ internal fun seekLabel(start: Long, target: Long): String {
     return "${formatTimeMs(target)}  ($sign${formatTimeMs(abs(target - start))})"
 }
 
-internal fun advisoryLines(age: String, genres: List<String>, live: Boolean): List<String> {
+internal fun advisoryLines(age: String, descriptors: List<String>, live: Boolean): List<String> {
     if (live) return emptyList()
     fun clean(value: String) = value.trim().takeUnless { it.uppercase() in setOf("", "N/A", "NULL", "UNKNOWN") }
     val rating = clean(age)?.uppercase()?.removePrefix("RATED ")?.trim()?.takeIf { it.isNotEmpty() }
-    val tags = genres.mapNotNull(::clean).distinctBy { it.lowercase() }.take(3).joinToString(" · ")
+    val tags = descriptors.mapNotNull(::clean).distinctBy { it.lowercase() }.take(3).joinToString(" · ")
+    if (tags.isBlank()) return emptyList()
     return listOfNotNull(rating?.let { "RATED $it" }, tags.takeIf { it.isNotEmpty() })
 }
 
@@ -44,7 +45,7 @@ internal fun advisoryLines(age: String, genres: List<String>, live: Boolean): Li
 internal fun ContentAdvisory(lines: List<String>, modifier: Modifier = Modifier) {
     if (lines.isEmpty()) return
     Row(modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.width(2.dp).fillMaxHeight().background(Color.White))
+        Box(Modifier.width(3.dp).fillMaxHeight().background(Color(0xFFFFBF56)))
         Column {
             lines.forEach { line ->
                 val rating = line.startsWith("RATED ")

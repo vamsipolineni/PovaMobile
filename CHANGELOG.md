@@ -1,5 +1,24 @@
 # What changed in pova
 
+## 1.0.7
+
+### Added
+- Per-profile series preferences for audio, subtitle selection and timing. Reset them from the subtitle panel. Matching uses track information from the current episode.
+- End-of-episode and end-of-movie sleep options, plus a warning before opening a stream with custom headers in another player.
+- Provider-supplied content advisories in movie and series details and at playback start when controls are hidden. No genres are used as parental guidance.
+- A status legend and distinct colors for Add-on Health.
+
+### Changed
+- Store integration keys and OpenSubtitles passwords and tokens using Android Keystore encryption. Existing credentials migrate after a verified write. Backups still exclude secrets.
+- Keep Live TV controls visible and return to the top by tapping the selected Live TV tab.
+- Align Hero logos above metadata and use vector icons for OMDb and OpenSubtitles.
+
+### Fixed
+- Identify subtitle sources, ignore outdated subtitle loads and retain playback and the previous track if a new external file fails to load.
+- Distinguish download errors and offer a different source for failed downloads. Restart transfers when changing links.
+- Read and validate backup files off the UI thread.
+- Reuse Hero artwork in Details and briefly wait for pending artwork before showing a fallback.
+
 ## 1.0.6
 
 ### Added

@@ -143,6 +143,14 @@ class MainActivity : ComponentActivity() {
                 return@setContent
             }
             val state = com.pova.ui.model.rememberPovaAppState(loaded)
+            LaunchedEffect(loaded) {
+                loaded.credentialNotice.collect { message ->
+                    if (message != null) {
+                        state.toastMessage = message
+                        loaded.credentialNotice.compareAndSet(message,null)
+                    }
+                }
+            }
             val reveal = remember { androidx.compose.animation.core.Animatable(0f) }
             LaunchedEffect(state) {
                 if (state.showSplash) {
@@ -364,6 +372,10 @@ private fun PovaRoot(state: PovaAppState) {
                 state.selectedDetails == null &&
                 state.categoryRow == null &&
                 state.settingsSubRoute == null
+            if (tab == MainTab.LIVE && state.currentTab == tab && state.selectedDetails == null &&
+                state.categoryRow == null && state.settingsSubRoute == null && !state.live.showGuide) {
+                state.liveScrollToTopTick++
+            }
             if (alreadyOnHomeRoot) {
                 state.homeScrollToTopTick++
             }

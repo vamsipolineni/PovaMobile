@@ -252,6 +252,7 @@ internal fun detailRows(
     row("Runtime", length)
     row("Genres", item.genres.ifEmpty { facts.genres }.line())
     row("Age rating", said(item.certification).ifEmpty { facts.age })
+    row("Advisory", item.advisories.ifEmpty { meta?.item?.advisories.orEmpty() }.line())
     row("Origin Country", said(item.country).ifEmpty { facts.countries.line() })
     row("Original Language", said(item.language).ifEmpty { facts.language })
     row("Created by", facts.creators.line(), isName = true)
@@ -329,7 +330,12 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
             ?.items.orEmpty().filter { it.id != baseItem.id && !it.isLive && !it.posterUrl.isNullOrBlank() }.take(15)
     }
     val art = state.details.art
-    // TMDB gets a moment to answer before a logo that is only guessed is tried. The picture does not wait for it.
+    var awaitingPicture by remember(baseItem.id,baseItem.type) { mutableStateOf(true) }
+    LaunchedEffect(baseItem.id,baseItem.type) {
+        delay(minOf(1_000L, ART_PATIENCE_MS))
+        awaitingPicture = false
+    }
+    val waitForPicture = holdFallback(awaitingPicture, state.details.isLookingForArt && state.details.usesArt, item.isLive, art)
     var patient by remember(baseItem.id) { mutableStateOf(true) }
     LaunchedEffect(baseItem.id) { delay(ART_PATIENCE_MS); patient = false }
     // Without a connection there is nothing to wait for.
@@ -407,9 +413,9 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
                         val upright = !isWide
                         val pictures = remember(item, art, upright) { item.pagePictures(art, upright) }
                         var picture by remember(item.id, pictures) { mutableStateOf(GonePictures.next(pictures)) }
-                        val wide = pictures.getOrNull(picture)
+                        val wide = pictures.getOrNull(picture).takeUnless { waitForPicture }
                         // A poster has the name printed on it. As the first and the last choice it is only colour and light behind the logo.
-                        val poster = item.posterUrl?.takeIf { wide == null && it.isNotBlank() }
+                        val poster = item.posterUrl?.takeIf { !waitForPicture && wide == null && it.isNotBlank() }
                         PagePicture(
                             wide ?: poster,
                             // Once TMDB has had its say: below the clear upper part, a printed name must not show through the real one.
@@ -420,7 +426,7 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
                                 scaleY = 1.04f
                             }.meltDown(0.42f, 0.98f),
                             // A wide picture is cut to fit, so its printed name is larger and begins higher up than on a poster.
-                            standIn = item.posterUrl, clear = if (wide == null) 0.46f..0.76f else 0.34f..0.58f,
+                            standIn = item.posterUrl?.takeUnless { waitForPicture || art?.wide != null || art?.tall != null }, clear = if (wide == null) 0.46f..0.76f else 0.34f..0.58f,
                         ) { why -> if (wide != null) { GonePictures.note(wide, why); picture = GonePictures.next(pictures, picture + 1) } }
                         Box(
                             Modifier.fillMaxSize().drawBehind {
@@ -820,3 +826,6 @@ private fun CastFace(member: com.pova.ui.data.CastMember, colour: Color, onClick
 }
 
 private fun episodeKey(episode: com.pova.ui.data.EpisodeItem) = "${episode.season}:${episode.episode}:${episode.id}"
+
+internal fun holdFallback(waiting: Boolean, pending: Boolean, live: Boolean, art: com.pova.ui.data.TitleArt?) =
+    waiting && pending && !live && art == null

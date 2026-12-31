@@ -713,6 +713,23 @@ class ScreenshotTest {
             gallery.drop(from).take(4).forEach { s.library.toggleInList(list, it) }
         }
     }) { LibraryScreen(it) }
+    @Test fun failedDownload107() {
+        val item = gallery[2]
+        val tasks = com.pova.ui.data.PovaDownloader.tasks
+        tasks.clear()
+        tasks.add(com.pova.ui.data.FastDownloadTask("failed",item.title,"Test","p1","https://a.test/file",
+            emptyMap(),"/none/failed",com.pova.ui.data.FastDownloadStatus.FAILED,0L,0L,
+            about = com.pova.ui.data.DownloadAbout(item,item.id,item.title,null)).apply {
+                errorMessage = "Connection timed out. Try again"
+            })
+        try {
+            screen("failed_download107",{ fill(it); it.librarySubTab = "Downloads" },act = {
+                see("Choose another source")
+                see("Try again")
+            }) { LibraryScreen(it) }
+        } finally { tasks.clear() }
+    }
+
     @Test fun premiumDownloads() {
         com.pova.ui.data.PovaDownloader.tasks.clear()
         fun task(n: Int, status: com.pova.ui.data.FastDownloadStatus, had: Long) = com.pova.ui.data.FastDownloadTask(
@@ -775,7 +792,7 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w390dp-h1900dp-xhdpi") fun filmAllDetails() {
         val reef = gallery[2].copy(
             description = "A diver finds a drowned town that is not on any map, and somebody who has been waiting there. ".repeat(3).trim(), rating = "7.6",
-            genres = listOf("Thriller", "Mystery"), certification = "UA 13+", awards = "2 wins & 5 nominations",
+            genres = listOf("Thriller", "Mystery"), advisories = listOf("Violence", "Language"), certification = "UA 13+", awards = "2 wins & 5 nominations",
         )
         screen("film_all_details", { s ->
             fill(s)
@@ -937,7 +954,7 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w390dp-h2360dp-xhdpi") fun seriesAllDetails() {
         val show = pines.copy(
             description = "A ranger comes home to a valley where every map is wrong, and where the trees remember who has walked below them. ".repeat(3).trim(),
-            year = "2023-", genres = listOf("Mystery", "Drama"), certification = "UA 16+", runtime = "45 min", awards = "4 wins & 9 nominations",
+            year = "2023-", genres = listOf("Mystery", "Drama"), advisories = listOf("Violence", "Language"), certification = "UA 16+", runtime = "45 min", awards = "4 wins & 9 nominations",
             lastEpisodeId = "s2e4", lastEpisodeLabel = "S2 · E4 · The Ferryman", positionMs = 1_600_000, durationMs = 2_700_000,
         )
         screen("series_all_details", { s ->
@@ -1002,7 +1019,7 @@ class ScreenshotTest {
     private fun touch(name: String) { rule.onAllNodes(androidx.compose.ui.test.hasContentDescription(name)).run { get(fetchSemanticsNodes().lastIndex) }.performTouchInput { click() }; rule.mainClock.advanceTimeBy(700) }
     private fun shows(vararg names: String) = names.forEach { assertTrue("$it is missing", rule.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty()) }
     private fun hides(vararg names: String) = names.forEach { assertTrue("$it is there", rule.onAllNodesWithText(it).fetchSemanticsNodes().isEmpty()) }
-    private fun playing(name: String, live: Boolean = false, act: (PovaAppState) -> Unit = {}) {
+    private fun playing(name: String, live: Boolean = false, headers: Map<String,String> = emptyMap(), act: (PovaAppState) -> Unit = {}) {
         val silent = okhttp3.mockwebserver.MockWebServer().apply { start() }
         lateinit var app: PovaAppState
         try {
@@ -1017,13 +1034,33 @@ class ScreenshotTest {
                 val address = silent.url("/film.mp4").toString()
                 val started = remember {
                     if (live) state.live.play(state.live.channels[2].copy(url = address))
-                    else state.activePlayer = com.pova.ui.model.PlayerSession(pines, "s2e5", "S2 E5 · Low Water", com.pova.ui.data.StreamSource("Harbor", "x", address, "Harbor"))
+                    else state.activePlayer = com.pova.ui.model.PlayerSession(pines, "s2e5", "S2 E5 · Low Water", com.pova.ui.data.StreamSource("Harbor", "x", address, "Harbor", headers = headers))
                     state.activePlayer!!.run { item.id + "|" + videoId }
                 }
                 com.pova.ui.player.PovaPlayerHost(state, started)
             }
         } finally { silent.shutdown() }
     }
+    @Test @Config(qualifiers = "w806dp-h390dp-land-xhdpi")
+    fun sleepTimer107() = playing("sleep_timer107") {
+        press("Settings")
+        press("Sleep timer")
+        shows("Off","15 min","30 min","60 min","End of episode")
+        press("End of episode")
+    }
+
+    @Test @Config(qualifiers = "w806dp-h440dp-land-xhdpi")
+    fun headerWarning107() = playing("header_warning107", headers = mapOf("Referer" to "https://example.test")) {
+        press("Settings")
+        press("More options")
+        press("Open in another player")
+        shows("Stay in Pova","Open anyway")
+        hides("https://example.test")
+    }
+
+    @Test @Config(qualifiers = "w390dp-h1420dp-xhdpi")
+    fun integrations107() = settingsPage("integrations107","discovery")
+
     private fun player(name: String) = "player_$name"
     @Test @Config(qualifiers = "w806dp-h360dp-land-xhdpi") fun playerSettings() = playing(player("settings")) {
         press("Settings"); shows("Quality", "Source", "Harbor", "Speed", "Sleep timer")
@@ -1258,9 +1295,8 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w806dp-h390dp-land-xhdpi")
     fun playerAdvisory106() = screen("advisory106") {
         drawnPlayer(false) {
-            filmPlayer()
-            com.pova.ui.player.ContentAdvisory(com.pova.ui.player.advisoryLines("TV-MA", listOf("Crime", "Drama", "Thriller"), false),
-                Modifier.align(androidx.compose.ui.Alignment.TopStart).padding(start = 24.dp, top = 76.dp))
+            com.pova.ui.player.ContentAdvisory(com.pova.ui.player.advisoryLines("TV-MA", listOf("Violence", "Language", "Smoking"), false),
+                Modifier.align(androidx.compose.ui.Alignment.TopStart).padding(start = 24.dp, top = 24.dp))
         }
     }
 

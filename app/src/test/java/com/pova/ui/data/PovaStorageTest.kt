@@ -77,4 +77,31 @@ class PovaStorageTest {
         next.flush()
         assertTrue(next.loadCachedRows().isEmpty())
     }
+
+    @Test fun brokenBackupCannotPartiallyRestore() = runBlocking {
+        val db = database()
+        try {
+            val store = storage(db)
+            store.saveString("sample", "before")
+            val bad = """{"app":"pova","prefs":{"sample":{"type":"string","value":"after"},"saved_items":{"type":"string","value":"invalid"}}}"""
+            assertTrue(runCatching { store.importBackupJson(bad) }.isFailure)
+            assertEquals("before",store.getString("sample",""))
+        } finally { db.close() }
+    }
+
+    @Test fun seriesChoicesSurviveRestartAndReset() {
+        val db = database()
+        try {
+            val store = storage(db)
+            val key = "seriesChoice:1:p:show"
+            fun load() = com.pova.ui.player.SeriesChoices(store,key)
+            load().save("text",com.pova.ui.player.TrackChoice("off"))
+            load().delay(-450)
+            assertEquals(-450,load().delay)
+            assertEquals("off",load().text?.origin)
+            load().reset()
+            assertEquals(0,load().delay)
+            assertEquals(null,load().text)
+        } finally { db.close() }
+    }
 }

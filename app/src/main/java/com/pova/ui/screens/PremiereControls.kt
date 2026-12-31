@@ -343,6 +343,14 @@ internal fun DownloadShelf(state: PovaAppState) {
                 }
             }
         }
+        waiting.filter { it.status == FastDownloadStatus.FAILED && it.about != null }.forEach { task ->
+            item(key = "alternate:" + task.id) {
+                val about = requireNotNull(task.about)
+                androidx.compose.material3.TextButton(onClick = {
+                    if (state.mayWatch(about.item)) state.openStreamPicker(about.item, about.videoId, about.label)
+                }) { Text(if (waiting.size == 1) "Choose another source" else "Choose another source · " + task.title) }
+            }
+        }
         if (ready.isNotEmpty()) {
             item(key = "ready title") {
                 Row(Modifier.fillMaxWidth().padding(top = PovaSpace.small), verticalAlignment = Alignment.CenterVertically) {

@@ -261,6 +261,7 @@ class PovaAppState(
     val homeListState get() = shell.homeListState
     val searchGridState get() = shell.searchGridState
     var homeScrollToTopTick by shell::homeScrollToTopTick
+    var liveScrollToTopTick by shell::liveScrollToTopTick
     var settingsSubRoute by shell::settingsSubRoute
     var categoryRow by shell::categoryRow
     val posterFlight get() = shell.posterFlight
@@ -304,7 +305,7 @@ class PovaAppState(
             return
         }
         posterFlight.takeOff(item.type + ":" + item.id, art, from)
-        details.openDetails(item)
+        details.openDetails(item, catalog.artOf(item))
     }
     suspend fun loadDetails(item: CatalogItem, context: android.content.Context) = details.loadDetails(item, context)
 

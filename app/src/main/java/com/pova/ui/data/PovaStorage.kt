@@ -1,6 +1,7 @@
 package com.pova.ui.data
 
 import android.content.Context
+import kotlinx.coroutines.ensureActive
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import androidx.room.withTransaction
@@ -36,6 +37,8 @@ class PovaStorage(context: Context, private val db: PovaDatabase, scope: Corouti
     private val prefs = context.getSharedPreferences("pova_prefs", Context.MODE_PRIVATE)
     /** Never part of a phone backup. */
     val privateFolder: java.io.File = context.noBackupFilesDir
+    private val credentials = CredentialStore(privateFolder,prefs)
+    internal val credentialNotice get() = credentials.notice
     /** May be emptied at any time. */
     val cacheFolder: java.io.File = context.cacheDir
     val photoFolder = com.pova.ui.components.ProfilePhoto.folder(context)
@@ -55,6 +58,7 @@ class PovaStorage(context: Context, private val db: PovaDatabase, scope: Corouti
     }
 
     suspend fun hydrate() {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { credentials.load() }
         importLegacy()
         shelves.clear()
         library.libraryShelves().groupBy { it.shelf }.forEach { (key, rows) -> shelves[key] = rows.map { it.toItem() }.eachOnce() }
@@ -209,6 +213,8 @@ class PovaStorage(context: Context, private val db: PovaDatabase, scope: Corouti
 
     /** When a profile is deleted. [next] is somebody who stays. */
     fun forgetLibrary(person: String, next: String) {
+        val prefix = "seriesChoice:${person.length}:$person:"
+        prefs.edit().apply { prefs.all.keys.filter { it.startsWith(prefix) }.forEach { remove(it) } }.apply()
         saveLibrary(person, OwnLibrary())
         saveString(ownKey(RECENT, person), "")
         saveCatalogItems("premiere_history_$person", emptyList())
@@ -244,8 +250,12 @@ class PovaStorage(context: Context, private val db: PovaDatabase, scope: Corouti
 
     private fun rowShelf(baseUrl: String, rowKey: String) = "row|$baseUrl|$rowKey"
 
-    fun saveString(key: String, value: String) = prefs.edit().putString(key, value).apply()
-    fun getString(key: String, default: String): String = prefs.getString(key, default) ?: default
+    fun saveString(key: String, value: String) {
+        if (key in credentialNames) credentials.save(key,value) { writes.trySend(it) }
+        else prefs.edit().putString(key,value).apply()
+    }
+    fun getString(key: String, default: String): String =
+        if (key in credentialNames) credentials.get(key,default) else prefs.getString(key, default) ?: default
 
     fun saveBool(key: String, value: Boolean) = prefs.edit().putBoolean(key, value).apply()
     fun getBool(key: String, default: Boolean): Boolean = prefs.getBoolean(key, default)
@@ -375,6 +385,7 @@ class PovaStorage(context: Context, private val db: PovaDatabase, scope: Corouti
                     put("language", it.language)
                     put("status", it.status)
                     put("awards", it.awards)
+                    if (it.advisories.isNotEmpty()) put("advisories", JSONArray(it.advisories))
                     put("certification", it.certification)
                     put("imdbKey", it.imdbKey ?: "")
                     put("lastEpisodeId", it.lastEpisodeId ?: "")
@@ -413,6 +424,7 @@ class PovaStorage(context: Context, private val db: PovaDatabase, scope: Corouti
                             language = o.optString("language"),
                             status = o.optString("status"),
                             awards = o.optString("awards"),
+                            advisories = advisoryTags(o),
                             certification = o.optString("certification"),
                             imdbKey = o.optString("imdbKey").takeIf { it.isNotBlank() },
                             lastEpisodeId = o.optString("lastEpisodeId").takeIf { it.isNotBlank() },
@@ -460,7 +472,7 @@ class PovaStorage(context: Context, private val db: PovaDatabase, scope: Corouti
     suspend fun exportBackupJson(excludeKeys: Set<String> = setOf("daily_token", "mdblist_api_key", "live_playlists") + OpenSubtitles.secrets): String {
         val prefsObj = JSONObject()
         prefs.all.forEach { (key, value) ->
-            if (key == Omdb.KEY || key in excludeKeys || PinLock.isSecret(key) || SyncKeys.isSecret(key) || value == null) return@forEach
+            if (key in credentialNames || key in OpenSubtitles.secrets || key in excludeKeys || PinLock.isSecret(key) || SyncKeys.isSecret(key) || value == null) return@forEach
             val entry = JSONObject()
             when (value) {
                 is Boolean -> entry.put("type", "bool").put("value", value)
@@ -497,26 +509,45 @@ class PovaStorage(context: Context, private val db: PovaDatabase, scope: Corouti
         val keys = prefsObj.keys()
         while (keys.hasNext()) {
             val key = keys.next()
-            val entry = prefsObj.optJSONObject(key) ?: continue
-            if (key == Omdb.KEY || PinLock.isSecret(key)) continue
+            val entry = prefsObj.getJSONObject(key)
+            if (key == Omdb.KEY || key in OpenSubtitles.secrets || key in setOf("daily_token", "mdblist_api_key") ||
+                PinLock.isSecret(key) || SyncKeys.isSecret(key)) continue
+            require(entry.has("value") && !entry.isNull("value"))
+            if (isLibraryKey(key)) {
+                require(entry.getString("type") == "string")
+                if (key != WATCHED) {
+                    val rawItems = entry.getString("value")
+                    val countInFile = JSONArray(rawItems).length()
+                    val parsed = when (key) {
+                        ADDONS -> decodeAddons(rawItems).size
+                        WATCH_TIME -> decodeWatchTime(rawItems).size
+                        else -> decodeItems(rawItems).size
+                    }
+                    require(countInFile == parsed)
+                }
+            }
             when (entry.optString("type")) {
-                "bool" -> { editor.putBoolean(key, entry.optBoolean("value")); count++ }
-                "int" -> { editor.putInt(key, entry.optInt("value")); count++ }
-                "long" -> { editor.putLong(key, entry.optLong("value")); count++ }
-                "float" -> { editor.putFloat(key, entry.optDouble("value").toFloat()); count++ }
-                "string" -> { editor.putString(key, entry.optString("value")); count++ }
+                "bool" -> { editor.putBoolean(key, entry.getBoolean("value")); count++ }
+                "int" -> { editor.putInt(key, entry.getInt("value")); count++ }
+                "long" -> { editor.putLong(key, entry.getLong("value")); count++ }
+                "float" -> { editor.putFloat(key, entry.getDouble("value").toFloat()); count++ }
+                "string" -> { editor.putString(key, entry.getString("value")); count++ }
                 "set" -> {
-                    val arr = entry.optJSONArray("value")
+                    val arr = entry.getJSONArray("value")
                     val set = mutableSetOf<String>()
-                    if (arr != null) for (i in 0 until arr.length()) set.add(arr.optString(i))
+                    for (i in 0 until arr.length()) set.add(arr.getString(i))
                     editor.putStringSet(key, set)
                     count++
                 }
+                else -> error("Unknown backup entry")
             }
         }
-        editor.commit()
         flush()
-        hydrate()
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable + kotlinx.coroutines.Dispatchers.IO) {
+            check(editor.commit())
+            hydrate()
+        }
         return count
     }
 

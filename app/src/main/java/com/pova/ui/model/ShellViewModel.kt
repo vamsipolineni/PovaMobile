@@ -24,6 +24,7 @@ class ShellViewModel() : ViewModel() {
     val homeListState = androidx.compose.foundation.lazy.LazyListState()
     val searchGridState = androidx.compose.foundation.lazy.grid.LazyGridState()
     var homeScrollToTopTick by mutableIntStateOf(0)
+    var liveScrollToTopTick by mutableIntStateOf(0)
     var settingsSubRoute by mutableStateOf<String?>(null)
     var categoryRow by mutableStateOf<CatalogRow?>(null)
     val posterFlight = com.pova.ui.components.PosterFlight()

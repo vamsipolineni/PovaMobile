@@ -68,3 +68,9 @@ internal suspend fun parseExternal(file: File, input: String, id: Long?, label: 
     }
     ExternalCaptions(input, id, label, events.keys.toLongArray(), frames)
 }
+
+internal class CaptionRequests {
+    var current = 0L
+        private set
+    fun invalidate() { current++ }
+}

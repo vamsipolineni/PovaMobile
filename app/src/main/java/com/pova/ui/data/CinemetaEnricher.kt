@@ -597,6 +597,7 @@ object CinemetaEnricher {
                 val finalSource = if (isRawTmdb && cinemetaRating.isNotBlank()) "TMDB·IMDb" else base.addonName
                 base.copy(
                     imdbKey = id,
+                    advisories = base.advisories.ifEmpty { advisoryTags(m) },
                     certification = base.certification.ifBlank { field("certification","rated","mpaRating") },
                     status = base.status.ifBlank { field("status") },
                     awards = base.awards.ifBlank { field("awards") },
@@ -740,6 +741,7 @@ object CinemetaEnricher {
                     language = enrichedItem.language.ifBlank { m.optString("language", "").trim() },
                     status = enrichedItem.status.ifBlank { m.optString("status", "").trim() },
                     awards = enrichedItem.awards.ifBlank { m.optString("awards", "").trim() },
+                    advisories = enrichedItem.advisories.ifEmpty { advisoryTags(m) },
                     certification = enrichedItem.certification.ifBlank { cert },
                     genres = enrichedItem.genres.ifEmpty { genres },
                 ),

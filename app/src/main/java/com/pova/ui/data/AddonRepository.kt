@@ -101,6 +101,7 @@ data class CatalogItem(
     val durationMs: Long = 0L,
     val alternatives: List<CatalogItem> = emptyList(),
     val imdbKey: String? = null,
+    val advisories: List<String> = emptyList(),
 ) {
     val isSeries: Boolean get() = type.equals("series", ignoreCase = true)
     /** A channel. Add-ons call them "tv", which is easily taken for a series. */
@@ -497,6 +498,7 @@ object AddonRepository {
                         }.sortedWith(compareBy({ it.season }, { it.episode }))
                         FullMeta(
                             item = updated.copy(
+                                advisories = advisoryTags(meta).ifEmpty { updated.advisories.ifEmpty { item.advisories } },
                                 certification = cert.ifBlank { updated.certification },
                                 lastEpisodeId = item.lastEpisodeId,
                                 lastEpisodeLabel = item.lastEpisodeLabel,
@@ -546,6 +548,7 @@ object AddonRepository {
                     language = acc.item.language.ifBlank { next.item.language },
                     status = acc.item.status.ifBlank { next.item.status },
                     awards = acc.item.awards.ifBlank { next.item.awards },
+                    advisories = acc.item.advisories.ifEmpty { next.item.advisories },
                     certification = acc.item.certification.ifBlank { next.item.certification },
                     genres = acc.item.genres.ifEmpty { next.item.genres },
                 ),
@@ -656,6 +659,7 @@ object AddonRepository {
             country = m.optString("country", "").trim(),
             language = m.optString("language", "").trim(),
             status = m.optString("status", "").trim(),
+            advisories = advisoryTags(m),
             certification = m.optString("certification", m.optString("rated", "")).trim(),
             awards = m.optString("awards", "").trim(),
         )

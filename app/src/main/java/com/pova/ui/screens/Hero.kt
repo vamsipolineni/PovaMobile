@@ -410,13 +410,13 @@ private fun HeroWords(state: PovaAppState, item: CatalogItem, accent: Color, siz
     val logo = logos.getOrNull(logoIndex)
     val name = @Composable { place: Modifier -> SerifName(item.title, place, size = size, lines = if (started != null && !centred) 1 else 2, align = if (centred) TextAlign.Center else null) }
     if (logo != null) Box(
-        Modifier.fillMaxWidth(if (centred) .78f else .9f).height(if (started == null) logoHeight else logoHeight * 0.7f), if (centred) Alignment.Center else Alignment.CenterStart,
+        Modifier.fillMaxWidth(if (centred) .78f else .9f).height(if (started == null) logoHeight else logoHeight * 0.7f), if (centred) Alignment.BottomCenter else Alignment.BottomStart,
     ) {
         // The name stands in for a logo that takes its time.
         if (loaded != logo && takesLong(logo)) name(Modifier.wrapContentHeight(unbounded = true))
         AsyncImage(
             model = logo, contentDescription = item.title, contentScale = ContentScale.Fit,
-            alignment = if (centred) Alignment.Center else Alignment.CenterStart,
+            alignment = if (centred) Alignment.BottomCenter else Alignment.BottomStart,
             onSuccess = { loaded = logo },
             onError = { GonePictures.note(logo, it.result.throwable); logoIndex = GonePictures.next(logos, logoIndex + 1) },
             modifier = Modifier.fillMaxSize(),

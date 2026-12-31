@@ -91,7 +91,7 @@ class Release106Test {
     @Test fun advisorySkipsLiveEmptyAndRepeatedTags() {
         assertTrue(advisoryLines("TV-MA", listOf("Drama"), true).isEmpty())
         assertTrue(advisoryLines("N/A", listOf(""), false).isEmpty())
-        assertEquals(listOf("RATED PG-13", "Drama · Crime · Action"),
-            advisoryLines("pg-13", listOf("Drama", "drama", "Crime", "Action", "Comedy"), false))
+        assertEquals(listOf("RATED PG-13", "Violence · Language · Smoking"),
+            advisoryLines("pg-13", listOf("Violence", "violence", "Language", "Smoking", "Gore"), false))
     }
 }

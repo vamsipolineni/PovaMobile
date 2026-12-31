@@ -147,10 +147,14 @@ class DetailsViewModel(private val storage: PovaStorage, private val settings: S
     /** After the cache was cleared, pages are asked for anew too. */
     fun forgetPages() { known.evictAll(); knownArt.forget() }
 
-    fun openDetails(item: CatalogItem) {
+    fun openDetails(item: CatalogItem, hero: TitleArt? = null) {
         extras = TitleExtras()
         sameGenres = emptyList()
-        art = if (usesArt) knownArt.of(item) else null
+        art = if (usesArt) {
+            val previous = knownArt.of(item)
+            if (hero == null) previous else TitleArt(hero.wide ?: previous?.wide,
+                (hero.logos + previous?.logos.orEmpty()).distinct(), hero.tall ?: previous?.tall)
+        } else null
         isLookingForArt = usesArt
         stills.clear()
         episodeScores.clear()

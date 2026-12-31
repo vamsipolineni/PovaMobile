@@ -103,6 +103,9 @@ object PovaDownloader {
         ext: String,
         about: DownloadAbout? = null,
     ): FastDownloadTask {
+        val failed = if (about == null) emptyList() else tasks.filter {
+            it.profileId == profileId && it.status == FastDownloadStatus.FAILED && it.about?.sameVideo(about) == true
+        }
         val dir = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.filesDir
         dir.mkdirs()
         val safeName = title.take(72).map { if (it.isLetterOrDigit() || it == ' ') it else '_' }.joinToString("").trim()
@@ -115,10 +118,11 @@ object PovaDownloader {
             profileId = profileId,
             url = url,
             headers = headers,
-            filePath = File(dir, "$safeName-$now.$ext").absolutePath,
+            filePath = File(dir, "$safeName-$now-${java.util.UUID.randomUUID()}.$ext").absolutePath,
             createdAt = now,
             about = about,
         )
+        failed.forEach { remove(context, it.id) }
         tasks.add(0, task)
         begin(context, task)
         return task
@@ -424,8 +428,12 @@ suspend fun FastDownloadTask.execute(engine: DownloadEngine, newLink: suspend (F
             engine.run(this, save)
         } catch (e: DownloadEngine.HttpError) {
             if (!e.isRefusal && e.code != 404) throw e
-            // What was fetched so far stays, if the new link leads to the same file.
             if (!newLink(this)) throw e
+            // A refreshed URL is not proof of byte-identical content.
+            plan = ""
+            downloadedBytes = 0L
+            totalBytes = 0L
+            save()
             engine.run(this, save)
         }
         status = FastDownloadStatus.COMPLETED
@@ -437,17 +445,26 @@ suspend fun FastDownloadTask.execute(engine: DownloadEngine, newLink: suspend (F
     } catch (e: DownloadEngine.HttpError) {
         status = FastDownloadStatus.FAILED
         errorMessage = when {
+            e.code == 410 -> "Link unavailable (410). Try another source"
             e.isRefusal -> "The server refused this link (${e.code}). Try another source"
             e.code == 404 -> "The file is gone (404). Try another source"
             else -> "The server did not answer (${e.code}). Try again later"
         }
     } catch (e: Exception) {
         status = FastDownloadStatus.FAILED
-        errorMessage = e.message ?: "Download failed"
+        errorMessage = downloadFailure(e)
     } finally {
         speedBytesPerSec = 0L
         activeThreads = 0
         withContext(NonCancellable) { save() }
     }
     return finished
+}
+
+internal fun downloadFailure(error: Exception): String = when (error) {
+    is java.net.SocketTimeoutException -> "Connection timed out. Try again"
+    is java.net.UnknownHostException, is java.net.ConnectException, is java.net.NoRouteToHostException ->
+        "Could not connect. Check your network"
+    is java.io.FileNotFoundException -> "Check storage access and space"
+    else -> "Download interrupted. Try again"
 }

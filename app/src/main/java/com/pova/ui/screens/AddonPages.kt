@@ -788,7 +788,12 @@ internal fun HealthPage(state: PovaAppState) {
     val scope = rememberCoroutineScope()
     var testing by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
-        SmallNote("Last 10 requests per add-on during this session. Time averages successful replies. Failing means the last request failed. Slow means 3 seconds or longer.")
+        SmallNote("Last 10 requests per add-on this session. Time averages successful replies.")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(PovaSpace.medium), verticalArrangement = Arrangement.spacedBy(PovaSpace.small)) {
+            healthLegend.forEach { (status, meaning) ->
+                Text("● $status · $meaning", color = healthTint(status), fontSize = PovaTextSize.small)
+            }
+        }
         val enabled = state.installedAddons.filter { it.enabled }
         if (enabled.isNotEmpty()) {
             MainButton(if (testing) "Checking…" else "Test enabled add-ons", Modifier.fillMaxWidth(), icon = null) {
@@ -822,16 +827,23 @@ internal fun HealthPage(state: PovaAppState) {
                 val latency = if (good.isEmpty()) "—" else "${good.map { it.ms }.average().toLong()} ms"
                 val note = if (recent.isEmpty()) "No recent requests" else "$latency avg · ${good.size * 100 / recent.size}% success"
                 GlassRow(addon.name, note, end = {
-                    val tint = when (status) {
-                        "Failing" -> Color(0xFFFF958D)
-                        "Slow" -> Color(0xFFFFCA75)
-                        "Paused", "No data" -> Color.White.copy(alpha = 0.72f)
-                        else -> LocalPovaColors.current.accent
-                    }
+                    val tint = healthTint(status)
                     Text(status, Modifier.clip(CircleShape).background(tint.copy(alpha = 0.16f))
                         .padding(horizontal = 10.dp, vertical = 5.dp), color = tint, fontSize = PovaTextSize.small)
                 })
             })
         }
     }
+}
+
+internal val healthLegend = listOf("Fast" to "< 1s", "Good" to "1s to < 3s", "Slow" to "3s+",
+    "Failing" to "Last request failed", "Paused" to "Disabled", "No data" to "No recent requests")
+
+internal fun healthTint(status: String) = when (status) {
+    "Fast" -> Color(0xFF6EE7B7)
+    "Good" -> Color(0xFF7DD3FC)
+    "Slow" -> Color(0xFFFFCA75)
+    "Failing" -> Color(0xFFFF958D)
+    "Paused" -> Color.White.copy(alpha = 0.72f)
+    else -> Color(0xFFB3BED0)
 }

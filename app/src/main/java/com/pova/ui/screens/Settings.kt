@@ -741,12 +741,17 @@ private fun BackupPage(state: PovaAppState) {
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             runCatching {
-                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: error("Unable to read file")
-                state.storage.importBackupJson(raw).also { check(it >= 0) }
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val raw = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: error("Unable to read file")
+                    state.storage.importBackupJson(raw).also { check(it >= 0) }
+                }
             }.onSuccess { count ->
                 state.reloadFromStorage()
                 state.toastMessage = "Restored $count setting${if (count == 1) "" else "s"}"
-            }.onFailure { state.toastMessage = "This is not a pova backup" }
+            }.onFailure {
+                if (it is kotlinx.coroutines.CancellationException) throw it
+                state.toastMessage = "Could not restore this backup"
+            }
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {

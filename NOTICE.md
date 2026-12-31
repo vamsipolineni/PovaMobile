@@ -35,4 +35,4 @@ Where to watch comes from JustWatch.
 Openings to skip come from TheIntroDB and AniSkip, and the numbers of anime from arm.haglund.dev. Subtitles come from OpenSubtitles.
 pova can connect to Trakt, SIMKL and AniList. It is not made, endorsed or approved by any of them.
 
-OMDb supplies optional fallback ratings, awards and age ratings. The OpenSubtitles and OMDb icons are from [OpenSubtitles](https://www.opensubtitles.org/favicon.ico) and [OMDb](https://www.omdbapi.com/favicon.ico). Service marks belong to their respective owners.
+OMDb supplies optional fallback ratings, awards and age ratings. The OpenSubtitles and OMDb vector icons are local redrawings based on the marks from [OpenSubtitles](https://www.opensubtitles.org/favicon.ico) and [OMDb](https://www.omdbapi.com/favicon.ico). Service marks belong to their respective owners.

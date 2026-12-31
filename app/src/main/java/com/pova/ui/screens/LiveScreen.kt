@@ -197,8 +197,15 @@ private fun ChannelsPage(state: PovaAppState, live: LiveViewModel) {
     val shown = live.shown
     // With a search or a group the page is about what was asked for, so the list comes first.
     val isPlain = live.group == LiveViewModel.ALL && live.query.isBlank()
-    LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(top = PovaSpace.small, bottom = PovaSpace.dock)) {
-        item(key = "title") {
+    val channels = androidx.compose.foundation.lazy.rememberLazyListState()
+    var handled by remember { mutableStateOf(state.liveScrollToTopTick) }
+    LaunchedEffect(state.liveScrollToTopTick) {
+        if (handled != state.liveScrollToTopTick) {
+            handled = state.liveScrollToTopTick
+            channels.animateScrollToItem(0)
+        }
+    }
+    Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = PovaSpace.small)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = margin), Arrangement.spacedBy(PovaSpace.small), Alignment.CenterVertically) {
                 ScreenTitle("Live TV", Modifier.weight(1f))
                 RoundButton(Icons.Rounded.CalendarViewDay, "TV guide", tint = c.accent) { live.showGuide = true }
@@ -208,8 +215,7 @@ private fun ChannelsPage(state: PovaAppState, live: LiveViewModel) {
                 }
                 RoundButton(Icons.Rounded.PlaylistPlay, "Playlists", tint = c.accent) { state.currentTab = MainTab.SETTINGS; state.settingsSubRoute = "live" }
             }
-        }
-        if (live.searching) item(key = "search") {
+        if (live.searching) {
             OutlinedTextField(
                 live.query, { live.query = it }, Modifier.fillMaxWidth().padding(horizontal = margin).padding(top = PovaSpace.medium).pane(CircleShape),
                 placeholder = { Text("Search channels", color = Color.White.copy(alpha = 0.45f), fontSize = PovaTextSize.strong) },
@@ -217,49 +223,51 @@ private fun ChannelsPage(state: PovaAppState, live: LiveViewModel) {
                 singleLine = true, shape = CircleShape, colors = fieldColors(),
             )
         }
-        if (live.groups.isNotEmpty()) item(key = "groups") {
+        if (live.groups.isNotEmpty()) {
             LazyRow(Modifier.padding(top = PovaSpace.roomy), horizontalArrangement = Arrangement.spacedBy(PovaSpace.small), contentPadding = PaddingValues(horizontal = margin)) {
                 items(listOf(LiveViewModel.ALL) + live.groups) { group -> OptPill(group, live.group == group) { live.group = group } }
             }
         }
-        val last = live.last
-        if (isPlain && last != null) item(key = "last") { LastWatched(live, last, Modifier.padding(horizontal = margin).padding(top = PovaSpace.roomy)) }
-        if (isPlain && live.favourites.isNotEmpty()) item(key = "favourites") {
-            Column(Modifier.padding(top = PovaSpace.large), Arrangement.spacedBy(PovaSpace.medium)) {
-                SerifTitle("Favourites", Modifier.padding(horizontal = margin))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(PovaSpace.medium), contentPadding = PaddingValues(horizontal = margin)) {
-                    items(live.favourites, key = { it.key }) { channel ->
-                        Column(
-                            Modifier.width(80.dp).clip(RoundedCornerShape(10.dp)).clickable { live.play(channel, live.favourites) },
-                            Arrangement.spacedBy(PovaSpace.tight), Alignment.CenterHorizontally,
-                        ) {
-                            ChannelLogo(channel, Modifier.size(80.dp, 58.dp), 10.dp)
-                            NameText(channel.name, color = Color.White, fontSize = PovaTextSize.label, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = channels, contentPadding = PaddingValues(bottom = PovaSpace.dock)) {
+            val last = live.last
+            if (isPlain && last != null) item(key = "last") { LastWatched(live, last, Modifier.padding(horizontal = margin).padding(top = PovaSpace.roomy)) }
+            if (isPlain && live.favourites.isNotEmpty()) item(key = "favourites") {
+                Column(Modifier.padding(top = PovaSpace.large), Arrangement.spacedBy(PovaSpace.medium)) {
+                    SerifTitle("Favourites", Modifier.padding(horizontal = margin))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(PovaSpace.medium), contentPadding = PaddingValues(horizontal = margin)) {
+                        items(live.favourites, key = { it.key }) { channel ->
+                            Column(
+                                Modifier.width(80.dp).clip(RoundedCornerShape(10.dp)).clickable { live.play(channel, live.favourites) },
+                                Arrangement.spacedBy(PovaSpace.tight), Alignment.CenterHorizontally,
+                            ) {
+                                ChannelLogo(channel, Modifier.size(80.dp, 58.dp), 10.dp)
+                                NameText(channel.name, color = Color.White, fontSize = PovaTextSize.label, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                            }
                         }
                     }
                 }
             }
-        }
-        item(key = "heading") {
-            Box(Modifier.padding(horizontal = margin).padding(top = PovaSpace.large, bottom = PovaSpace.medium)) {
-                if (live.group == LiveViewModel.ALL) SerifTitle("All channels") else SerifName(live.group)
+            item(key = "heading") {
+                Box(Modifier.padding(horizontal = margin).padding(top = PovaSpace.large, bottom = PovaSpace.medium)) {
+                    if (live.group == LiveViewModel.ALL) SerifTitle("All channels") else SerifName(live.group)
+                }
             }
-        }
-        if (shown.isEmpty()) item(key = "empty") {
-            Box(Modifier.fillMaxWidth().padding(horizontal = margin).padding(top = PovaSpace.medium), Alignment.Center) {
-                when {
-                    live.isLoading || live.busy != null -> PovaInfinityLoader()
-                    live.query.isNotBlank() -> EmptyMessageCard("No channel found", "Try another name.", "")
-                    else -> EmptyMessageCard("No channels", "The playlist could not be loaded. Check it in Settings.", "!", "Playlists") {
-                        state.currentTab = MainTab.SETTINGS
-                        state.settingsSubRoute = "live"
+            if (shown.isEmpty()) item(key = "empty") {
+                Box(Modifier.fillMaxWidth().padding(horizontal = margin).padding(top = PovaSpace.medium), Alignment.Center) {
+                    when {
+                        live.isLoading || live.busy != null -> PovaInfinityLoader()
+                        live.query.isNotBlank() -> EmptyMessageCard("No channel found", "Try another name.", "")
+                        else -> EmptyMessageCard("No channels", "The playlist could not be loaded. Check it in Settings.", "!", "Playlists") {
+                            state.currentTab = MainTab.SETTINGS
+                            state.settingsSubRoute = "live"
+                        }
                     }
                 }
             }
-        }
-        itemsIndexed(shown, key = { _, channel -> channel.key }, contentType = { _, _ -> "channel" }) { index, channel ->
-            Box(Modifier.padding(horizontal = margin).listSlice(index == 0, index == shown.lastIndex)) {
-                ChannelRow(live, channel) { live.play(channel, shown) }
+            itemsIndexed(shown, key = { _, channel -> channel.key }, contentType = { _, _ -> "channel" }) { index, channel ->
+                Box(Modifier.padding(horizontal = margin).listSlice(index == 0, index == shown.lastIndex)) {
+                    ChannelRow(live, channel) { live.play(channel, shown) }
+                }
             }
         }
     }
