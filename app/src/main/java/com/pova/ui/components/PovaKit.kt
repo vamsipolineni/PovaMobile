@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,6 +41,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -156,6 +158,15 @@ private fun PosterRowSkeleton(posterWidth: Dp, posterHeight: Dp, phase: Skeleton
             // The last one runs past the edge, like the real row.
             repeat(4) { Box(Modifier.width(posterWidth).height(posterHeight).clip(RoundedCornerShape(com.pova.ui.theme.CardCorner.poster)).skeleton(phase)) }
         }
+    }
+}
+
+/** Similar titles on their way. */
+@Composable
+fun PostersSkeleton(margin: Dp, perRow: Int = 3) {
+    val phase = sheen()
+    Row(Modifier.padding(horizontal = margin).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
+        repeat(perRow) { Box(Modifier.weight(1f).aspectRatio(2f / 3f).clip(RoundedCornerShape(com.pova.ui.theme.CardCorner.poster)).skeleton(phase)) }
     }
 }
 
@@ -285,9 +296,7 @@ fun <T> SegmentTrack(options: List<T>, selected: T, label: (T) -> String, modifi
         .background(Color.Black.copy(alpha = 0.34f))
         .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
         .padding(PovaSpace.hair)
-    if (!byWords) Row(track, Arrangement.spacedBy(PovaSpace.hair)) {
-        options.forEach { Segment(label(it), it == selected, textSize, Modifier.weight(1f)) { onSelect(it) } }
-    } else androidx.compose.foundation.layout.BoxWithConstraints(track) {
+    if (!byWords) Box(track) { GlidingParts(options, selected, label, textSize, options.map { 1f }, onSelect) } else androidx.compose.foundation.layout.BoxWithConstraints(track) {
         val measurer = androidx.compose.ui.text.rememberTextMeasurer()
         val style = androidx.compose.material3.LocalTextStyle.current
         val density = androidx.compose.ui.platform.LocalDensity.current
@@ -308,9 +317,35 @@ fun <T> SegmentTrack(options: List<T>, selected: T, label: (T) -> String, modifi
             SlidingTrack(options, selected, label, size.sp, widths.map { (it + air).coerceAtLeast(1f) }, onPass, onSelect)
             return@BoxWithConstraints
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(PovaSpace.hair)) {
-            options.forEachIndexed { i, it -> Segment(label(it), it == selected, size.sp, Modifier.weight((widths[i] + air).coerceAtLeast(1f))) { onSelect(it) } }
-        }
+        GlidingParts(options, selected, label, size.sp, widths.map { (it + air).coerceAtLeast(1f) }, onSelect)
+    }
+}
+
+/** Parts to tap, over one pill that glides to the chosen one. [shares] says how wide each is next to the others. */
+@Composable
+private fun <T> androidx.compose.foundation.layout.BoxScope.GlidingParts(
+    options: List<T>, selected: T, label: (T) -> String, textSize: androidx.compose.ui.unit.TextUnit, shares: List<Float>, onSelect: (T) -> Unit,
+) {
+    val chosen = options.indexOf(selected)
+    val at = animateFloatAsState(chosen.coerceAtLeast(0).toFloat(), spring(dampingRatio = 0.82f, stiffness = 380f), label = "chosen part")
+    // The place is read only while placing, so nothing is built anew for a step of the way.
+    if (chosen >= 0) Box(
+        Modifier.matchParentSize().layout { measurable, limits ->
+            val gap = PovaSpace.hair.toPx()
+            val room = limits.maxWidth - gap * (shares.size - 1)
+            val wide = shares.map { it / shares.sum() * room }
+            val starts = wide.runningFold(0f) { x, one -> x + one + gap }
+            val place = at.value.coerceIn(0f, shares.lastIndex.toFloat())
+            val from = place.toInt()
+            val to = (from + 1).coerceAtMost(shares.lastIndex)
+            fun between(values: List<Float>) = values[from] + (values[to] - values[from]) * (place - from)
+            val width = Math.round(between(wide)).coerceAtLeast(0)
+            val pill = measurable.measure(limits.copy(minWidth = width, maxWidth = width))
+            layout(limits.maxWidth, pill.height) { pill.place(Math.round(between(starts)), 0) }
+        }.clip(CircleShape).accentFill(),
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(PovaSpace.hair)) {
+        options.forEachIndexed { i, it -> Segment(label(it), i == chosen, textSize, Modifier.weight(shares[i])) { onSelect(it) } }
     }
 }
 
@@ -356,26 +391,47 @@ private fun <T> androidx.compose.foundation.layout.BoxScope.SlidingTrack(
         },
         Arrangement.spacedBy(PovaSpace.hair),
     ) {
-        options.forEachIndexed { i, it -> Segment(label(it), i == shown, textSize, Modifier.weight(widths[i]), filled = false) { onSelect(it) } }
+        options.forEachIndexed { i, it -> Segment(label(it), i == shown, textSize, Modifier.weight(widths[i])) { onSelect(it) } }
     }
 }
 
 @Composable
-private fun Segment(word: String, active: Boolean, textSize: androidx.compose.ui.unit.TextUnit, modifier: Modifier, filled: Boolean = true, onSelect: () -> Unit) {
+private fun Segment(word: String, active: Boolean, textSize: androidx.compose.ui.unit.TextUnit, modifier: Modifier, onSelect: () -> Unit) {
     val c = LocalPovaColors.current
     Box(
         modifier
             .clip(CircleShape)
-            .then(if (active && filled) Modifier.accentFill() else Modifier)
             .selectable(active, role = Role.Tab, onClick = onSelect)
             .padding(vertical = PovaSpace.snug),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            word, color = if (active) c.onAccent else Color.White.copy(alpha = 0.86f),
+            word, color = androidx.compose.animation.animateColorAsState(if (active) c.onAccent else Color.White.copy(alpha = 0.86f), androidx.compose.animation.core.tween(180), label = "part word").value,
             fontSize = textSize, maxLines = 1, softWrap = false,
             fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
         )
+    }
+}
+
+/** The frame around a chosen picture: it closes in and lets go softly. Reads its steps only while placing and drawing. */
+@Composable
+fun Modifier.chosenFrame(chosen: Boolean, corner: androidx.compose.ui.unit.Dp): Modifier {
+    val accent = LocalPovaColors.current.accent
+    val on = animateFloatAsState(if (chosen) 1f else 0f, androidx.compose.animation.core.tween(com.pova.ui.theme.PovaMotion.CHOICE_MS, easing = com.pova.ui.theme.PovaMotion.ease), label = "chosen frame")
+    return drawWithContent {
+        drawContent()
+        val line = 2.5.dp.toPx()
+        if (on.value > 0f) drawRoundRect(
+            accent, androidx.compose.ui.geometry.Offset(line / 2, line / 2), androidx.compose.ui.geometry.Size(size.width - line, size.height - line),
+            androidx.compose.ui.geometry.CornerRadius(corner.toPx() - line / 2), androidx.compose.ui.graphics.drawscope.Stroke(line), on.value,
+        )
+    }.layout { measurable, limits ->
+        val air = Math.round(4.dp.toPx() * on.value)
+        val inside = measurable.measure(androidx.compose.ui.unit.Constraints(
+            (limits.minWidth - 2 * air).coerceAtLeast(0), if (limits.hasBoundedWidth) (limits.maxWidth - 2 * air).coerceAtLeast(0) else limits.maxWidth,
+            (limits.minHeight - 2 * air).coerceAtLeast(0), if (limits.hasBoundedHeight) (limits.maxHeight - 2 * air).coerceAtLeast(0) else limits.maxHeight,
+        ))
+        layout(inside.width + 2 * air, inside.height + 2 * air) { inside.place(air, air) }
     }
 }
 

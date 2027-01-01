@@ -26,8 +26,8 @@ enum class RowStyle(val label: String) {
 
 enum class PosterSize(val label: String, val widthDp: Int, val heightDp: Int) {
     COMPACT("Compact", 116, 171),
-    STANDARD("Standard", 142, 209),
-    LARGE("Large", 168, 248),
+    STANDARD("Standard", 118, 174),
+    LARGE("Large", 137, 202),
 }
 
 /** How round the cards are. Large cards are a little rounder than posters, a poster inside a frame a little less. */
@@ -35,10 +35,6 @@ enum class CardCorners(val label: String, val posterDp: Int, val largeDp: Int, v
     SHARP("Sharp", 8, 12, 5),
     MEDIUM("Medium", 14, 18, 9),
     SOFT("Soft", 18, 24, 12),
-}
-
-enum class LaunchStyle(val label: String) {
-    CINEMA_RIBBON("Cinema Ribbon"),
 }
 
 enum class MainTab(val label: String) {

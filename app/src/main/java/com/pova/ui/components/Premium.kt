@@ -138,8 +138,14 @@ fun lengthLabel(runtime: String): String {
 }
 
 /** Year, genre labels and length, as far as they are known. */
-fun CatalogItem.facts(length: Boolean = true, genreLabel: String? = genres.firstOrNull()): String =
-    listOfNotNull(year.take(4), genreLabel, if (length) lengthLabel(runtime) else null)
+/** "2026-" as 2026 and "2020-2025" as 2020–2025. Whether a show goes on is said elsewhere. */
+internal fun yearLabel(year: String): String {
+    val (from, to) = Regex("""^\s*(\d{4})\s*(?:[-–—]\s*(\d{4})?)?.*$""").find(year)?.destructured ?: return year.trim()
+    return if (to.isEmpty() || to == from) from else "$from–$to"
+}
+
+fun CatalogItem.facts(length: Boolean = true, genreLabel: String? = genres.firstOrNull(), wholeYears: Boolean = false): String =
+    listOfNotNull(if (wholeYears) yearLabel(year) else year.take(4), genreLabel, if (length) lengthLabel(runtime) else null)
         .map { it.trim() }.filter { it.isNotEmpty() && !it.equals("null", true) && it != "N/A" }.joinToString(" · ")
 
 fun CatalogItem.score(): String? = rating.trim().toFloatOrNull()?.takeIf { it > 0f && it <= 10f }?.let { "★ $rating" }
@@ -230,7 +236,7 @@ fun TitleLogo(
     var loaded by remember { mutableStateOf<String?>(null) }
     var dark by remember { mutableStateOf<String?>(null) }
     // A logo that is seen already is not changed for another one.
-    var place by remember(logos) { mutableIntStateOf(logos.indexOf(loaded).takeIf { it >= 0 } ?: GonePictures.next(logos)) }
+    var place by remember(logos, Connection.round) { mutableIntStateOf(logos.indexOf(loaded).takeIf { it >= 0 } ?: GonePictures.next(logos)) }
     val logo = logos.getOrNull(place)
     val words = @Composable { place: Modifier -> SerifName(name, place, size = size, lines = lines, align = if (centred) TextAlign.Center else null) }
     if (logo == null) {
@@ -280,7 +286,7 @@ fun SerifName(text: String, modifier: Modifier = Modifier, size: TextUnit = Pova
 /** A heading in serif letters, translated. */
 @Composable
 fun SerifTitle(text: String, modifier: Modifier = Modifier, size: TextUnit = PovaTextSize.heading) =
-    Text(text, modifier, color = Color.White, fontSize = size, lineHeight = size * 1.2f, fontFamily = PovaDisplayFont, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Text(text, modifier.soughtAs(text), color = Color.White, fontSize = size, lineHeight = size * 1.2f, fontFamily = PovaDisplayFont, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
 
 /** The glossy main button. */
 @Composable
@@ -310,7 +316,7 @@ fun GlassRow(
     title: String, note: String? = null, icon: ImageVector? = null, onClick: (() -> Unit)? = null, end: (@Composable () -> Unit)? = null,
 ) {
     Row(
-        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = PovaSpace.roomy, vertical = PovaSpace.medium),
+        Modifier.fillMaxWidth().soughtAs(title).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = PovaSpace.roomy, vertical = PovaSpace.medium),
         Arrangement.spacedBy(PovaSpace.medium), Alignment.CenterVertically,
     ) {
         if (icon != null) Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.11f)), contentAlignment = Alignment.Center) {

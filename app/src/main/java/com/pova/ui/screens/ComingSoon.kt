@@ -75,7 +75,7 @@ internal fun ComingSoon(state: PovaAppState, today: LocalDate = LocalDate.now())
     val shows = state.savedItems.filter { it.isShow }
     val keys = shows.map { "${it.type}:${it.id}" }.toSet()
     // Always for everything saved; a kids profile then sees its own part.
-    LaunchedEffect(state.activeProfile.id, state.library.savedItems.size, state.isOffline) { model.refreshUpcoming(context, state.library.savedItems) }
+    LaunchedEffect(state.activeProfile.id, state.library.savedItems.size, state.isOffline, state.settings.airing) { model.refreshUpcoming(context, state.library.savedItems) }
     val all = model.upcoming.filter { it.showKey in keys && it.day >= today.toString() }
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     var month by rememberSaveable { mutableStateOf(YearMonth.from(today).toString()) }
@@ -110,7 +110,7 @@ internal fun ComingSoon(state: PovaAppState, today: LocalDate = LocalDate.now())
         if (first != null) item(key = "first") {
             val show = showOf(first)
             BigCard(
-                show?.backgroundUrl ?: first.posterUrl, first.show, Modifier.widthIn(max = 620.dp), eyebrow = dayName(LocalDate.parse(first.day), today),
+                show?.backgroundUrl ?: first.posterUrl, first.show, Modifier.widthIn(max = 620.dp), eyebrow = dayAndTime(first, today, context),
                 facts = "Season ${first.season} · Episode ${first.episode}" + if (first.title.isBlank()) "" else " · ${first.title}",
                 artHeight = 230.dp, logos = remember(show) { show?.heroArt("logo").orEmpty() }, onClick = { show?.let { state.openDetails(it) } },
             )
@@ -122,7 +122,7 @@ internal fun ComingSoon(state: PovaAppState, today: LocalDate = LocalDate.now())
                 Column(Modifier.fillMaxWidth().pane(PovaShape.card)) {
                     later.forEachIndexed { index, episode ->
                         if (index > 0) RowLine()
-                        EpisodeLine(episode, dayName(LocalDate.parse(episode.day), today)) { showOf(episode)?.let { state.openDetails(it) } }
+                        EpisodeLine(episode, dayAndTime(episode, today, context)) { showOf(episode)?.let { state.openDetails(it) } }
                     }
                 }
             }
@@ -133,6 +133,12 @@ internal fun ComingSoon(state: PovaAppState, today: LocalDate = LocalDate.now())
             } else EmptyMessageCard("Nothing announced", "None of your saved shows has a date for its next episode right now.", "")
         }
     }
+}
+
+/** With the hour where a broadcast is confirmed. Streaming services can be later than that. */
+private fun dayAndTime(episode: ComingUp, today: LocalDate, context: android.content.Context): String {
+    val day = dayName(LocalDate.parse(episode.day), today)
+    return if (episode.at <= 0L) day else Lang.t(day) + " · " + Lang.t("Broadcast") + " " + android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(episode.at))
 }
 
 internal fun dayName(day: LocalDate, today: LocalDate): String = when (day) {

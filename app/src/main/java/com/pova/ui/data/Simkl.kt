@@ -186,6 +186,17 @@ class SimklAccount(private val storage: PovaStorage, private val base: String = 
         push(if (watched) "sync/history" else "sync/history/remove", body)
     }
 
+    override suspend fun onEpisodes(item: CatalogItem, episodes: List<Pair<String, EpisodeSpot>>, watched: Boolean) {
+        val at = if (watched) now() else null
+        // Anime with the numbers of its own website, each part of a season for itself.
+        val (own, usual) = episodes.map { it to ownNumber(it.first) }.partition { it.second != null }
+        val shows = own.mapNotNull { it.second }.groupBy({ it.first.toString() }, { it.second }).map { (about, numbers) ->
+            JSONObject(about).put("episodes", JSONArray(numbers.distinct().map { n -> JSONObject().put("number", n).apply { at?.let { put("watched_at", it) } } }))
+        }
+        val body = listOfNotNull(if (shows.isEmpty()) null else JSONObject().put("shows", JSONArray(shows)), episodesBody(item, usual.map { it.first.second }, at))
+        body.forEach { push(if (watched) "sync/history" else "sync/history/remove", it) }
+    }
+
     override suspend fun onPlaying(item: CatalogItem, videoId: String, spot: EpisodeSpot?, percent: Float, playing: Boolean) {
         val body = simklPlaying(item, videoId, spot) ?: return
         body.put("progress", String.format(Locale.US, "%.1f", percent.coerceIn(0f, 100f)).toDouble())

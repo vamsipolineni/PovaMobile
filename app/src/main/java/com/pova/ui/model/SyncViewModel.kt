@@ -141,6 +141,12 @@ class SyncViewModel(
         }
     }
 
+    fun onEpisodes(item: CatalogItem, episodes: List<com.pova.ui.data.EpisodeItem>, watched: Boolean) {
+        val spots = episodes.filter { it.season > 0 }.map { it.id to EpisodeSpot(it.season, it.episode) }
+        if (!sendsWatched || spots.isEmpty()) return
+        links.forEach { link -> link.tell { it.onEpisodes(numbered(item, spots.first().first, forAnime = link.site == Site.ANILIST), spots, watched) } }
+    }
+
     fun onPlaying(item: CatalogItem, videoId: String, spot: EpisodeSpot?, percent: Float, playing: Boolean) {
         if (sendsWatched) links.forEach { link -> link.tell { it.onPlaying(numbered(item, videoId, forAnime = link.site == Site.ANILIST), videoId, spot, percent, playing) } }
     }

@@ -19,18 +19,20 @@ class KnownArt(folder: File) {
         }
     }
 
-    private fun key(item: CatalogItem) = "${item.addonBaseUrl}|${item.type}|${item.id}"
+    /** [setup] names the language and the websites that were asked: with others there are other logos. */
+    private fun key(item: CatalogItem, setup: String) = "${item.addonBaseUrl}|${item.type}|${item.id}" + if (setup.isEmpty()) "" else "|$setup"
 
-    @Synchronized fun of(item: CatalogItem): TitleArt? = titles[key(item)]
+    @Synchronized fun of(item: CatalogItem, setup: String = ""): TitleArt? = titles[key(item, setup)]
 
     /** Reads the file, or else the first page that is opened waits for it. */
     @Synchronized fun warm() { titles.size }
 
     /** Writes to the phone, so not from the main thread. */
-    @Synchronized fun keep(item: CatalogItem, art: TitleArt) {
-        if (art == TitleArt() || (titles[key(item)] == art && titles.keys.last() == key(item))) return
-        titles.remove(key(item))
-        titles[key(item)] = art
+    @Synchronized fun keep(item: CatalogItem, art: TitleArt, setup: String = "") {
+        val key = key(item, setup)
+        if (art == TitleArt() || (titles[key] == art && titles.keys.last() == key)) return
+        titles.remove(key)
+        titles[key] = art
         while (titles.size > MOST) titles.remove(titles.keys.first())
         val rows = titles.map { (key, one) -> JSONObject().put("key", key).put("wide", one.wide).put("tall", one.tall).put("logos", JSONArray(one.logos)) }
         runCatching {

@@ -65,6 +65,7 @@ import com.pova.ui.components.OptPill
 import com.pova.ui.components.PageTitle
 import com.pova.ui.components.PovaInfinityLoader
 import com.pova.ui.components.RealPosterImage
+import com.pova.ui.components.sparePoster
 import com.pova.ui.components.accentFill
 import com.pova.ui.components.pane
 import com.pova.ui.components.posterSpot
@@ -86,8 +87,34 @@ import com.pova.ui.theme.isWide
 private fun PovaAppState.candidates(): List<CatalogItem> = catalogRows.flatMap { it.items }
 
 internal fun PovaAppState.pickForMe() {
-    discover.pickAgain(candidates(), savedItems, viewingHistory(), watchedKeys.toSet())
+    discover.pickAgain(candidates(), savedItems, viewingHistory(), watchedKeys.toSet() + library.hiddenPicks)
     if (discover.pick == null) toastMessage = "Nothing to pick from yet. Add a source or save some titles" else discover.showPick = true
+}
+
+/** Titles for a mood, out of everything pova has loaded anyway. A mood without titles is not offered. */
+@Composable
+internal fun MoodRow(state: PovaAppState) {
+    val rows = state.catalogRows.toList()
+    val saved = state.savedItems.toList()
+    val extras = state.catalog.extras
+    // What comes from TMDB and MDBList is not sorted for children.
+    val more = if (state.isKids) emptyList() else extras.daily + extras.streaming.flatMap { it.titles } + extras.listRows.flatMap { it.items }
+    val watched = state.watchedKeys.toSet()
+    val hidden = state.library.hiddenPicks
+    val moods = state.discover.moods.of(rows, saved, more, watched, hidden) {
+        val pool = rows.flatMap { it.items } + saved + more
+        Mood.entries.mapNotNull { mood -> com.pova.ui.data.moodTitles(mood, pool, watched, hidden).takeIf { it.size >= 3 }?.let { mood to it } }
+    }
+    if (moods.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(PovaSpace.small)) {
+        Text("What are you in the mood for?", color = Color.White.copy(alpha = 0.72f), fontSize = PovaTextSize.small, fontWeight = FontWeight.SemiBold)
+        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(PovaSpace.small)) {
+            items(moods.size, key = { moods[it].first.name }) { n ->
+                val (mood, titles) = moods[n]
+                OptPill(mood.label, false) { state.categoryRow = com.pova.ui.data.CatalogRow("mood:${mood.name}", com.pova.ui.data.Lang.t(mood.label), titles) }
+            }
+        }
+    }
 }
 
 /** The two ways to let pova help choosing. */
@@ -263,7 +290,7 @@ internal fun PosterTile(state: PovaAppState, item: CatalogItem, note: String = "
     // One box where one is enough: this is what fills Search, the Library and See all.
     val picture = @Composable { modifier: Modifier ->
         val card = modifier.fillMaxWidth().aspectRatio(.69f).posterSpot(spot).clip(shape).border(1.dp, cardRim, shape)
-        RealPosterImage(item.posterUrl ?: item.backgroundUrl, item.title, if (state.showPosterMeta) card.ratingPill(item) else card, nameMatters = true)
+        RealPosterImage(item.posterUrl ?: item.backgroundUrl, item.title, if (state.showPosterMeta) card.ratingPill(item) else card, nameMatters = true, spareUrl = item.sparePoster)
     }
     if (note.isBlank()) picture(Modifier.posterActions(state, item, spot))
     else Column(Modifier.posterActions(state, item, spot)) {

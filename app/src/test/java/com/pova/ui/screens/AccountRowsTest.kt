@@ -40,7 +40,7 @@ class AccountRowsTest {
         }
         assertEquals(Triple(MainTab.SETTINGS, "profiles", "Lists"), tap("Profiles"))
         assertEquals(Triple(MainTab.LIBRARY, null, "Saved"), tap("Your library"))
-        assertEquals(Triple(MainTab.SETTINGS, "discovery", "Lists"), tap("Sources"))
+        assertEquals(Triple(MainTab.SETTINGS, "discovery", "Lists"), tap("Add-ons"))
         assertEquals(Triple(MainTab.SETTINGS, "profiles", "Lists"), tap("Photos and PINs"))
         assertEquals(Triple(MainTab.LIBRARY, null, "Downloads"), tap("Downloads"))
     }

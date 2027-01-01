@@ -30,6 +30,8 @@ class HomeExtras(private val storage: PovaStorage, private val settings: Setting
         internal set
     /** The films of the chart as the add-ons have them, by the id in the chart. */
     val dailyMatches = Later<Map<String, CatalogItem>>(emptyMap())
+    /** How often other recommendations were asked for. */
+    var pickTurn by androidx.compose.runtime.mutableIntStateOf(0)
     val becauseYouWatched = Later<Pair<CatalogItem, List<CatalogItem>>?>(null)
 
     /** What the chart should be made of, for somebody in [country]. */
@@ -83,21 +85,24 @@ class HomeExtras(private val storage: PovaStorage, private val settings: Setting
         }
     }
 
-    suspend fun refreshStreaming(country: String, watched: List<String> = emptyList()) {
+    /** False when TMDB did not answer. */
+    suspend fun refreshStreaming(country: String, watched: List<String> = emptyList()): Boolean {
         clearStaleStreaming(watched)
         val filters = settings.tmdbFilters
-        if (!refreshServices(country)) return
+        if (!refreshServices(country)) return false
         val chosen = services.orEmpty().filter(settings::shows)
         val wanted = "$country ${LocalDate.now()} ${chosen.map { it.name }}"
-        if (streamingFor == wanted) return
+        if (streamingFor == wanted) return true
         if (!streamingFor.startsWith(country)) streaming = emptyList()
         else streaming = streaming.filter { shown -> chosen.any { it.name == shown.name } }
         val fresh = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO + com.pova.ui.data.Online.InBackground) {
             Tmdb(token).streaming(chosen, TmdbSelection(filters, watched))
         }
-        if (filters != settings.tmdbFilters || lastWatched != watched || (fresh.isEmpty() && chosen.isNotEmpty())) return
+        if (filters != settings.tmdbFilters || lastWatched != watched) return true
+        if (fresh.isEmpty() && chosen.isNotEmpty()) return false
         streaming = fresh
         streamingFor = wanted
+        return true
     }
 
     // ---- Lists from MDBList
@@ -136,15 +141,18 @@ class HomeExtras(private val storage: PovaStorage, private val settings: Setting
         storage.saveString("mdblist_time_${list.id}", System.currentTimeMillis().toString())
     }
 
-    /** Each list is asked for again after half a day. */
-    suspend fun refreshLists() {
-        if (listKey.isBlank()) return
+    /** Each list is asked for again after half a day. False when one did not answer. */
+    suspend fun refreshLists(): Boolean {
+        if (listKey.isBlank()) return true
+        var answered = true
         for (list in lists.toList()) {
             val last = storage.getString("mdblist_time_${list.id}", "").toLongOrNull() ?: 0L
             if (System.currentTimeMillis() - last < HALF_DAY) continue
-            val found = MdbList(listKey).titles(list) ?: continue
+            val found = MdbList(listKey).titles(list)
+            if (found == null) { answered = false; continue }
             if (found.isNotEmpty() && lists.any { it.id == list.id }) keep(list, found)
         }
+        return answered
     }
 
     fun reload() {

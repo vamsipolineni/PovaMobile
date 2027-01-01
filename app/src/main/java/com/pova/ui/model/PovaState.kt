@@ -18,6 +18,8 @@ import com.pova.ui.data.CatalogRow
 import com.pova.ui.data.InstalledAddon
 import com.pova.ui.data.PovaStorage
 import com.pova.ui.data.StreamSource
+import com.pova.ui.data.from
+import com.pova.ui.data.isShow
 
 /**
  * One handle on every feature's ViewModel. It holds no state itself: screens that use a single
@@ -136,6 +138,7 @@ class PovaAppState(
         showQuickProfile = false
         cwPopupItem = null
         posterPopupItem = null
+        episodePopup = null
         categoryRow = null
         selectedDetails = null
         shell.actors.clear()
@@ -185,7 +188,6 @@ class PovaAppState(
     var glassStrength by settings::glassStrength
     val glass get() = settings.glass
     var accentColor by settings::accentColor
-    var launchStyle by settings::launchStyle
     var heroStyle by settings::heroStyle
     var showHero by settings::showHero
     var heroCinematicBg by settings::heroCinematicBg
@@ -306,7 +308,11 @@ class PovaAppState(
         }
         posterFlight.takeOff(item.type + ":" + item.id, art, from)
         details.openDetails(item, catalog.artOf(item))
+        library.noteOpened(item)
     }
+    /** Held in a place where pova offers something: there it can also be sent away. */
+    fun holdPick(item: CatalogItem) = shell.holdPick(item)
+    fun speedOf(item: CatalogItem) = com.pova.ui.player.speedOf(storage, activeProfile.id, item, defaultSpeedIdx)
     suspend fun loadDetails(item: CatalogItem, context: android.content.Context) = details.loadDetails(item, context)
 
     // Playback
@@ -348,8 +354,51 @@ class PovaAppState(
         library.toggleWatched(item)
         sync.onWatched(item, library.isWatched(item))
     }
+    fun isEpisodeWatched(item: CatalogItem, episode: com.pova.ui.data.EpisodeItem) = library.isEpisodeWatched(item, episode.season, episode.episode)
+    fun markEpisodes(item: CatalogItem, episodes: List<com.pova.ui.data.EpisodeItem>, all: List<com.pova.ui.data.EpisodeItem>, watched: Boolean) {
+        session.tap()
+        library.markEpisodes(item, episodes, all, watched)
+        sync.onEpisodes(item, episodes, watched)
+    }
+    /** Of an episode whose story must stay a surprise. */
+    fun isSpoiler(item: CatalogItem, episode: com.pova.ui.data.EpisodeItem) = settings.hideSpoilers && !isEpisodeWatched(item, episode)
+
+    /** Puts episodes on the list of downloads, for whoever is watching. */
+    suspend fun downloadEpisodes(context: android.content.Context, item: CatalogItem, episodes: List<com.pova.ui.data.EpisodeItem>) {
+        // Add-ons ask for the IMDb number, which the page may not know yet.
+        val real = details.withImdb(item)
+        val taste = playback.tasteFor(real)
+        val count = com.pova.ui.data.PovaDownloader.enqueueEpisodes(
+            context, episodes.map { com.pova.ui.data.DownloadAbout(real, it.id, "S${it.season} · E${it.episode} · ${it.title}", taste) }, activeProfile.id,
+        )
+        toastMessage = when (count) { 0 -> "Already in your downloads"; 1 -> "1 episode added to downloads"; else -> "$count episodes added to downloads" }
+    }
+    /** What is new about a show, from the calendar of the saved ones. */
+    internal fun badgeOf(item: CatalogItem) = if (!item.isShow) null else com.pova.ui.data.showBadge(item, discover.upcoming, { library.isEpisodeWatched(item, it.season, it.episode) })
+    var episodePopup by shell::episodePopup
     fun viewingHistory() = library.viewingHistory()
-    fun updateContinueWatching(item: CatalogItem, episodeId: String?, episodeLabel: String?, posMs: Long, durMs: Long) = library.updateContinueWatching(item, episodeId, episodeLabel, posMs, durMs)
+    fun updateContinueWatching(item: CatalogItem, episodeId: String?, episodeLabel: String?, posMs: Long, durMs: Long) {
+        val next = if (!item.isShow || !isFinished(posMs, durMs)) null else followingEpisode(item, episodeId)
+        library.updateContinueWatching(item, episodeId, episodeLabel, posMs, durMs, next)
+    }
+
+    private var askedNext: String? = null
+    /** From the page of the show, or else the add-ons are asked once and Continue Watching gets it a moment later. */
+    private fun followingEpisode(item: CatalogItem, episodeId: String?): com.pova.ui.data.EpisodeItem? {
+        val current = episodeId ?: return null
+        val known = detailsMeta?.takeIf { it.item.id == item.id }?.episodes.orEmpty()
+        if (known.any { it.id == current }) return com.pova.ui.data.nextEpisode(known, current)
+        val question = "${activeProfile.id}|${item.type}|${item.id}|$current"
+        if (isOffline || askedNext == question || item.id.startsWith("download:")) return null
+        askedNext = question
+        val person = activeProfile.id
+        library.launch {
+            val all = kotlinx.coroutines.withTimeoutOrNull(20_000L) { com.pova.ui.data.episodesOf(storage.appContext, storage.loadAddons(), item) }.orEmpty()
+            val next = com.pova.ui.data.nextEpisode(all, current)
+            if (next != null && activeProfile.id == person) library.continueWith(item, next)
+        }
+        return null
+    }
     fun addWatchTime(item: CatalogItem, genres: List<String>, ms: Long) = library.addWatchTime(item, genres, ms)
     fun removeFromContinueWatching(item: CatalogItem) = library.removeFromContinueWatching(item)
 
@@ -423,7 +472,7 @@ fun rememberPovaAppState(storage: PovaStorage): PovaAppState {
     val library = model { LibraryViewModel(storage, profiles, session) }
     val catalog = model { CatalogViewModel(storage, settings, search, session) }
     val details = model { DetailsViewModel(storage, settings, session) }
-    val playback = model { PlaybackViewModel(storage, details, catalog, search, session) }
+    val playback = model { PlaybackViewModel(storage, details, catalog, search, session) { com.pova.ui.data.StreamDevice.from(storage.appContext) } }
     val discover = model { DiscoverViewModel(storage, session) }
     val sync = model { SyncViewModel(storage, library, profiles, session, find = { item ->
         val token = if (settings.tmdbMasterEnabled) storage.getString("daily_token", "") else ""

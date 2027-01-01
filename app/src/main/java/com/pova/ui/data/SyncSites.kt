@@ -49,6 +49,8 @@ interface SyncAccount {
     suspend fun changeList(add: List<CatalogItem>, remove: List<CatalogItem>)
     suspend fun onSaved(item: CatalogItem, saved: Boolean)
     suspend fun onWatched(item: CatalogItem, watched: Boolean)
+    /** Episodes that were marked by hand, each with its id at the add-on. */
+    suspend fun onEpisodes(item: CatalogItem, episodes: List<Pair<String, EpisodeSpot>>, watched: Boolean) = Unit
     suspend fun onPlaying(item: CatalogItem, videoId: String, spot: EpisodeSpot?, percent: Float, playing: Boolean)
 }
 

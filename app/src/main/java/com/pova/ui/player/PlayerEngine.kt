@@ -97,6 +97,7 @@ class PlayerEngine(
     private val session: PlayerSession,
     preferHardware: Boolean,
     switchesLeft: Int,
+    startAt: Long = session.item.positionMs,
     private val onFailure: (PlaybackException) -> Unit = {},
     private val onPlaying: () -> Unit = {},
     private val onSwitchSource: (positionMs: Long) -> Boolean,
@@ -125,7 +126,7 @@ class PlayerEngine(
 
     init {
         player.setMediaItem(session.mediaItem())
-        if (session.item.positionMs > 0L && !session.item.isLive) player.seekTo(session.item.positionMs)
+        if (startAt > 0L && !session.item.isLive) player.seekTo(startAt)
         player.addListener(object : Player.Listener {
             override fun onPlayerError(e: PlaybackException) { onFailure(e); recover(e) }
             override fun onIsPlayingChanged(isPlaying: Boolean) {

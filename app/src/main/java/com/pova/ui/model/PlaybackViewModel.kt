@@ -14,7 +14,10 @@ import com.pova.ui.data.PovaStorage
 import com.pova.ui.data.SourceQuality
 import com.pova.ui.data.SourceTaste
 import com.pova.ui.data.StreamSource
-import com.pova.ui.data.closestSource
+import com.pova.ui.data.StreamDevice
+import com.pova.ui.data.StreamRules
+import com.pova.ui.data.cameraCopy
+import com.pova.ui.data.choose
 import com.pova.ui.data.sameTitle
 import com.pova.ui.data.taste
 import kotlinx.coroutines.coroutineScope
@@ -24,7 +27,8 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
 /** Finds streams for a title and holds what is playing. */
-class PlaybackViewModel(private val storage: PovaStorage, details: DetailsViewModel, catalog: CatalogViewModel, search: SearchViewModel, session: AppSession) : ViewModel() {
+class PlaybackViewModel(private val storage: PovaStorage, details: DetailsViewModel, catalog: CatalogViewModel, search: SearchViewModel, session: AppSession,
+    private val device: () -> StreamDevice = { StreamDevice(mobile = false, hdr = false, dolby = false) }) : ViewModel() {
     private var toastMessage by session::toastMessage
     private val isOffline by session::isOffline
     private val installedAddons = session.installedAddons
@@ -163,14 +167,17 @@ class PlaybackViewModel(private val storage: PovaStorage, details: DetailsViewMo
         isAutoPicking = true
         autoPick = viewModelScope.launch {
             val taste = tasteFor(item)
-            fun familiar() = taste != null && streamResults.any { it.taste().copy(name = taste.name) == taste }
+            val rules = StreamRules.read(storage)
+            val device = device()
+            // One that the rules allow. A camera copy or 4K over mobile data is no reason to stop looking.
+            fun familiar() = taste != null && rules.choose(streamResults, taste, device)?.taste()?.copy(name = taste.name) == taste
             kotlinx.coroutines.withTimeoutOrNull(AUTO_PICK_MS) {
                 while (isLoadingStreams && !familiar()) kotlinx.coroutines.delay(200)
             }
             isAutoPicking = false
             // The person closed the player, left the page or chose something else meanwhile.
             if (activePlayer !== before || selectedDetails?.id != page || streamTargetVideoId != videoId) return@launch
-            val source = closestSource(streamResults, taste)
+            val source = rules.choose(streamResults, taste, device)
             if (source == null) onNothing() else {
                 autoPick = null
                 playSource(source, position)
@@ -183,7 +190,7 @@ class PlaybackViewModel(private val storage: PovaStorage, details: DetailsViewMo
         isAutoPicking = false
     }
 
-    private fun tasteFor(item: CatalogItem): SourceTaste? = tastes()[item.type + ":" + item.id]
+    internal fun tasteFor(item: CatalogItem): SourceTaste? = tastes()[item.type + ":" + item.id]
 
     private fun tastes(): Map<String, SourceTaste> = storage.getString(TASTES, "").lines().mapNotNull { line ->
         val parts = line.split('\t')
@@ -208,12 +215,21 @@ class PlaybackViewModel(private val storage: PovaStorage, details: DetailsViewMo
         val playing = activePlayer ?: return false
         playing.stream.url?.let(failedUrls::add)
         if (autoSwitchesLeft <= 0 || streamTargetVideoId != playing.videoId) return false
-        val next = streamResults.firstOrNull { !it.url.isNullOrBlank() && it.url !in failedUrls } ?: return false
+        val rules = StreamRules.read(storage)
+        // Whoever chose a camera copy by hand may get another one.
+        val isCamera = cameraCopy(playing.stream.name, playing.stream.title)
+        val next = rules.copy(hideCam = rules.hideCam && !isCamera)
+            .choose(streamResults.filter { it.url !in failedUrls }, playing.stream.taste(), device()) ?: return false
         autoSwitchesLeft--
         toastMessage = "Source failed. Trying ${next.addonName}"
         activePlayer = playing.copy(item = playing.item.copy(positionMs = position), stream = next)
         return true
     }
+
+    /** Where a player that Android closed and built again has to go on. */
+    private var left: Pair<PlayerSession, Long>? = null
+    fun leaveAt(session: PlayerSession, position: Long) { left = session to position }
+    fun startOf(session: PlayerSession): Long = left?.takeIf { it.first === session }?.second ?: session.item.positionMs
 
     private companion object {
         const val AUTO_SWITCHES = 2

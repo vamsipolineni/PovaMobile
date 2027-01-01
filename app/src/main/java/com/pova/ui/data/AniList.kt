@@ -91,6 +91,11 @@ class AniListAccount(
         if (watched) push(item, ALL, "", null)
     }
 
+    /** The list there only knows how far one is. As with whole titles, taking marks away changes nothing. */
+    override suspend fun onEpisodes(item: CatalogItem, episodes: List<Pair<String, EpisodeSpot>>, watched: Boolean) {
+        if (watched) episodes.groupBy { it.second.season }.values.forEach { season -> season.maxBy { it.second.episode }.let { push(item, SEEN, it.first, it.second) } }
+    }
+
     override suspend fun onPlaying(item: CatalogItem, videoId: String, spot: EpisodeSpot?, percent: Float, playing: Boolean) {
         if (!playing && percent >= 80f) push(item, SEEN, videoId, spot)
     }

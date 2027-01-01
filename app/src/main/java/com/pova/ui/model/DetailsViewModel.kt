@@ -64,7 +64,7 @@ class DetailsViewModel(private val storage: PovaStorage, private val settings: S
 
     /** Not waited for long: the page shows what the add-on has, and changes to this with a soft fade. */
     private suspend fun loadArt(item: CatalogItem, opened: CatalogItem, context: android.content.Context) {
-        val found = kotlinx.coroutines.withTimeoutOrNull(6_000L) { com.pova.ui.data.OptionalMedia.art(item,
+        val found = kotlinx.coroutines.withTimeoutOrNull(8_000L) { com.pova.ui.data.OptionalMedia.art(item,
             if (settings.tmdbMasterEnabled && settings.tmdbArtworkEnabled) storage.getString("daily_token", "") else "",
             settings.activeFanKey, settings.artLanguage) } ?: TitleArt()
         // What is on the page already stays there. What was found now only adds to it.
@@ -74,7 +74,7 @@ class DetailsViewModel(private val storage: PovaStorage, private val settings: S
         if (before.logos.isEmpty()) both.logos.firstOrNull()?.let { logo ->
             runCatching { coil3.SingletonImageLoader.get(context).enqueue(coil3.request.ImageRequest.Builder(context).data(logo).build()) }
         }
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { if (settings.artLanguage == "Automatic" && settings.activeFanKey.isBlank()) knownArt.keep(opened, if (found == TitleArt()) both else found) }
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { knownArt.keep(opened, if (found == TitleArt()) both else found, settings.artSetup) }
         standsStill()
         if (selectedDetails == opened) art = both
     }
@@ -83,7 +83,7 @@ class DetailsViewModel(private val storage: PovaStorage, private val settings: S
     /** Pictures and stories for episodes whose add-on has none, by season and episode. */
     val stills = mutableStateMapOf<Pair<Int, Int>, EpisodeStill>()
     /** The scores TMDB has for the rating map: by season, then by episode. */
-    val episodeScores = mutableStateMapOf<Int, Map<Int, Double>>()
+    val episodeScores = mutableStateMapOf<Int, Map<Int, EpisodeStill>>()
 
     private val usesTmdb get() = settings.tmdbMasterEnabled && storage.getString("daily_token", "").isNotBlank()
     private fun tmdb() = Tmdb(if (settings.tmdbMasterEnabled) storage.getString("daily_token", "") else "")
@@ -132,7 +132,7 @@ class DetailsViewModel(private val storage: PovaStorage, private val settings: S
         if (isOffline || !settings.tmdbRatingMapEnabled || season in episodeScores) return
         val opened = openedAt
         val found = tmdb().season(item, season)
-        if (found.isNotEmpty() && openedAt == opened) episodeScores[season] = found.mapValues { it.value.score }
+        if (found.isNotEmpty() && openedAt == opened) episodeScores[season] = found
     }
 
     /** Pages that were open a while ago are there at once. */
@@ -153,10 +153,10 @@ class DetailsViewModel(private val storage: PovaStorage, private val settings: S
         extras = TitleExtras()
         sameGenres = emptyList()
         art = if (usesArt) {
-            val previous = if (settings.artLanguage == "Automatic" && settings.activeFanKey.isBlank()) knownArt.of(item) else null
+            val previous = knownArt.of(item, settings.artSetup)
             if (hero == null) previous else TitleArt(hero.wide ?: previous?.wide,
                 (hero.logos + previous?.logos.orEmpty()).distinct(), hero.tall ?: previous?.tall)
-        } else null
+        } else if (isOffline) knownArt.of(item, settings.artSetup) else null
         isLookingForArt = usesArt
         stills.clear()
         episodeScores.clear()
@@ -174,7 +174,7 @@ class DetailsViewModel(private val storage: PovaStorage, private val settings: S
         if (before != null) {
             detailsMeta = before
             isLoadingDetails = false
-            if (!usesArt) art = TitleArt() else {
+            if (!usesArt) { if (art == null) art = TitleArt() } else {
                 if (surelyNamed(opened)) loadArt(withImdb(opened), opened, context)
                 if (art?.logos.isNullOrEmpty()) loadArt(before.item, opened, context)
             }
@@ -188,7 +188,7 @@ class DetailsViewModel(private val storage: PovaStorage, private val settings: S
             var metaResolved = false
             var late: CatalogItem? = null
             kotlinx.coroutines.coroutineScope {
-                val looking = if (usesArt) launch { loadArt(item, opened, context) } else { art = TitleArt(); null }
+                val looking = if (usesArt) launch { loadArt(item, opened, context) } else { if (art == null) art = TitleArt(); null }
                 // Fast parallel Cinemeta header metadata so year/runtime/status/rating/genres appear immediately
                 if (!isOffline) {
                     loadingSummary = !opened.isLive

@@ -45,7 +45,7 @@ class FastDownloadTask(
     val profileId: String,
     url: String,
     headers: Map<String, String>,
-    val filePath: String,
+    filePath: String,
     initialStatus: FastDownloadStatus = FastDownloadStatus.QUEUED,
     initialTotal: Long = 0L,
     initialDownloaded: Long = 0L,
@@ -56,6 +56,8 @@ class FastDownloadTask(
     /** Links from some add-ons run out; the download then goes on with a new one. */
     @Volatile var url = url
     @Volatile var headers = headers
+    /** What kind of file it is shows only with its link. */
+    @Volatile var filePath = filePath
     var status by mutableStateOf(initialStatus)
     var totalBytes by mutableLongStateOf(initialTotal)
     var downloadedBytes by mutableLongStateOf(initialDownloaded)
@@ -88,7 +90,50 @@ object PovaDownloader {
         withContext(Dispatchers.Main) {
             tasks.clear()
             tasks.addAll(saved)
+            pump(context.applicationContext)
         }
+    }
+
+    /** How many files may come at the same time, and whether only over Wi-Fi. Read anew each time, so a change counts at once. */
+    internal var most: () -> Int = { 3 }
+    internal var onlyWifi: () -> Boolean = { false }
+    /** Those that have been handed to Android. The others wait for their turn. */
+    private val handed = mutableStateListOf<String>()
+    fun waitsForTurn(task: FastDownloadTask) = task.status == FastDownloadStatus.QUEUED && task.id !in handed
+
+    /** Starts what waits, the oldest first, as long as there is room. */
+    private fun pump(app: Context, again: Boolean = false) {
+        for (id in nextDownloads(tasks, handed, most())) {
+            handed.add(id)
+            DownloadWorker.start(app, id, onlyWifi(), again)
+        }
+    }
+
+    /** A worker has nothing more to do for [taskId]: the next one may begin. */
+    internal suspend fun finished(context: Context, taskId: String) = withContext(Dispatchers.Main) {
+        handed.remove(taskId)
+        pump(context.applicationContext)
+    }
+
+    /** After "Wi-Fi only" or the number at once was changed. What runs already goes on from where it is. */
+    fun rulesChanged(context: Context) {
+        val app = context.applicationContext
+        val open = handed.toList()
+        handed.clear()
+        open.forEach { id ->
+            DownloadWorker.cancel(app, id)
+            find(id)?.let { if (it.status == FastDownloadStatus.RUNNING) it.status = FastDownloadStatus.QUEUED }
+        }
+        pump(app, again = true)
+    }
+
+    /** Several episodes, in their order. Their links are looked for when it is their turn, because links run out. */
+    fun enqueueEpisodes(context: Context, episodes: List<DownloadAbout>, profileId: String): Int {
+        val fresh = episodes.filter { about -> tasks.none { it.profileId == profileId && it.status != FastDownloadStatus.FAILED && it.about?.sameVideo(about) == true } }
+        fresh.forEach { about ->
+            enqueue(context, (if (about.item.title in about.label) about.label else "${about.item.title} ${about.label}").take(96), about.taste?.addonName.orEmpty(), profileId, "", emptyMap(), "mkv", about)
+        }
+        return fresh.size
     }
 
     fun find(id: String): FastDownloadTask? = tasks.firstOrNull { it.id == id }
@@ -110,7 +155,8 @@ object PovaDownloader {
         dir.mkdirs()
         val safeName = title.take(72).map { if (it.isLetterOrDigit() || it == ' ') it else '_' }.joinToString("").trim()
             .ifBlank { "video" }
-        val now = System.currentTimeMillis()
+        // Two in one moment keep their order.
+        val now = maxOf(System.currentTimeMillis(), (tasks.maxOfOrNull { it.createdAt } ?: 0L) + 1)
         val task = FastDownloadTask(
             id = "fd_${now}_${(1000..9999).random()}",
             title = title,
@@ -135,6 +181,8 @@ object PovaDownloader {
         task.speedBytesPerSec = 0L
         task.activeThreads = 0
         DownloadWorker.cancel(context, taskId)
+        handed.remove(taskId)
+        pump(context.applicationContext)
         PovaApp.scope.launch { save(task) }
     }
 
@@ -149,6 +197,8 @@ object PovaDownloader {
         removed.add(taskId)
         DownloadWorker.cancel(context, taskId)
         tasks.remove(task)
+        handed.remove(taskId)
+        pump(context.applicationContext)
         PovaApp.scope.launch {
             dao.delete(taskId)
             File(task.filePath).delete()
@@ -162,7 +212,7 @@ object PovaDownloader {
         PovaApp.scope.launch {
             // Saved first: the worker may start in a new process and finds the task in the database.
             save(task)
-            if (task.status == FastDownloadStatus.QUEUED && task.id !in removed) DownloadWorker.start(app, task.id)
+            withContext(Dispatchers.Main) { if (task.status == FastDownloadStatus.QUEUED && task.id !in removed) pump(app, again = true) }
         }
     }
 
@@ -207,11 +257,21 @@ object PovaDownloader {
     }
 }
 
+/** Which of the waiting ones may start now. [handed] are on their way already. */
+internal fun nextDownloads(tasks: List<FastDownloadTask>, handed: Collection<String>, most: Int): List<String> {
+    val room = most.coerceIn(1, 3) - tasks.count { it.id in handed }
+    if (room <= 0) return emptyList()
+    return tasks.filter { it.status == FastDownloadStatus.QUEUED && it.id !in handed }.sortedBy { it.createdAt }.take(room).map { it.id }
+}
+
 /** Transfers one file: six ranges at once where the server allows it, continuing from the saved plan. */
 class DownloadEngine(
     private val client: OkHttpClient = defaultClient,
     private val retryDelayMs: Long = 1_500L,
+    private val freeSpace: (File) -> Long = { it.usableSpace },
 ) {
+    /** The phone has [missing] bytes too few. */
+    class StorageFull(val missing: Long) : IOException("Storage full")
     private class SourceChanged : IOException("The file changed on the server. Resume to start again.")
     class HttpError(val code: Int) : IOException("HTTP $code") {
         /** The server knows the file and does not want to give it, mostly because the link has run out or too many connections are open. */
@@ -283,6 +343,8 @@ class DownloadEngine(
         task: FastDownloadTask, file: File, total: Long, known: List<DownloadPart>?, calls: MutableSet<Call>, save: suspend () -> Unit,
     ) = coroutineScope {
         val parts = known ?: DownloadPlan.split(total, if (total >= MIN_PARALLEL_BYTES) CONNECTIONS else 1)
+        // The file gets its full length at once, but takes up only what has arrived.
+        checkSpace(file, total - (known?.let(DownloadPlan::received) ?: 0L))
         RandomAccessFile(file, "rw").use { it.setLength(total) }
         val next = AtomicLongArray(parts.size).apply { parts.forEachIndexed { i, p -> set(i, p.next) } }
         fun snapshot() = parts.mapIndexed { i, p -> p.copy(next = next.get(i)) }
@@ -301,6 +363,11 @@ class DownloadEngine(
             meter.cancel()
             publish()
         }
+    }
+
+    private fun checkSpace(file: File, needed: Long) {
+        val free = freeSpace(file.absoluteFile.parentFile ?: return)
+        if (needed + SPARE_BYTES > free) throw StorageFull(needed + SPARE_BYTES - free)
     }
 
     /** Several connections at once, or one after the other for a server that refuses more than one. */
@@ -375,6 +442,7 @@ class DownloadEngine(
                 val body = resp.body ?: throw IOException("Empty stream")
                 val expected = body.contentLength()
                 task.totalBytes = expected.coerceAtLeast(0L)
+                if (expected > 0L) checkSpace(file, expected)
                 file.outputStream().use { out ->
                     val buffer = ByteArray(64 * 1024)
                     val input = body.byteStream()
@@ -412,6 +480,8 @@ class DownloadEngine(
         private const val CONNECTIONS = 6
         private const val MIN_PARALLEL_BYTES = 2L * 1024L * 1024L
         private const val MAX_FAILURES = 5
+        /** A phone without any room left stops working well. */
+        private const val SPARE_BYTES = 100L * 1024L * 1024L
         private val defaultClient by lazy {
             OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(45, TimeUnit.SECONDS).build()
         }
@@ -462,6 +532,7 @@ suspend fun FastDownloadTask.execute(engine: DownloadEngine, newLink: suspend (F
 }
 
 internal fun downloadFailure(error: Exception): String = when (error) {
+    is DownloadEngine.StorageFull -> "Not enough space. Free up ${(error.missing + 1_048_575L) / 1_048_576L} MB"
     is java.net.SocketTimeoutException -> "Connection timed out. Try again"
     is java.net.UnknownHostException, is java.net.ConnectException, is java.net.NoRouteToHostException ->
         "Could not connect. Check your network"

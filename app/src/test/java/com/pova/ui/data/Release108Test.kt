@@ -56,7 +56,7 @@ class Release108Test {
         val data = JSONObject("""{"hdmovielogo":[{"url":"https://assets.fanart.tv/logo"}],"moviebackground":[{"url":"https://assets.fanart.tv/wide"}]}""")
         val art = withFanart(TitleArt("wide",listOf("logo")),data,"Automatic")
         assertEquals("wide", art.wide)
-        assertEquals(listOf("https://assets.fanart.tv/logo","logo"),art.logos)
+        assertEquals(listOf("logo","https://assets.fanart.tv/logo"),art.logos)
         assertTrue(OptionalMedia.KEY in credentialNames)
     }
     @Test fun ratingTags() {

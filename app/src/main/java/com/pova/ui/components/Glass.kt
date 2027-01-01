@@ -117,14 +117,14 @@ fun Modifier.overVideo(shade: Float = 0.28f): Modifier {
 
 /** The accent as buttons wear it: glossy with glass, flat without. */
 @Composable
-fun Modifier.accentFill(): Modifier {
+fun Modifier.accentFill(strength: () -> Float = { 1f }): Modifier {
     val c = LocalPovaColors.current
     val live = LocalLiveAccent.current
     // Read while drawing, so that buttons fade with the page instead of being ahead of it.
     return drawBehind {
         val accent = live?.value ?: c.accent
-        if (c.glass == null) drawRect(accent)
-        else drawRect(Brush.verticalGradient(0f to lerp(accent, Color.White, 0.26f), 0.5f to accent, 1f to lerp(accent, Color.Black, 0.10f)))
+        if (c.glass == null) drawRect(accent, alpha = strength())
+        else drawRect(Brush.verticalGradient(0f to lerp(accent, Color.White, 0.26f), 0.5f to accent, 1f to lerp(accent, Color.Black, 0.10f)), alpha = strength())
     }
 }
 

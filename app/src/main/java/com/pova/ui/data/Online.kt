@@ -92,7 +92,13 @@ object Online {
             val request = Request.Builder().url(url).header("Accept", "application/json").tag(Keep::class.java, Keep(keep))
                 .apply { bearer?.let { header("Authorization", "Bearer $it") } }.build()
             try {
-                read(request, http)
+                try {
+                    read(request, http, isLast = false)
+                } catch (e: Stumbled) {
+                    // Too busy for a moment. Asked once more, and after that an old answer has to do.
+                    kotlinx.coroutines.delay(600)
+                    read(request, http, isLast = false)
+                }
             } catch (e: IOException) {
                 // Without a connection an old answer is better than none.
                 read(request.newBuilder().cacheControl(CacheControl.FORCE_CACHE).build(), http)
@@ -111,13 +117,14 @@ object Online {
     private val direct by lazy { client.newBuilder().cache(null).followRedirects(false).build() }
     internal suspend fun omdb(request: Request) = read(request, direct)
 
-    private suspend fun read(request: Request, http: OkHttpClient): String? = http.newCall(request).answer().use { if (it.isSuccessful) it.body?.string() else null }
+    private class Stumbled : IOException("The server is busy")
+    private suspend fun read(request: Request, http: OkHttpClient, isLast: Boolean = true): String? = http.newCall(request).answer().use {
+        if (!isLast && (it.code == 429 || it.code >= 500)) throw Stumbled()
+        if (it.isSuccessful) it.body?.string() else null
+    }
 
     suspend fun json(url: String, bearer: String? = null, keep: Int = DAY): JSONObject? =
-        text(url, bearer, keep)?.let { raw -> withContext(Dispatchers.IO) { runCatching { JSONObject(raw) }.getOrNull() } }
-
-    suspend fun array(url: String, bearer: String? = null, keep: Int = DAY): JSONArray? =
-        text(url, bearer, keep)?.let { raw -> withContext(Dispatchers.IO) { runCatching { JSONArray(raw) }.getOrNull() } }
+        text(url, bearer, keep)?.let { raw -> withContext(Dispatchers.IO) { runCatching { JSONObject(raw).withoutGaps() }.getOrNull() } }
 
     private suspend fun Call.answer(): Response = suspendCancellableCoroutine { waiting ->
         waiting.invokeOnCancellation { cancel() }

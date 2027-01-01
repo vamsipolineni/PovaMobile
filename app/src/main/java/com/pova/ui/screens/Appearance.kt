@@ -28,6 +28,7 @@ import com.pova.ui.components.SerifTitle
 import com.pova.ui.components.cardRim
 import com.pova.ui.components.meltDown
 import com.pova.ui.components.pictureCard
+import com.pova.ui.components.chosenFrame
 import com.pova.ui.theme.Effects
 import com.pova.ui.theme.lookColours
 import com.pova.ui.components.Text
@@ -78,6 +79,7 @@ internal fun Appearance(state: PovaAppState) = Column(verticalArrangement = Arra
         state.settings.artLanguage = it
         state.storage.saveString("art_language", it)
     } })
+    FontCard(state)
     Column(Modifier.fillMaxWidth().pictureCard(RoundedCornerShape(24.dp)).padding(PovaSpace.large), Arrangement.spacedBy(PovaSpace.medium)) {
         SerifTitle("Language", size = 18.sp)
         val context = androidx.compose.ui.platform.LocalContext.current
@@ -102,6 +104,28 @@ internal fun Appearance(state: PovaAppState) = Column(verticalArrangement = Arra
     }
 }
 
+/** Every font shows its own letters. Subtitles keep theirs: those are chosen under Subtitles. */
+@Composable
+private fun FontCard(state: PovaAppState) = Column(Modifier.fillMaxWidth().pictureCard(RoundedCornerShape(24.dp)).padding(PovaSpace.large), Arrangement.spacedBy(PovaSpace.medium)) {
+    SerifTitle("App font", size = 18.sp)
+    com.pova.ui.theme.AppFont.entries.chunked(if (isWide) 4 else 2).forEach { row ->
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(PovaSpace.snug)) {
+            row.forEach { font ->
+                val chosen = state.settings.appFont == font
+                val rim by androidx.compose.animation.animateColorAsState(if (chosen) LocalPovaColors.current.accent else Color.White.copy(alpha = 0.10f), androidx.compose.animation.core.tween(com.pova.ui.theme.PovaMotion.CHOICE_MS), label = "font")
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.08f)).border(2.dp, rim, RoundedCornerShape(16.dp))
+                        .selectable(chosen) { state.settings.use(font) }.padding(PovaSpace.medium),
+                    Arrangement.spacedBy(PovaSpace.micro),
+                ) {
+                    androidx.compose.material3.Text("Aa", color = Color.White, fontSize = 28.sp, lineHeight = 34.sp, fontFamily = font.display, fontWeight = FontWeight.SemiBold)
+                    Text(font.label, color = Color.White.copy(alpha = if (chosen) 1f else 0.76f), fontSize = PovaTextSize.small, fontFamily = font.body, fontWeight = FontWeight.Medium, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
 /** What Home would look like in this theme, drawn small. */
 @Composable
 private fun LookPreview(look: PovaLook, state: PovaAppState, modifier: Modifier) {
@@ -110,7 +134,7 @@ private fun LookPreview(look: PovaLook, state: PovaAppState, modifier: Modifier)
     val (page, accent) = lookColours(look, if (look == PovaLook.ARTWORK && chosen) now.accent else if (look == PovaLook.ARTWORK) Color(0xFF48B861) else state.accentColor)
     Column(modifier, Arrangement.spacedBy(PovaSpace.tight), Alignment.CenterHorizontally) {
         Box(
-            Modifier.fillMaxWidth().height(148.dp).then(if (chosen) Modifier.border(2.5.dp, now.accent, RoundedCornerShape(22.dp)) else Modifier).padding(if (chosen) 4.dp else 0.dp)
+            Modifier.fillMaxWidth().height(148.dp).chosenFrame(chosen, 22.dp)
                 .clip(RoundedCornerShape(18.dp)).background(Brush.verticalGradient(listOf(page, lerp(page, Color.Black, 0.6f)))).border(1.dp, cardRim, RoundedCornerShape(18.dp))
                 .selectable(chosen) { state.look = look; state.persistPrefs() }.semantics { contentDescription = look.label },
         ) {

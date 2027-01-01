@@ -36,8 +36,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // Always higher than the one before, also when the name starts again: Android refuses to install an older number over a newer one.
-        versionCode = 36
-        versionName = "1.0.8"
+        versionCode = 37
+        versionName = "1.0.9"
         buildConfigField("String", "FIREBASE_KEY", "\"${firebaseProps.getProperty("key", "").trim()}\"")
         buildConfigField("String", "FIREBASE_PROJECT", "\"${firebaseProps.getProperty("project", "").trim()}\"")
         buildConfigField("String", "GOOGLE_CLIENT", "\"${firebaseProps.getProperty("google", "").trim()}\"")

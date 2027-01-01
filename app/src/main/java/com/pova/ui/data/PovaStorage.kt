@@ -35,6 +35,7 @@ data class OwnLibrary(
  */
 class PovaStorage(context: Context, private val db: PovaDatabase, scope: CoroutineScope) {
     private val prefs = context.getSharedPreferences("pova_prefs", Context.MODE_PRIVATE)
+    internal val appContext: Context = context.applicationContext
     /** Never part of a phone backup. */
     val privateFolder: java.io.File = context.noBackupFilesDir
     private val credentials = CredentialStore(privateFolder,prefs)
@@ -100,7 +101,7 @@ class PovaStorage(context: Context, private val db: PovaDatabase, scope: Corouti
     }
 
     private fun isLibraryKey(key: String) = key == ADDONS || key == WATCHED || key == WATCH_TIME ||
-        key.substringBefore('@') in setOf("saved_items", "cw_items", "daily_movies", "daily_previous") || key.startsWith("premiere_history_") || key.startsWith("list_")
+        key.substringBefore('@') in setOf("saved_items", "cw_items", "opened_items", "daily_movies", "daily_previous") || key.startsWith("premiere_history_") || key.startsWith("list_")
 
     private fun addonRows(list: List<InstalledAddon>) =
         list.mapIndexed { i, addon -> AddonEntity(addon.manifestUrl, i, encodeAddons(listOf(addon)).getJSONObject(0).toString()) }
@@ -218,6 +219,8 @@ class PovaStorage(context: Context, private val db: PovaDatabase, scope: Corouti
         saveLibrary(person, OwnLibrary())
         saveString(ownKey(RECENT, person), "")
         saveCatalogItems("premiere_history_$person", emptyList())
+        saveCatalogItems(opened(person), emptyList())
+        saveString(hiddenPicks(person), "")
         if (person == owner) passNames(next)
     }
 
@@ -251,11 +254,11 @@ class PovaStorage(context: Context, private val db: PovaDatabase, scope: Corouti
     private fun rowShelf(baseUrl: String, rowKey: String) = "row|$baseUrl|$rowKey"
 
     fun saveString(key: String, value: String) {
-        if (key in credentialNames) credentials.save(key,value) { writes.trySend(it) }
+        if (isCredential(key)) credentials.save(key,value) { writes.trySend(it) }
         else prefs.edit().putString(key,value).apply()
     }
     fun getString(key: String, default: String): String =
-        if (key in credentialNames) credentials.get(key,default) else prefs.getString(key, default) ?: default
+        if (isCredential(key)) credentials.get(key,default) else prefs.getString(key, default) ?: default
 
     fun saveBool(key: String, value: Boolean) = prefs.edit().putBoolean(key, value).apply()
     fun getBool(key: String, default: Boolean): Boolean = prefs.getBoolean(key, default)
@@ -469,10 +472,10 @@ class PovaStorage(context: Context, private val db: PovaDatabase, scope: Corouti
         }
     }
 
-    suspend fun exportBackupJson(excludeKeys: Set<String> = setOf("daily_token", "mdblist_api_key", "live_playlists") + OpenSubtitles.secrets): String {
+    suspend fun exportBackupJson(excludeKeys: Set<String> = setOf("daily_token", "mdblist_api_key", "live_playlists") + OpenSubtitles.secrets, withKeys: Boolean = false): String {
         val prefsObj = JSONObject()
         prefs.all.forEach { (key, value) ->
-            if (key in credentialNames || key in OpenSubtitles.secrets || key in excludeKeys || PinLock.isSecret(key) || SyncKeys.isSecret(key) || value == null) return@forEach
+            if (isCredential(key) || key in OpenSubtitles.secrets || key in excludeKeys || PinLock.isSecret(key) || SyncKeys.isSecret(key) || value == null) return@forEach
             val entry = JSONObject()
             when (value) {
                 is Boolean -> entry.put("type", "bool").put("value", value)
@@ -495,6 +498,7 @@ class PovaStorage(context: Context, private val db: PovaDatabase, scope: Corouti
             .put("version", 1)
             .put("exportedAt", System.currentTimeMillis())
             .put("prefs", prefsObj)
+            .apply { if (withKeys) put("keys", JSONObject().also { all -> backupKeys.forEach { name -> getString(name, "").takeIf { it.isNotBlank() }?.let { all.put(name, it) } } }) }
             .toString(2)
     }
 
@@ -510,7 +514,7 @@ class PovaStorage(context: Context, private val db: PovaDatabase, scope: Corouti
         while (keys.hasNext()) {
             val key = keys.next()
             val entry = prefsObj.getJSONObject(key)
-            if (key == OptionalMedia.KEY || key == Omdb.KEY || key in OpenSubtitles.secrets || key in setOf("daily_token", "mdblist_api_key") ||
+            if (isCredential(key) || key in OpenSubtitles.secrets ||
                 PinLock.isSecret(key) || SyncKeys.isSecret(key)) continue
             require(entry.has("value") && !entry.isNull("value"))
             if (isLibraryKey(key)) {
@@ -548,6 +552,9 @@ class PovaStorage(context: Context, private val db: PovaDatabase, scope: Corouti
             check(editor.commit())
             hydrate()
         }
+        // Only a locked backup has them.
+        root.optJSONObject("keys")?.let { keysObj -> backupKeys.forEach { name -> keysObj.optString(name).takeIf { it.isNotBlank() }?.let { saveString(name, it); count++ } } }
+        flush()
         return count
     }
 
@@ -562,6 +569,8 @@ class PovaStorage(context: Context, private val db: PovaDatabase, scope: Corouti
 
     companion object {
         private const val ADDONS = "addons_json"
+        fun opened(person: String) = "opened_items@$person"
+        fun hiddenPicks(person: String) = "hidden_picks@$person"
         private const val WATCHED = "watched_keys"
         private const val WATCH_TIME = "watch_time"
         private const val OWNER = "library_owner"

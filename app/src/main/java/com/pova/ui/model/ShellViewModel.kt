@@ -44,8 +44,19 @@ class ShellViewModel() : ViewModel() {
     /** Choosing the PIN of one person. */
     var choosingPinOf by mutableStateOf<UserProfile?>(null)
     var cwPopupItem by mutableStateOf<CatalogItem?>(null)
-    var posterPopupItem by mutableStateOf<CatalogItem?>(null)
+    var episodePopup by mutableStateOf<EpisodePopup?>(null)
+    /** The title of [posterPopupItem] when it was a recommendation. */
+    var heldPick by mutableStateOf<CatalogItem?>(null)
+        private set
+    private var popup by mutableStateOf<CatalogItem?>(null)
+    var posterPopupItem: CatalogItem?
+        get() = popup
+        set(value) { popup = value; heldPick = null }
+    fun holdPick(item: CatalogItem) { popup = item; heldPick = item }
 }
+
+/** One episode that was pressed long, with the whole show around it. */
+class EpisodePopup(val item: CatalogItem, val episode: com.pova.ui.data.EpisodeItem, val all: List<com.pova.ui.data.EpisodeItem>, val picture: String?)
 
 /** The PIN of [person], or the one for grown-ups, and what happens once it was right. */
 class PinAsked(val person: UserProfile?, val then: () -> Unit)

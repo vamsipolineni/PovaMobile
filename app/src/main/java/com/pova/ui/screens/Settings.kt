@@ -102,6 +102,13 @@ import com.pova.ui.components.Text
 import com.pova.ui.components.cardRim
 import com.pova.ui.components.pane
 import com.pova.ui.components.pictureCard
+import com.pova.ui.components.LocalSought
+import com.pova.ui.components.Sought
+import com.pova.ui.components.soughtAs
+import com.pova.ui.components.chosenFrame
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.draw.alpha
@@ -177,7 +184,7 @@ internal fun SwitchRow(title: String, note: String, checked: Boolean, icon: Imag
 
 @Composable
 internal fun <T> ChoiceRow(title: String, options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) = Column(
-    Modifier.fillMaxWidth().padding(horizontal = PovaSpace.roomy, vertical = PovaSpace.medium), Arrangement.spacedBy(PovaSpace.snug),
+    Modifier.fillMaxWidth().soughtAs(title).padding(horizontal = PovaSpace.roomy, vertical = PovaSpace.medium), Arrangement.spacedBy(PovaSpace.snug),
 ) {
     Text(title, color = Color.White, fontSize = PovaTextSize.strong, fontWeight = FontWeight.SemiBold)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(PovaSpace.small), verticalArrangement = Arrangement.spacedBy(PovaSpace.small)) {
@@ -197,9 +204,9 @@ internal fun SmallNote(text: String, icon: ImageVector? = null) = Row(
 internal fun Scene(id: Int, modifier: Modifier) = Image(painterResource(id), null, modifier, contentScale = ContentScale.Crop)
 
 @Composable
-private fun Page(content: LazyListScope.() -> Unit) = LazyColumn(
+private fun Page(list: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(), content: LazyListScope.() -> Unit) = LazyColumn(
     Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = pageMargin()),
-    verticalArrangement = Arrangement.spacedBy(PovaSpace.medium), contentPadding = PaddingValues(top = PovaSpace.small, bottom = PovaSpace.dock), content = content,
+    list, verticalArrangement = Arrangement.spacedBy(PovaSpace.medium), contentPadding = PaddingValues(top = PovaSpace.small, bottom = PovaSpace.dock), content = content,
 )
 
 // ---- The main page
@@ -211,8 +218,24 @@ private fun SettingsHome(state: PovaAppState) {
     val activity = androidx.activity.compose.LocalActivity.current
     val version = remember { com.pova.ui.data.AppUpdater.getCurrentVersion(context) }
     fun open(route: String): () -> Unit = { state.settingsSubRoute = route }
+    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    androidx.activity.compose.BackHandler(query.isNotEmpty()) { query = "" }
     Page {
         item { ScreenTitle("Settings", Modifier.fillMaxWidth().christmasLights(reach = pageMargin(), up = PovaSpace.small).padding(top = if (LocalChristmas.current.isOn) 18.dp else 0.dp)) }
+        item { KeyInput(query, "Search settings", hidden = false, end = if (query.isEmpty()) null else "Clear", onEnd = { query = "" }, icon = Icons.Rounded.Search, trimmed = false) { query = it } }
+        if (query.isNotBlank()) {
+            val found = findSettings(query)
+            if (found.isEmpty()) item { SmallNote("Nothing found. Try another word.") }
+            else item { GlassGroup(*found.map<SettingEntry, @Composable () -> Unit> { entry -> {
+                GlassRow(entry.title, entry.page, onClick = {
+                    keyboard?.hide()
+                    if (!entry.whole) state.settings.sought = entry.title
+                    state.settingsSubRoute = entry.route
+                })
+            } }.toTypedArray()) }
+            return@Page
+        }
         item { ProfileBand(state) }
         item {
             val addons = state.installedAddons.count { it.enabled }
@@ -235,7 +258,6 @@ private fun SettingsHome(state: PovaAppState) {
             GlassGroup(
                 { GlassRow("Profiles", if (state.pin.isSet) "Manage profiles and PIN" else "Manage profiles", Icons.Rounded.Group, open("profiles")) },
                 { GlassRow("Your year", "A card to share", Icons.Rounded.Celebration, open("year")) },
-                { GlassRow("Library & stats", "Saved and watched", Icons.Rounded.Person, open("account")) },
                 if (state.account.isReady) ({ GlassRow("Account", state.account.email ?: "Not logged in", Icons.Rounded.CloudQueue, open("login")) }) else null,
                 { GlassRow("Keep in sync", state.sync.links.filter { it.isLinked }.joinToString { it.site.label }.ifEmpty { "Trakt, SIMKL and AniList" }, Icons.Rounded.Sync, open("sync")) },
             )
@@ -274,7 +296,7 @@ private fun SettingsHome(state: PovaAppState) {
                     }
                 },
                 { GlassRow("Backup & Restore", "Settings and library", Icons.Rounded.Backup, open("backup")) },
-                { ClearCacheRow(state) },
+                { StorageRow(open("storage")) },
                 { GlassRow("Licences", "TMDB and open source", Icons.Rounded.Description, open("licences")) },
             )
         }
@@ -282,36 +304,67 @@ private fun SettingsHome(state: PovaAppState) {
     }
 }
 
-/** Shows how much is kept, and gives the space back. */
+/** Shows how much is kept; the page behind it gives the space back. */
 @Composable
-private fun ClearCacheRow(state: PovaAppState) {
+private fun StorageRow(onOpen: () -> Unit) {
+    val context = LocalContext.current.applicationContext
+    var size by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(Unit) { size = com.pova.ui.data.PhoneCache.size(context) }
+    GlassRow("Storage", size?.let { "Cache: ${com.pova.ui.data.PhoneCache.label(it)}" } ?: "Pictures and logos", Icons.Rounded.CleaningServices, onOpen)
+}
+
+private val cacheKinds = com.pova.ui.data.PhoneCache.Kind.entries
+
+@Composable
+private fun StoragePage(state: PovaAppState) = Column(verticalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
-    var size by remember { mutableStateOf<Long?>(null) }
-    var asking by remember { mutableStateOf(false) }
+    var sizes by remember { mutableStateOf(emptyMap<com.pova.ui.data.PhoneCache.Kind, Long>()) }
+    var asking by remember { mutableStateOf<List<com.pova.ui.data.PhoneCache.Kind>?>(null) }
     var working by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { size = com.pova.ui.data.PhoneCache.size(context) }
-    GlassRow("Clear cache", size?.let { "Using ${com.pova.ui.data.PhoneCache.label(it)}" } ?: "Pictures and logos", Icons.Rounded.CleaningServices) {
-        PovaButton(if (working) "Clearing…" else "Clear", main = false) { if (!working) asking = true }
-    }
-    if (asking) com.pova.ui.components.GlassQuestion(
-        "Clear cache?",
-        "Pictures and logos load again the next time you see them. Your add-ons, library, progress, settings and downloads stay.",
-        "Clear",
-        {
-            asking = false
-            working = true
-            scope.launch {
-                com.pova.ui.data.PhoneCache.clear(context)
-                state.details.forgetPages()
-                com.pova.ui.components.GonePictures.forget()
-                size = com.pova.ui.data.PhoneCache.size(context)
-                working = false
-                state.toastMessage = "Cache cleared"
-            }
-        },
-        { asking = false }, risky = false,
+    LaunchedEffect(Unit) { sizes = com.pova.ui.data.PhoneCache.sizes(context) }
+    @Composable fun kept(title: String, note: String, icon: ImageVector, kind: com.pova.ui.data.PhoneCache.Kind) =
+        GlassRow(title, sizes[kind]?.let { com.pova.ui.data.PhoneCache.label(it) + " · " + com.pova.ui.data.Lang.t(note) } ?: note, icon) {
+            PovaButton("Clear", main = false) { if (!working) asking = listOf(kind) }
+        }
+    GroupTitle("Cache")
+    GlassGroup(
+        { kept("Pictures", "Posters, backgrounds and logos", Icons.Rounded.Image, com.pova.ui.data.PhoneCache.Kind.PICTURES) },
+        { kept("Details and lists", "Stories, ratings, cast and rows", Icons.Rounded.Description, com.pova.ui.data.PhoneCache.Kind.DETAILS) },
+        { kept("Subtitles", "Loaded for films you played", Icons.Rounded.Subtitles, com.pova.ui.data.PhoneCache.Kind.SUBTITLES) },
     )
+    PovaButton(if (working) "Clearing…" else "Clear everything", Modifier.fillMaxWidth(), main = false) { if (!working) asking = cacheKinds }
+    SmallNote("All of this loads again when it is needed. Your add-ons, library, progress, settings and downloads stay.")
+    GroupTitle("On this device")
+    GlassGroup({
+        val bytes by androidx.compose.runtime.produceState<Long?>(null) { value = com.pova.ui.data.PhoneCache.downloads(context) }
+        GlassRow("Downloads", bytes?.let { com.pova.ui.data.PhoneCache.label(it) } ?: "Offline films and episodes", Icons.Rounded.Download, onClick = { state.currentTab = com.pova.ui.model.MainTab.LIBRARY; state.librarySubTab = "Downloads" })
+    })
+    asking?.let { kinds ->
+        com.pova.ui.components.GlassQuestion(
+            "Clear cache?",
+            when (kinds.singleOrNull()) {
+                com.pova.ui.data.PhoneCache.Kind.PICTURES -> "Posters, backgrounds and logos load again the next time you see them."
+                com.pova.ui.data.PhoneCache.Kind.DETAILS -> "Stories, ratings and rows load again the next time you open them. Without internet they are missing until then."
+                com.pova.ui.data.PhoneCache.Kind.SUBTITLES -> "Subtitles load again when you choose them. Your own subtitle font stays."
+                else -> "Pictures and logos load again the next time you see them. Your add-ons, library, progress, settings and downloads stay."
+            },
+            "Clear",
+            {
+                asking = null
+                working = true
+                scope.launch {
+                    kinds.forEach { com.pova.ui.data.PhoneCache.clear(context, it, playing = state.activePlayer != null) }
+                    if (com.pova.ui.data.PhoneCache.Kind.DETAILS in kinds) state.details.forgetPages()
+                    if (com.pova.ui.data.PhoneCache.Kind.PICTURES in kinds) com.pova.ui.components.GonePictures.forget()
+                    sizes = com.pova.ui.data.PhoneCache.sizes(context)
+                    working = false
+                    state.toastMessage = "Cache cleared"
+                }
+            },
+            { asking = null }, risky = false,
+        )
+    }
 }
 
 private class Tile(val title: String, val note: String, val icon: ImageVector, val onClick: () -> Unit)
@@ -384,8 +437,19 @@ private fun SettingsPage(route: String, state: PovaAppState) {
     // An add-on that was just removed has no page any more.
     if (route.startsWith("addon:") && addon == null) LaunchedEffect(route) { state.settingsSubRoute = "discovery" }
     val licence = licences.firstOrNull { route == it.route }
+    val sought = remember { state.settings.sought?.let(::Sought) }
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(sought) {
+        state.settings.sought = null
+        if (sought == null) return@LaunchedEffect
+        // Rows further down do not exist before they are near.
+        androidx.compose.runtime.withFrameNanos { }
+        var at = 0
+        while (!sought.found && at < list.layoutInfo.totalItemsCount) { list.scrollToItem(at++); androidx.compose.runtime.withFrameNanos { } }
+        if (!sought.found) list.scrollToItem(0)
+    }
     val licenceText = if (licence != null) licenceText(licence.files.asList()) else emptyList()
-    Page {
+    androidx.compose.runtime.CompositionLocalProvider(LocalSought provides sought) { Page(list) {
         item {
             when {
                 addon != null -> PageTitle(addon.name, back)
@@ -420,6 +484,7 @@ private fun SettingsPage(route: String, state: PovaAppState) {
                         "anilist" -> "AniList"
                         "login" -> "Account"
                         "backup" -> "Backup & Restore"
+                        "storage" -> "Storage"
                         "licences" -> "Licences"
                         else -> "Playback"
                     }, back,
@@ -448,13 +513,14 @@ private fun SettingsPage(route: String, state: PovaAppState) {
             route == "login" -> item { AccountPage(state) }
             route == "sync" -> item { SyncPage(state) }
             siteOf(route) != null -> item { SitePage(state, siteOf(route)!!) }
+            route == "storage" -> item { StoragePage(state) }
             route == "backup" -> item { BackupPage(state) }
             route == "playback" -> playbackPage(state)
         }
         if (route == "appearance" || route == "playback" || route == "subtitles") item {
             SectionReset(state, route)
         }
-    }
+    } }
 }
 
 private fun LazyListScope.layoutPage(state: PovaAppState) {
@@ -480,6 +546,13 @@ private fun LazyListScope.layoutPage(state: PovaAppState) {
         var editing by remember { mutableStateOf(false) }
         GlassGroup({ GlassRow("Edit Home rows", "Show, hide and move rows", onClick = { editing = true }) })
         if (editing) HomeRowsCard(state) { editing = false }
+    }
+    if (state.library.hiddenPicks.isNotEmpty()) item {
+        val count = state.library.hiddenPicks.size
+        GlassGroup({ GlassRow("Show hidden recommendations", if (count == 1) "1 title is hidden for this profile" else "$count titles are hidden for this profile", onClick = { state.library.showHiddenPicks() }) })
+    }
+    if (state.library.opened.isNotEmpty()) item {
+        GlassGroup({ GlassRow("Clear Recently viewed", "Empties this row on Home for this profile", onClick = { state.library.forgetOpened(); state.toastMessage = "Recently viewed is empty" }) })
     }
     item { GroupTitle("Continue Watching") }
     item {
@@ -512,6 +585,16 @@ private fun LazyListScope.layoutPage(state: PovaAppState) {
             { ChoiceRow("Card corners", CardCorners.entries, state.cardCorners, { it.label }) { state.cardCorners = it; state.persistPrefs() } },
             { SwitchRow("Ratings", "On each poster", state.showPosterMeta) { state.showPosterMeta = it; state.persistPrefs() } },
             { SwitchRow("Short row names", "Hides the add-on name", state.cleanRowTitles) { state.cleanRowTitles = it; state.persistPrefs() } },
+        )
+    }
+    item { GroupTitle("Details page") }
+    item {
+        GlassGroup(
+            { SwitchRow("Anime airing schedules", "Broadcast times from AniList, on Details pages and in Upcoming", state.settings.airing) {
+                state.settings.airing = it
+                state.saveIntegrationPrefs()
+            } },
+            { SwitchRow("Hide spoilers", "Blurs pictures and stories of episodes you have not watched", state.settings.hideSpoilers) { state.settings.hideSpoilers = it; state.persistPrefs() } },
         )
     }
     item { GroupTitle("Daily Top 10") }
@@ -547,10 +630,9 @@ internal fun GlassPill(text: String, icon: ImageVector? = null, danger: Boolean 
 /** A style drawn small, so nobody has to know its name. */
 @Composable
 private fun StylePicture(name: String, chosen: Boolean, modifier: Modifier, onClick: () -> Unit, drawing: @Composable BoxScope.() -> Unit) {
-    val c = LocalPovaColors.current
     Column(modifier, Arrangement.spacedBy(PovaSpace.tight), Alignment.CenterHorizontally) {
         Box(
-            Modifier.fillMaxWidth().height(112.dp).then(if (chosen) Modifier.border(2.5.dp, c.accent, RoundedCornerShape(22.dp)) else Modifier).padding(if (chosen) 4.dp else 0.dp)
+            Modifier.fillMaxWidth().height(112.dp).chosenFrame(chosen, 22.dp)
                 .pictureCard(RoundedCornerShape(18.dp)).semantics { selected = chosen }.clickable(onClickLabel = name, onClick = onClick),
             Alignment.Center, content = drawing,
         )
@@ -601,10 +683,16 @@ private fun LazyListScope.playbackPage(state: PovaAppState) {
     }
     item {
         val prefs = state.settings
-        GlassGroup({ SwitchRow("Download notifications", "When a download finishes or fails", prefs.downloadAlerts) {
-            prefs.downloadAlerts = it
-            state.storage.saveBool("download_alerts", it)
-        } })
+        val context = LocalContext.current
+        fun changed() { state.persistPrefs(); com.pova.ui.data.PovaDownloader.rulesChanged(context) }
+        GlassGroup(
+            { ChoiceRow("Downloads at once", listOf(1, 2, 3), prefs.downloadsAtOnce, { "$it" }) { prefs.downloadsAtOnce = it; changed() } },
+            { SwitchRow("Download over Wi-Fi only", "Also those you start yourself", prefs.downloadsWifiOnly) { prefs.downloadsWifiOnly = it; changed() } },
+            { SwitchRow("Download notifications", "When a download finishes or fails", prefs.downloadAlerts) {
+                prefs.downloadAlerts = it
+                state.storage.saveBool("download_alerts", it)
+            } },
+        )
     }
     item { GroupTitle("Episodes and playback") }
     item {
@@ -685,7 +773,7 @@ private fun SubtitlePage(state: PovaAppState) = Column(verticalArrangement = Arr
             Modifier.padding(PovaSpace.roomy).clip(RoundedCornerShape(8.dp))
                 .background(Color.Black.copy(alpha = listOf(0f, 0.5f, 1f)[state.subtitleBgMode.coerceIn(0, 2)])).padding(horizontal = 12.dp, vertical = 6.dp),
             color = Color.White, fontSize = listOf(14.sp, 18.sp, 23.sp, 28.sp)[state.subtitleSizeLevel.coerceIn(0, 3)],
-            fontFamily = imported?.let { androidx.compose.ui.text.font.FontFamily(it) },
+            fontFamily = imported?.let { androidx.compose.ui.text.font.FontFamily(it) } ?: com.pova.ui.theme.ExampleFont,
             fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, style = TextStyle(shadow = edge),
         )
     }
@@ -706,7 +794,6 @@ private fun SubtitlePage(state: PovaAppState) = Column(verticalArrangement = Arr
 @Composable
 private fun ProfilePage(state: PovaAppState) = Column(verticalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
     val profile = state.activeProfile
-    val hours = hoursWatched(state)
     var editing by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth().pictureCard(RoundedCornerShape(26.dp))) {
         Column(Modifier.fillMaxWidth().padding(PovaSpace.large), Arrangement.spacedBy(PovaSpace.medium), Alignment.CenterHorizontally) {
@@ -723,7 +810,6 @@ private fun ProfilePage(state: PovaAppState) = Column(verticalArrangement = Arra
     }
     GlassGroup(
         { GlassRow("Name and picture", "Change how you look", Icons.Rounded.Edit, { editing = true }) },
-        { GlassRow("Your year", if (hours > 0) "$hours hours so far" else "A card to share", Icons.Rounded.Celebration, { state.settingsSubRoute = "year" }) },
     )
     if (state.account.email == null) SmallNote("All of this is kept on this device", Icons.Rounded.Lock)
     if (editing) ProfileEditor(state, profile) { editing = false }
@@ -741,40 +827,115 @@ internal fun NumberTile(count: Int, name: String, modifier: Modifier) = Column(
 private fun BackupPage(state: PovaAppState) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var locked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var withKeys by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    // Passwords are never written down, not even for a moment: they are gone when Android closes the page.
+    var password by remember { mutableStateOf("") }
+    var again by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var opening by remember { mutableStateOf<String?>(null) }
+    var wrong by remember { mutableStateOf(false) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
+            busy = true
             runCatching {
-                val json = state.storage.exportBackupJson()
-                context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray(Charsets.UTF_8)) } ?: error("Unable to open file")
-            }.onSuccess { state.toastMessage = "Backup saved" }.onFailure { state.toastMessage = "The backup could not be saved" }
+                if (locked) check(password.length >= com.pova.ui.data.LockedBackup.SHORTEST && password == again)
+                val json = state.storage.exportBackupJson(withKeys = locked && withKeys)
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val text = if (locked) com.pova.ui.data.LockedBackup.lock(json, password) else json
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray(Charsets.UTF_8)) } ?: error("Unable to open file")
+                }
+            }.onSuccess { password = ""; again = ""; state.toastMessage = "Backup saved" }.onFailure {
+                if (it is kotlinx.coroutines.CancellationException) throw it
+                state.toastMessage = "The backup could not be saved"
+            }
+            busy = false
         }
     }
-    val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    fun restore(raw: String) = scope.launch {
+        busy = true
+        runCatching {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { state.storage.importBackupJson(raw).also { check(it >= 0) } }
+        }.onSuccess { count ->
+            state.reloadFromStorage()
+            state.toastMessage = "Restored $count setting${if (count == 1) "" else "s"}"
+        }.onFailure {
+            if (it is kotlinx.coroutines.CancellationException) throw it
+            state.toastMessage = "Could not restore this backup"
+        }
+        busy = false
+    }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
-            runCatching {
+            val raw = runCatching {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    val raw = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: error("Unable to read file")
-                    state.storage.importBackupJson(raw).also { check(it >= 0) }
+                    context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: error("Unable to read file")
                 }
-            }.onSuccess { count ->
-                state.reloadFromStorage()
-                state.toastMessage = "Restored $count setting${if (count == 1) "" else "s"}"
-            }.onFailure {
-                if (it is kotlinx.coroutines.CancellationException) throw it
-                state.toastMessage = "Could not restore this backup"
+            }.getOrNull()
+            when {
+                raw == null -> state.toastMessage = "Could not restore this backup"
+                com.pova.ui.data.LockedBackup.isLocked(raw) -> { wrong = false; opening = raw }
+                else -> restore(raw)
             }
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
         BackupCard(Icons.Rounded.Backup, "Save a backup", "Includes installed add-ons, app settings, saved titles, watch history, playback progress and custom lists.") {
-            MainButton("Save backup file", Modifier.fillMaxWidth(), icon = null) {
-                save.launch("pova-backup-${java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())}.json")
+            BackupLock(locked, { locked = it }, password, { password = it }, again, { again = it }, withKeys) { withKeys = it }
+            val ready = !locked || password.length >= com.pova.ui.data.LockedBackup.SHORTEST && password == again
+            MainButton(if (busy) "One moment…" else "Save backup file", Modifier.fillMaxWidth().alpha(if (ready) 1f else 0.45f), icon = null) {
+                if (ready && !busy) save.launch("pova-backup-${java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())}.json")
             }
         }
         BackupCard(Icons.Rounded.Restore, "Restore", "Choose a Pova backup to restore your settings, add-ons and library.") {
-            PovaButton("Choose a file", Modifier.fillMaxWidth(), main = false) { restore.launch(arrayOf("application/json", "text/plain")) }
+            PovaButton("Choose a file", Modifier.fillMaxWidth(), main = false) { if (!busy) pick.launch(arrayOf("application/json", "text/plain")) }
         }
-        SmallNote("Backups exclude Fanart.tv, TMDB, MDBList and OMDb keys, the OpenSubtitles API key and login, PINs and live TV playlists.\n\nKeep your backup private. Add-on links can contain personal access tokens.", Icons.Rounded.Info)
+        SmallNote("Logins, passwords, PINs and live TV playlists are never in a backup. API keys only when you add them to one with a password.", Icons.Rounded.Info)
+        SmallNote("Keep your backup private. Add-on links can contain personal access tokens.")
+    }
+    opening?.let { raw ->
+        BackupPassword(wrong, busy, { opening = null }) { typed ->
+            scope.launch {
+                busy = true
+                val result = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { com.pova.ui.data.LockedBackup.open(raw, typed) } }
+                busy = false
+                result.onSuccess { opening = null; restore(it) }.onFailure {
+                    if (it is kotlinx.coroutines.CancellationException) throw it
+                    if (it is com.pova.ui.data.LockedBackup.WrongPassword) wrong = true
+                    else { opening = null; state.toastMessage = "Could not restore this backup" }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun BackupLock(
+    locked: Boolean, onLocked: (Boolean) -> Unit, password: String, onPassword: (String) -> Unit, again: String, onAgain: (String) -> Unit,
+    withKeys: Boolean, onKeys: (Boolean) -> Unit,
+) {
+    GlassGroup(
+        { SwitchRow("Protect with a password", "Only your password can open the file", locked, onChange = onLocked) },
+        if (!locked) null else ({ SwitchRow("Include API keys", "TMDB, MDBList, OMDb, Fanart.tv and OpenSubtitles", withKeys, onChange = onKeys) }),
+    )
+    if (!locked) return
+    KeyInput(password, "Password", hidden = true, end = null, trimmed = false, onChange = onPassword)
+    KeyInput(again, "Repeat the password", hidden = true, end = null, trimmed = false, onChange = onAgain)
+    Text(
+        if (password.isNotEmpty() && password.length < com.pova.ui.data.LockedBackup.SHORTEST) "Use at least 8 characters"
+        else if (again.isNotEmpty() && password != again) "The passwords are not the same"
+        else "Without this password nobody can open the backup, not even pova.",
+        color = Color.White.copy(alpha = 0.66f), fontSize = PovaTextSize.small,
+    )
+}
+
+@Composable
+internal fun BackupPassword(wrong: Boolean, busy: Boolean, onDismiss: () -> Unit, onOpen: (String) -> Unit) {
+    var typed by remember { mutableStateOf("") }
+    com.pova.ui.components.GlassDialog(onDismiss, "This backup has a password") {
+        KeyInput(typed, "Password", hidden = true, end = null, trimmed = false) { typed = it }
+        if (wrong) Text("This password does not open the backup.", color = Color(0xFFFF9C8F), fontSize = PovaTextSize.small)
+        com.pova.ui.components.DialogButtons(if (busy) "One moment…" else "Restore", { onOpen(typed) }, onDismiss, enabled = typed.isNotEmpty() && !busy)
     }
 }
 
@@ -802,7 +963,7 @@ private fun SectionReset(state: PovaAppState, route: String) {
     GlassPill(label, Icons.Rounded.RestartAlt) { asking = true }
     if (asking) com.pova.ui.components.GlassDialog({ asking = false }, label) {
         SmallNote(when (route) {
-            "appearance" -> "Restore theme, glass, effects, artwork preference and language defaults."
+            "appearance" -> "Restore theme, glass, effects, app font, artwork preference and language defaults."
             "playback" -> "Restore gestures, playback defaults, skips, smart downloads and download alerts. Keep saved series choices."
             else -> "Restore text size, background and edge. Keep your imported font."
         })

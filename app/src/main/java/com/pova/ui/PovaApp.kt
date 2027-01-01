@@ -44,6 +44,8 @@ class PovaApp : Application(), SingletonImageLoader.Factory, Configuration.Provi
             storage.hydrate()
             val language = storage.getString("language", "")
             com.pova.ui.data.AppLanguage.entries.firstOrNull { it.code == language }?.let { com.pova.ui.data.Lang.use(this@PovaApp, it) }
+            PovaDownloader.most = { storage.getString("downloads_at_once", "3").toIntOrNull() ?: 3 }
+            PovaDownloader.onlyWifi = { storage.getBool("downloads_wifi_only", false) }
             PovaDownloader.load(this@PovaApp, db.downloads())
             HomeRefreshWorker.schedule(this@PovaApp)
             EpisodeAlertWorker.schedule(this@PovaApp)
@@ -57,6 +59,7 @@ class PovaApp : Application(), SingletonImageLoader.Factory, Configuration.Provi
             .dispatcher(Dispatcher().apply { maxRequests = 24; maxRequestsPerHost = 10 })
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
+            .addInterceptor(com.pova.ui.components.PatientPictures())
             .build()
         val weak = com.pova.ui.components.isWeakPhone(this)
         return ImageLoader.Builder(context)

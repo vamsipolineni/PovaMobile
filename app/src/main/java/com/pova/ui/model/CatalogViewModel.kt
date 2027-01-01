@@ -30,7 +30,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
 /** Installed add-ons and the Home rows and hero built from them. */
-class CatalogViewModel(private val storage: PovaStorage, private val settings: SettingsViewModel, search: SearchViewModel, session: AppSession) : ViewModel() {
+class CatalogViewModel(private val storage: PovaStorage, private val settings: SettingsViewModel, search: SearchViewModel, private val session: AppSession) : ViewModel() {
     private var toastMessage by session::toastMessage
     private val isOffline by session::isOffline
     private val installedAddons = session.installedAddons
@@ -219,7 +219,21 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
 
     private var restoredRows = false
 
-    private suspend fun loadCatalogs(force: Boolean) {
+    /** Asks once more for rows that did not come, while the rest of Home can be used. */
+    private var later: kotlinx.coroutines.Job? = null
+    private fun askLater() {
+        later = viewModelScope.launch {
+            for (pause in ROW_PAUSES) {
+                kotlinx.coroutines.delay(pause)
+                snapshotFlow { homeHidden || isOffline }.first { !it }
+                if (loadCatalogs(false, quietly = true)) return@launch
+            }
+        }
+    }
+
+    /** False when a row is missing because its add-on did not answer. */
+    private suspend fun loadCatalogs(force: Boolean, quietly: Boolean = false): Boolean {
+        if (!quietly) later?.cancel()
         val installed = installedAddons.map { it.baseUrl }.toSet()
         rowCache.keys.removeAll { it.first !in installed }
         val active = installedAddons.filter { it.enabled }
@@ -231,10 +245,12 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
             searchResults.clear()
             addonError = null
             isLoadingHome = false
-            return
+            return true
         }
-        isLoadingHome = true
-        addonError = null
+        if (!quietly) {
+            isLoadingHome = true
+            addonError = null
+        }
         if (force) askAnew.addAll(active.map { it.baseUrl })
         val anew = askAnew.toSet()
         val configWarnings = mutableListOf<String>()
@@ -286,6 +302,7 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
         val semaphore = Semaphore(4)
         val failedMessages = mutableListOf<String>()
         val silent = mutableSetOf<String>()
+        val missingRows = mutableSetOf<Pair<String, String>>()
         try {
             coroutineScope {
                 jobs.forEachIndexed { i, (addon, cat) ->
@@ -310,6 +327,7 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
                             } catch (e: Exception) {
                                 failedMessages.add("${addon.name}: ${e.message ?: "Request failed"}")
                                 silent.add(addon.name)
+                                if (key !in rowCache) missingRows.add(key)
                             }
                         }
                     }
@@ -320,10 +338,16 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
         } finally {
             if (kotlinx.coroutines.currentCoroutineContext().isActive) {
                 publish(forceFlush = true)
-                isLoadingHome = false
+                if (!quietly) isLoadingHome = false
             }
         }
         val newRows = catalogRows
+        val isWhole = missingRows.isEmpty()
+        if (quietly) {
+            if (newRows.isNotEmpty()) addonError = configWarnings.distinct().joinToString(" ").ifEmpty { null }
+            return isWhole
+        }
+        if (!isWhole) askLater()
         // With rows of other add-ons on Home nobody would see that one is missing.
         val missing = active.firstOrNull { it.name in silent && keys.none { key -> key.first == it.baseUrl && key in rowCache } }
         if (newRows.isNotEmpty() && missing != null) toastMessage = "${missing.name} does not answer. Try again later."
@@ -343,6 +367,7 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
             addonError = configWarnings.distinct().joinToString(" ")
         }
         isLoadingHome = false
+        return isWhole
     }
 
     /** Servers stumble. A quick no is asked once more after a moment; one that was slow already is not, and neither is one whose rows are there from before. */
@@ -361,7 +386,11 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
 
     /** Facts, logos and pictures for the large films. What came with nothing is asked again after a while. */
     suspend fun enrichHeroItems(context: android.content.Context) {
-        enrichHeroOnce(context)
+        coroutineScope {
+            // Pictures do not wait for the facts: with a number a title is found at once.
+            launch { findLogos(heroItems.filter { !unclear(it) }, if (tmdbMasterEnabled) storage.getString("daily_token", "") else "") }
+            enrichHeroOnce(context)
+        }
         for (pause in HERO_PAUSES) {
             val bare = heroItems.filter { !it.isLive && it.genres.isEmpty() && it.rating.isBlank() }
             if (isOffline || bare.isEmpty()) return
@@ -399,7 +428,7 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
                 }
             }
         }
-        kotlinx.coroutines.withContext(com.pova.ui.data.Online.InBackground) { findLogos(heroItems.toList(), activeTmdbToken) }
+        findLogos(heroItems.filter { !unclear(it) }, activeTmdbToken)
         // Some lists give only a name, and several films can have it. The add-on's own page has the year, so those are looked up once more.
         val names = waiting.mapTo(HashSet()) { key(it) }
         val (nowUnclear, laterUnclear) = heroItems.toList().filter { key(it) in names && unclear(it) }.partition { first != null && key(it) == key(first) }
@@ -416,7 +445,7 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
                     if (place >= 0 && clear != heroItems[place]) heroItems[place] = clear
                 }
             }
-            kotlinx.coroutines.withContext(com.pova.ui.data.Online.InBackground) { findLogos(found.map { it.second }, activeTmdbToken) }
+            findLogos(found.map { it.second }, activeTmdbToken)
         }
     }
 
@@ -428,16 +457,36 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
     /** MetaHub has an address for every number, but not always a logo there. So TMDB is asked as well, before anybody sees the film. */
     private suspend fun findLogos(items: List<CatalogItem>, token: String) {
         if ((token.isBlank() || !tmdbArtworkEnabled) && settings.activeFanKey.isBlank()) return
-        val permits = Semaphore(2)
+        val setup = settings.artSetup
+        val open = items.filter { logoKey(it) !in heroArtwork }
+        val kept = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { open.mapNotNull { item -> session.knownArt.of(item, setup)?.let { logoKey(item) to it } } }
+        if (kept.isNotEmpty()) Snapshot.withMutableSnapshot { heroArtwork.putAll(kept) }
+        val permits = Semaphore(3)
+        val first = heroItems.getOrNull(heroIndex)?.let(::logoKey)
         coroutineScope {
-            items.filter { logoKey(it) !in heroArtwork }.forEach { item ->
-                launch {
-                    val art = permits.withPermit { kotlinx.coroutines.withTimeoutOrNull(6_000L) { com.pova.ui.data.OptionalMedia.art(item, if (tmdbArtworkEnabled) token else "", settings.activeFanKey, settings.artLanguage) } }
-                    if (art != null && art != com.pova.ui.data.TitleArt()) heroArtwork[logoKey(item)] = art
+            open.sortedByDescending { logoKey(it) == first }.forEach { item ->
+                val key = logoKey(item)
+                if (key in heroArtwork || !askedForArt.add(key)) return@forEach
+                // The film on the screen does not stand in the queue of the others.
+                launch(if (key == first) kotlin.coroutines.EmptyCoroutineContext else com.pova.ui.data.Online.InBackground) {
+                    try {
+                        val art = permits.withPermit {
+                            kotlinx.coroutines.withTimeoutOrNull(8_000L) { com.pova.ui.data.OptionalMedia.art(item, if (tmdbArtworkEnabled) token else "", settings.activeFanKey, settings.artLanguage) }
+                        }
+                        if (art != null && art != com.pova.ui.data.TitleArt()) {
+                            snapshotFlow { heroHeld }.first { !it }
+                            heroArtwork[key] = art
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { session.knownArt.keep(item, art, setup) }
+                        }
+                    } finally {
+                        askedForArt.remove(key)
+                    }
                 }
             }
         }
     }
+    /** Being looked up at the moment. */
+    private val askedForArt = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
     /** All logos known for a film in the hero, best first. */
     fun artOf(item: CatalogItem) = if ((tmdbMasterEnabled && tmdbArtworkEnabled) || settings.activeFanKey.isNotBlank()) heroArtwork[logoKey(item)] else null
@@ -548,5 +597,5 @@ class CatalogViewModel(private val storage: PovaStorage, private val settings: S
         syncCatalogs()
     }
 
-    private companion object { val HERO_PAUSES = listOf(5_000L, 20_000L) }
+    private companion object { val ROW_PAUSES = listOf(15_000L, 60_000L, 240_000L); val HERO_PAUSES = listOf(5_000L, 20_000L) }
 }

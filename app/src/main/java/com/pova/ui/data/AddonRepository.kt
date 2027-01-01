@@ -8,6 +8,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Call
 import okhttp3.Callback
@@ -235,7 +236,7 @@ object AddonRepository {
                     }
                     try {
                         val body = resp.body?.string().orEmpty()
-                        if (cont.isActive) cont.resume(JSONObject(body))
+                        if (cont.isActive) cont.resume(JSONObject(body).withoutGaps())
                     } catch (e: Exception) {
                         if (cont.isActive) cont.resumeWithException(e)
                     }
@@ -398,9 +399,19 @@ object AddonRepository {
                 withTimeoutOrNull(if (addon.baseUrl == item.addonBaseUrl) patience else META_PATIENCE_MS) {
                     try {
                         val encodedId = URLEncoder.encode(item.id, "UTF-8").replace("+", "%20")
-                        val url = endpoint(addon.baseUrl, "meta/${segment(item.type)}/$encodedId.json")
-                        val json = addonHealth.measure(addon.baseUrl, "Details") { getJson(url, pageClient) }
-                        val meta = json.optJSONObject("meta")?.takeIf { it.length() > 0 } ?: return@withTimeoutOrNull null
+                        // The open film catalog knows only films and series. Some add-ons say "anime" or "other" for the same number.
+                        val types = if (!addon.baseUrl.contains("v3-cinemeta.strem.io", ignoreCase = true) || item.type in setOf("movie", "series")) listOf(item.type)
+                        else if (item.isLive) return@withTimeoutOrNull null else listOf("series", "movie")
+                        val meta = types.firstNotNullOfOrNull { type ->
+                            val url = endpoint(addon.baseUrl, "meta/${segment(type)}/$encodedId.json")
+                            try {
+                                addonHealth.measure(addon.baseUrl, "Details") { getJson(url, pageClient) }.optJSONObject("meta")?.takeIf { it.length() > 0 }
+                            } catch (e: Exception) {
+                                if (type == types.last()) throw e
+                                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                                null
+                            }
+                        } ?: return@withTimeoutOrNull null
                         val updated = parseMetaSummary(meta, addon, item.type, item) ?: item
                         val castArr = meta.optJSONArray("cast")
                         val cast = castArr.toStringList()
@@ -489,7 +500,7 @@ object AddonRepository {
                                         episode = v.optInt("episode", v.optInt("number", i + 1)),
                                         introStartMs = v.optLong("introStartMs",0),
                                         introEndMs = v.optLong("introEndMs",0),
-                                        thumbnail = v.optString("thumbnail").takeIf { it.isNotBlank() },
+                                        thumbnail = v.picture("thumbnail"),
                                         overview = v.optString("overview", v.optString("description", "")),
                                         released = v.optString("released", "").take(10),
                                         score = v.episodeScore(),
@@ -645,12 +656,13 @@ object AddonRepository {
         return CatalogItem(
             id = id,
             type = m.optString("type", fallbackType),
-            imdbKey = m.optString("imdb_id", m.optString("imdbId")).takeIf { it.matches(Regex("tt[0-9]+")) },
+            imdbKey = m.optString("imdb_id", m.optString("imdbId")).takeIf { it.matches(Regex("tt[0-9]+")) } ?: known?.imdbKey,
             title = title,
-            posterUrl = m.optString("poster").takeIf { it.startsWith("http") },
+            // A page that leaves it out does not take away the one from the list.
+            posterUrl = m.picture("poster") ?: known?.posterUrl ?: if (id.matches(Regex("tt[0-9]+"))) "https://images.metahub.space/poster/medium/$id/img" else null,
             // Without one it stays empty. A poster has the name printed on it, and the page of a title must know the difference.
-            backgroundUrl = m.optString("background").takeIf { it.startsWith("http") },
-            logoUrl = m.optString("logo").takeIf { it.startsWith("http") }
+            backgroundUrl = m.picture("background"),
+            logoUrl = m.picture("logo")
                 ?: if (id.startsWith("tt")) "https://images.metahub.space/logo/large/$id/img" else null,
             posterShape = m.optString("posterShape", "poster").lowercase().ifBlank { "poster" },
             description = m.optString("description", ""),

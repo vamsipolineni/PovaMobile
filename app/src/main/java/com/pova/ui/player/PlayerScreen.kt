@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -184,10 +185,9 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, stopAtEnd:
     var isMuted by remember { mutableStateOf(false) }
     var currentPosMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
-    val speeds = remember { listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f, 0.5f, 1.75f) }
+    val speeds = playbackSpeeds
     var panel by remember { mutableStateOf("") }
     var sleepMinutes by remember { mutableIntStateOf(0) }
-    var resizeModeIdx by remember { mutableIntStateOf(state.defaultResizeMode.coerceIn(0, 2)) }
     val resizeModes = remember {
         listOf(
             AspectRatioFrameLayout.RESIZE_MODE_FIT to "Fit",
@@ -203,6 +203,8 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, stopAtEnd:
     var gestureHudText by remember { mutableStateOf<String?>(null) }
     var gestureHudProgress by remember { mutableFloatStateOf(0f) }
     val taps = remember { SeekTaps() }
+    /** Where a swipe on a channel leads when the finger lets go now. */
+    var channelTurn by remember { mutableIntStateOf(0) }
     var seekBadge by remember { mutableStateOf<String?>(null) }
     var brightness by remember {
         mutableFloatStateOf(
@@ -239,9 +241,11 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, stopAtEnd:
         SeriesChoices(state.storage, if (channel == null) seriesKey(state.activeProfile.id,session.item) else null)
     }
     var speedIdx by remember(choices) { mutableIntStateOf(choices.speed ?: state.defaultSpeedIdx.coerceIn(0, speeds.lastIndex)) }
+    var resizeModeIdx by remember(choices) { mutableIntStateOf(choices.picture ?: state.defaultResizeMode.coerceIn(0, 2)) }
+    fun fitPicture(index: Int?) { choices.picture(index); resizeModeIdx = index ?: state.defaultResizeMode.coerceIn(0, 2); interactionTick++ }
     val engineScope = rememberCoroutineScope()
     val engine = remember {
-        PlayerEngine(context, engineScope, session, state.hardwareDecoding, state.autoSwitchesLeft,
+        PlayerEngine(context, engineScope, session, state.hardwareDecoding, state.autoSwitchesLeft, state.playback.startOf(session),
             onFailure = { state.playback.failedSources.record(session.stream.url, it) },
             onPlaying = { state.playback.failedSources.playing(session.stream.url) },
         ) { state.playNextSource(it) }
@@ -257,7 +261,7 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, stopAtEnd:
         )
     }
     remember(engine) {
-        engine.subtitleTiming.move(choices.delay)
+        engine.subtitleTiming.set(choices.delay, choices.drift)
         exoPlayer.apply {
             if (choices.text?.origin == "off") trackSelectionParameters = trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT,true).build()
@@ -378,12 +382,27 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, stopAtEnd:
     val captionScope=rememberCoroutineScope()
     val captionInput = external?.input
     var subtitleShift by remember { mutableIntStateOf(choices.delay) }
+    var subtitleDrift by remember { mutableStateOf(choices.drift) }
+    var syncPoints by remember { mutableStateOf<Pair<Pair<Long, Int>?, Pair<Long, Int>?>>(null to null) }
+    fun keepTiming() {
+        val timing = engine.subtitleTiming
+        subtitleShift = timing.shiftMs
+        subtitleDrift = timing.drift
+        choices.delay(subtitleShift, subtitleDrift)
+        interactionTick++
+    }
     fun shiftSubtitles(byMs: Int?) {
         val timing = engine.subtitleTiming
-        if (byMs == null) timing.reset() else timing.move(byMs)
-        subtitleShift = timing.shiftMs
-        choices.delay(subtitleShift)
-        interactionTick++
+        if (byMs == null) { timing.reset(); syncPoints = null to null } else timing.move(byMs)
+        keepTiming()
+    }
+    /** The subtitles are right here. With two such places they are right everywhere between and after them. */
+    fun setSyncPoint(second: Boolean) {
+        val here = exoPlayer.currentPosition.let { it to engine.subtitleTiming.at(it) }
+        syncPoints = if (second) syncPoints.first to here else here to syncPoints.second
+        val (a, b) = syncPoints
+        if (a != null && b != null) state.toastMessage = if (engine.subtitleTiming.fit(a, b)) "Subtitles follow both points now" else "Choose two points further apart"
+        keepTiming()
     }
     var captionJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val encodings = listOf("UTF-8", "Windows-1252", "Windows-1251", "Shift_JIS", "GB18030", "Windows-1256")
@@ -592,6 +611,7 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, stopAtEnd:
         if (cast.isCasting) exoPlayer.pause()
         onDispose {
             val pos = if (cast.isCasting) currentPosMs else exoPlayer.currentPosition
+            if (!session.item.isLive && pos > 0L) state.playback.leaveAt(session, pos)
             if (!session.item.isLive && durationMs > 0L && pos > 1000L) {
                 state.updateContinueWatching(session.item, session.videoId, session.episodeLabel, pos, durationMs)
             }
@@ -673,8 +693,8 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, stopAtEnd:
         if (external != null) {
             AndroidView(factory = { ctx -> androidx.media3.ui.SubtitleView(ctx).also { captionView = it } },
                 modifier = Modifier.fillMaxSize())
-            DisposableEffect(captionView, external, subtitleShift, exoPlayer) {
-                val stop = captionView?.let { external?.bind(exoPlayer, it, subtitleShift) }
+            DisposableEffect(captionView, external, subtitleShift, subtitleDrift, exoPlayer) {
+                val stop = captionView?.let { external?.bind(exoPlayer, it, engine.subtitleTiming) }
                 onDispose { stop?.invoke() }
             }
             DisposableEffect(Unit) { onDispose { captionView = null } }
@@ -747,8 +767,11 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, stopAtEnd:
                                 origin = exoPlayer.currentPosition
                                 seekStart = origin
                             },
-                            onDragCancel = { seekPreview = null },
+                            onDragCancel = { seekPreview = null; channelTurn = 0 },
                             onDragEnd = {
+                                val turn = channelTurn
+                                channelTurn = 0
+                                if (turn != 0 && channel != null) { state.tap(); state.live.step(channel, turn) }
                                 seekPreview?.let { target ->
                                     if (!onAir && !cast.isCasting && exoPlayer.isCurrentMediaItemSeekable) {
                                         exoPlayer.seekTo(target)
@@ -765,7 +788,8 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, stopAtEnd:
                             if (axis == null || holding) return@detectDragGestures
                             change.consume()
                             if (axis == SwipeAxis.HORIZONTAL) {
-                                if (!onAir && !cast.isCasting && durationMs > 0 && exoPlayer.isCurrentMediaItemSeekable) {
+                                if (channel != null) channelTurn = if (cast.isCasting) 0 else channelSwipe(dx, size.width)
+                                else if (!onAir && !cast.isCasting && durationMs > 0 && exoPlayer.isCurrentMediaItemSeekable) {
                                     seekPreview = swipeTarget(origin, dx, size.width, durationMs)
                                 }
                                 return@detectDragGestures
@@ -790,7 +814,7 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, stopAtEnd:
                                 gestureHudText = if (volInt == 0) "Muted" else "🔊 ${(volumeFrac * 100).toInt()}%"
                             }
                         }
-                    } finally { seekPreview = null }
+                    } finally { seekPreview = null; channelTurn = 0 }
                 },
         )
 
@@ -1018,6 +1042,8 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, stopAtEnd:
                 external = null
                 engine.subtitleTiming.reset()
                 subtitleShift = 0
+                subtitleDrift = 0.0
+                syncPoints = null to null
                 exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
                     .clearOverridesOfType(C.TRACK_TYPE_AUDIO).clearOverridesOfType(C.TRACK_TYPE_TEXT)
                     .setTrackTypeDisabled(C.TRACK_TYPE_TEXT,false).build()
@@ -1083,7 +1109,7 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, stopAtEnd:
                                     activity?.enterPictureInPictureMode(params.build()) }
                             })
                             if (session.stream.url?.startsWith("http") == true) add(PlayerButton("Cast to TV", Icons.Rounded.Cast) { toggle("Cast to TV") })
-                            add(PlayerButton(resizeModes[resizeModeIdx].second, listOf(Icons.Rounded.Fullscreen, Icons.Rounded.FitScreen, Icons.Rounded.FullscreenExit)[resizeModeIdx]) { resizeModeIdx = (resizeModeIdx + 1) % 3; interactionTick++ })
+                            add(PlayerButton(resizeModes[resizeModeIdx].second, listOf(Icons.Rounded.Fullscreen, Icons.Rounded.FitScreen, Icons.Rounded.FullscreenExit)[resizeModeIdx]) { fitPicture((resizeModeIdx + 1) % 3) })
                         },
                     )
                 }
@@ -1119,7 +1145,12 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, stopAtEnd:
                             }
                         }
                     }
-                    "Subtitle timing" -> PanelTiming(subtitleShift, ::shiftSubtitles)
+                    "Subtitle timing" -> {
+                        // With a drift it is another one a little later.
+                        PanelTiming(if (subtitleDrift == 0.0) subtitleShift else engine.subtitleTiming.at(currentPosMs), onShift = { shiftSubtitles(it) })
+                        Spacer(Modifier.height(10.dp))
+                        SyncPoints(syncPoints.first, syncPoints.second) { setSyncPoint(it) }
+                    }
                     "Subtitle style" -> PanelCard {
                         AndroidView(factory = { ctx -> androidx.media3.ui.SubtitleView(ctx).also {
                             preview = it
@@ -1201,6 +1232,8 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, stopAtEnd:
                         val sounds = listOf("Original", "Dialogue", "Cinema")
                         PanelChoice("Sound", sounds, sounds.indexOf(soundMode)) { soundMode = sounds[it] }
                         PanelSlider("Brightness", "${(brightness * 100).toInt()}%", brightness, .05f..1f) { brightness = it; activity?.window?.let { w -> w.attributes = w.attributes.apply { screenBrightness = brightness } } }
+                        PanelChoice("Picture size", resizeModes.map { it.second }, resizeModeIdx) { fitPicture(it) }
+                        if (choices.enabled) PanelRow("Use default picture size", choices.picture == null) { fitPicture(null) }
                         PanelLink("Stream information", Icons.Outlined.Info) { go("Stream information") }
                         if (session.stream.url?.startsWith("http") == true) PanelLink("Open in another player", Icons.AutoMirrored.Outlined.OpenInNew) {
                             if (needsHeaderWarning(session.stream.headers)) go("External player") else launchExternal()
@@ -1212,13 +1245,7 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, stopAtEnd:
                         PanelRow("Stay in Pova") { goBack() }
                         PanelRow("Open anyway") { goBack(); launchExternal() }
                     }
-                    "Stream information" -> PanelCard {
-                        val video = exoPlayer.videoFormat
-                        val audio = exoPlayer.audioFormat
-                        PlayerFact("Source", session.stream.addonName)
-                        PlayerFact("Picture", video?.let { "${it.width} × ${it.height} · ${formatName(it.sampleMimeType)}" } ?: "Video unavailable")
-                        PlayerFact("Sound", audio?.let { formatName(it.sampleMimeType) + " · " + when (it.channelCount) { 1 -> "Mono"; 2 -> "Stereo"; 6 -> "5.1"; 8 -> "7.1"; else -> "${it.channelCount} channels" } } ?: "Audio unavailable")
-                    }
+                    "Stream information" -> StreamInformation(exoPlayer, session.stream)
                     "Sources" -> {
                         if (state.streamTargetLabel.isNotBlank()) Text(state.streamTargetLabel, Modifier.padding(start = 8.dp), color = Color.LightGray, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         SourceList(state, orbit, true, Modifier.weight(1f)) { source ->
@@ -1270,6 +1297,7 @@ private fun PlayerScreen(session: PlayerSession, state: PovaAppState, stopAtEnd:
             enter = fadeIn(), exit = fadeOut()) {
             ContentAdvisory(advisory)
         }
+        if (channelTurn != 0 && channel != null) remember(channel, channelTurn) { state.live.beside(channel, channelTurn) }?.let { ChannelTurn(it, channelTurn, Modifier.align(Alignment.Center)) }
         seekPreview?.let { SeekPreview(seekLabel(seekStart, it), Modifier.align(Alignment.Center)) }
         val skip = if (state.skipIntroEnabled && panel.isEmpty() && !isLocked && errorMsg == null && !cast.isCasting) {
             introSkip(currentPosMs, durationMs, intro?.startMs ?: 0L, intro?.endMs ?: 0L, series, introSkipped)

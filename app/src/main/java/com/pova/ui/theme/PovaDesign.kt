@@ -66,6 +66,8 @@ object PovaTextSize {
 
 /** Screens move along depth: opening comes forward, closing falls back. */
 object PovaMotion {
+    /** One option instead of another. */
+    const val CHOICE_MS = 220
     val ease = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
     private fun drill(direction: Int): ContentTransform =

@@ -40,7 +40,7 @@ internal data class StreamRules(
     }
 }
 
-internal data class StreamDevice(val mobile: Boolean, val hdr: Boolean, val dolby: Boolean) {
+data class StreamDevice(val mobile: Boolean, val hdr: Boolean, val dolby: Boolean) {
     companion object {
         @Suppress("DEPRECATION")
         fun from(manager: ConnectivityManager?, display: Display?): StreamDevice {
@@ -78,3 +78,26 @@ internal fun StreamRules.rank(facts: SourceFacts, device: StreamDevice): Int {
     return (if (avoid) 100 else 0) + distance * 10 +
         (if (cached && !facts.cached) 2 else 0) + (if (preferred) 0 else 1)
 }
+
+/**
+ * The source to start without asking, or null when only camera copies are left and those are hidden. What the rules rule out,
+ * such as 4K over mobile data, is the last resort; among the others the one closest to [taste] wins, then the best rank.
+ */
+internal fun StreamRules.choose(sources: List<StreamSource>, taste: SourceTaste?, device: StreamDevice): StreamSource? {
+    if (!enabled) return closestSource(sources, taste)
+    val allowed = sources.filter { !it.url.isNullOrBlank() && !(hideCam && cameraCopy(it.name, it.title)) }
+    return allowed.map { it to sourceFacts(it) }.minWithOrNull(
+        compareBy({ (_, facts) -> isUnwanted(facts, device) }, { (source, _) -> -source.likeness(taste) }, { (_, facts) -> rank(facts, device) }),
+    )?.first
+}
+
+/** Above the chosen quality, or in a format that this phone cannot show. */
+private fun StreamRules.isUnwanted(facts: SourceFacts, device: StreamDevice): Boolean {
+    val top = when (if (device.mobile) mobile else wifi) { "720p" -> SourceQuality.entries[2]; "1080p" -> SourceQuality.entries[1]; else -> SourceQuality.entries[0] }
+    return facts.quality != SourceQuality.UNKNOWN && facts.quality < top || rank(facts, device) >= 100
+}
+
+internal fun StreamDevice.Companion.from(context: android.content.Context) = from(
+    context.getSystemService(ConnectivityManager::class.java),
+    context.getSystemService(android.hardware.display.DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY),
+)

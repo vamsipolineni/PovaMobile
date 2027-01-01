@@ -56,6 +56,7 @@ class OpenSubtitles(private val storage: PovaStorage, private val home: String =
 
     /** A backup was read. */
     fun reload() {
+        key = storage.getString(KEY, "")
         isOn = storage.getBool(ON, true)
         languages = storage.getString(LANGUAGES, "").split(',').filter { it in names }.toSet().ifEmpty { usual() }
     }
@@ -84,7 +85,7 @@ class OpenSubtitles(private val storage: PovaStorage, private val home: String =
         }
         // The service sends everything back that is not in the order of the alphabet.
         val answer = send("subtitles?" + ask.entries.joinToString("&") { (name, value) -> "$name=" + URLEncoder.encode(value, "UTF-8").replace("%2C", ",") })
-        if (answer.code == 401 || answer.code == 403) throw SubtitleProblem("OpenSubtitles refused the key. Check it in Settings, under Sources.")
+        if (answer.code == 401 || answer.code == 403) throw SubtitleProblem("OpenSubtitles refused the key. Check it in Settings, under Add-ons.")
         val rows = answer.data().optJSONArray("data").objects().mapNotNull { row ->
             val about = row.optJSONObject("attributes") ?: return@mapNotNull null
             val file = about.optJSONArray("files").objects().singleOrNull()?.optLong("file_id")?.takeIf { it > 0 } ?: return@mapNotNull null
@@ -116,10 +117,10 @@ class OpenSubtitles(private val storage: PovaStorage, private val home: String =
         val isUsedUp = answer.code == 407 || told.has("remaining") && told.optInt("remaining") <= 0
         throw SubtitleProblem(
             when {
-                isUsedUp && account.isEmpty() -> "No more subtitles today without an account. Add yours in Settings, under Sources."
+                isUsedUp && account.isEmpty() -> "No more subtitles today without an account. Add yours in Settings, under Add-ons."
                 isUsedUp -> "You have used all your OpenSubtitles downloads for today."
-                account.isEmpty() && answer.code in listOf(401, 403, 406) -> "OpenSubtitles wants an account for this. Add yours in Settings, under Sources."
-                answer.code == 401 || answer.code == 403 -> "OpenSubtitles refused the key. Check it in Settings, under Sources."
+                account.isEmpty() && answer.code in listOf(401, 403, 406) -> "OpenSubtitles wants an account for this. Add yours in Settings, under Add-ons."
+                answer.code == 401 || answer.code == 403 -> "OpenSubtitles refused the key. Check it in Settings, under Add-ons."
                 else -> BUSY
             },
         )
@@ -130,7 +131,7 @@ class OpenSubtitles(private val storage: PovaStorage, private val home: String =
     private fun enter(name: String, password: String) {
         val answer = send("login", JSONObject().put("username", name).put("password", password), isLogin = true)
         if (answer.code == 401 || answer.code == 400) throw SubtitleProblem("The name or the password is not right.")
-        if (answer.code == 403) throw SubtitleProblem("OpenSubtitles refused the key. Check it in Settings, under Sources.")
+        if (answer.code == 403) throw SubtitleProblem("OpenSubtitles refused the key. Check it in Settings, under Add-ons.")
         val told = answer.data()
         val token = told.optString("token")
         if (token.isEmpty()) throw SubtitleProblem(BUSY)

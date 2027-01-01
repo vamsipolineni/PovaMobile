@@ -218,7 +218,8 @@ fun SearchScreen(state: PovaAppState) {
     }
 
     val q = query.trim()
-    LaunchedEffect(q, state.installedAddons.filter { it.canSearchCatalogs }) { state.runSearch(q) }
+    var searchAgain by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    LaunchedEffect(q, state.installedAddons.filter { it.canSearchCatalogs }, searchAgain) { state.runSearch(q) }
     LaunchedEffect(q) {
         if (q.length >= 2) {
             delay(1800)
@@ -293,6 +294,9 @@ fun SearchScreen(state: PovaAppState) {
             }
         } else if (filtered.isEmpty()) {
             Box(Modifier.fillMaxWidth().padding(vertical = 36.dp), contentAlignment = Alignment.Center) {
+                if (state.search.noAnswer) EmptyMessageCard(
+                    "Search did not finish", "Your add-ons did not answer. Check your connection.", "!", actionLabel = "Try again", onAction = { searchAgain++ },
+                ) else
                 EmptyMessageCard(
                     title = "No matching titles",
                     message = if (unsure.isNotEmpty()) "Some titles are only under All, because their add-on does not say if they are films or series." else "Try a different search term or reset your active filters.",
@@ -315,6 +319,7 @@ fun SearchScreen(state: PovaAppState) {
                 contentPadding = PaddingValues(top = 4.dp, bottom = 140.dp),
             ) {
                 if (q.isEmpty()) item(key = "help", span = { GridItemSpan(maxLineSpan) }) { HelpMeChoose(state) }
+                if (q.isEmpty()) item(key = "moods", span = { GridItemSpan(maxLineSpan) }) { MoodRow(state) }
                 if (q.isEmpty() && recentSearches.isNotEmpty()) item(key = "recent", span = { GridItemSpan(maxLineSpan) }) {
                     Column(verticalArrangement = Arrangement.spacedBy(PovaSpace.tight)) {
                         Row(
@@ -560,26 +565,22 @@ internal fun titleKey(title: String) = title.lowercase().replace(releaseSuffix, 
 
 @kotlin.OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-internal fun Modifier.posterActions(state: PovaAppState, item: CatalogItem, spot: PosterSpot? = null) = combinedClickable(
+internal fun Modifier.posterActions(state: PovaAppState, item: CatalogItem, spot: PosterSpot? = null, pick: Boolean = false) = combinedClickable(
     interactionSource = null, indication = androidx.compose.foundation.LocalIndication.current,
     onClick = { state.openDetails(item, spot, item.posterUrl ?: item.backgroundUrl) },
-    onLongClick = { state.posterPopupItem = item },
+    onLongClick = { if (pick) state.holdPick(item) else state.posterPopupItem = item },
 )
-
-/** Three posters fill a phone's width; on wider screens posters keep their shape instead of a fixed height. */
-@Composable
-internal fun gridPoster(phoneHeight: Dp): Modifier = if (isWide) Modifier.aspectRatio(.69f) else Modifier.height(phoneHeight)
 
 /** Said when no add-on can give anything: none was added, or all of them are switched off. */
 @Composable
 internal fun NoSources(state: PovaAppState) {
     if (state.installedAddons.isEmpty()) EmptyMessageCard(
         title = "No add-ons yet",
-        message = "Add one in Settings, under Sources, to see films and series here.",
+        message = "Add one in Settings, under Add-ons, to see films and series here.",
         iconText = "!",
     ) else EmptyMessageCard(
         title = "Your add-ons are switched off",
-        message = "Switch one on in Settings, under Sources, and its films come back.",
+        message = "Switch one on in Settings, under Add-ons, and its films come back.",
         iconText = "!",
     )
 }

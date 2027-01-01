@@ -140,11 +140,12 @@ private fun Person(name: String?, onClick: () -> Unit, circle: @Composable () ->
 internal class HomeRowChoice(val key: String, val name: String, val note: String, val pictures: List<String?>)
 
 @Composable
-internal fun homeRowChoices(state: PovaAppState): List<HomeRowChoice> = remember(state.catalogRows.toList(), state.continueWatching.toList(), state.catalog.extras.streaming, state.catalog.extras.listRows) {
+internal fun homeRowChoices(state: PovaAppState): List<HomeRowChoice> = remember(state.catalogRows.toList(), state.continueWatching.toList(), state.library.opened.toList(), state.catalog.extras.streaming, state.catalog.extras.listRows) {
     fun pictures(items: List<com.pova.ui.data.CatalogItem>) = items.mapNotNull { it.posterUrl ?: it.backgroundUrl }.take(2)
     buildList {
-        add(HomeRowChoice("premiere_mosaic", "Because you watched…", "Picked for you", pictures(state.catalogRows.flatMap { it.items }.drop(2))))
         add(HomeRowChoice("cw_row", "Continue Watching", "Pick up again", pictures(state.continueWatching)))
+        add(HomeRowChoice("premiere_mosaic", "Because you watched…", "Picked for you", pictures(state.catalogRows.flatMap { it.items }.drop(2))))
+        add(HomeRowChoice("recent_row", "Recently viewed", "Pages you opened", pictures(state.library.opened)))
         add(HomeRowChoice("gilded_chart", "Daily Top 10", "Popular today", pictures(state.catalog.extras.daily)))
         if (state.catalog.extras.streaming.isNotEmpty()) add(HomeRowChoice("streaming_today", "Popular on streaming today", "By service", pictures(state.catalog.extras.streaming.first().titles)))
         state.catalog.extras.listRows.forEach { add(HomeRowChoice(it.key, it.title, "MDBList", pictures(it.items))) }

@@ -98,10 +98,12 @@ private fun Badge(text: String, colour: Color) = Box(
 @Composable
 private fun AddonBadge(addon: InstalledAddon) {
     val logo = addon.manifestLogo
-    var failed by remember(logo) { mutableStateOf(false) }
-    if (logo.isNullOrBlank() || failed) {
+    val picture = com.pova.ui.components.rememberPictureTry(logo)
+    if (logo.isNullOrBlank() || picture.failed) {
         Badge(addon.name.trim().take(1).uppercase().ifBlank { "?" }, badgeColours[Math.floorMod(addon.id.hashCode(), badgeColours.size)])
-    } else coil3.compose.AsyncImage(logo, null, Modifier.size(44.dp).clip(RoundedCornerShape(13.dp)), onError = { failed = true })
+    } else androidx.compose.runtime.key(picture.number) {
+        coil3.compose.AsyncImage(logo, null, Modifier.size(44.dp).clip(RoundedCornerShape(13.dp)), onError = { picture.onError(it.result.throwable) })
+    }
 }
 
 @Composable
@@ -213,10 +215,6 @@ internal fun LazyListScope.sourcesPage(state: PovaAppState) {
                         }
                     }, onOpen = open)
             },
-            { SwitchRow("AniList schedules", "Next anime broadcast in your time zone", state.settings.airing) {
-                state.settings.airing = it
-                state.saveIntegrationPrefs()
-            } },
             {
                 val settings = state.settings
                 val open = { state.settingsSubRoute = "omdb" }
@@ -267,10 +265,11 @@ private fun AddAddon(state: PovaAppState) {
 }
 
 @Composable
-private fun KeyInput(value: String, label: String, hidden: Boolean, end: String?, onEnd: () -> Unit = {}, enabled: Boolean = true, onChange: (String) -> Unit) = OutlinedTextField(
-    value, { onChange(it.trim()) }, Modifier.fillMaxWidth().clip(CircleShape).background(Color.Black.copy(alpha = 0.22f)).border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape),
+internal fun KeyInput(value: String, label: String, hidden: Boolean, end: String?, onEnd: () -> Unit = {}, enabled: Boolean = true, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, trimmed: Boolean = true, onChange: (String) -> Unit) = OutlinedTextField(
+    value, { onChange(if (trimmed) it.trim() else it) }, Modifier.fillMaxWidth().clip(CircleShape).background(Color.Black.copy(alpha = 0.22f)).border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape),
     enabled = enabled, singleLine = true, shape = CircleShape, placeholder = { Text(label, color = Color.White.copy(alpha = 0.45f), fontSize = PovaTextSize.strong) },
     visualTransformation = if (hidden) PasswordVisualTransformation() else VisualTransformation.None, colors = fieldColors(),
+    leadingIcon = if (icon == null) null else ({ com.pova.ui.components.Icon(icon, null, tint = LocalPovaColors.current.accent) }),
     trailingIcon = if (end == null) null else ({
         Box(Modifier.padding(end = 6.dp).pane(CircleShape).clickable(onClick = onEnd).padding(horizontal = PovaSpace.medium, vertical = PovaSpace.small)) {
             Text(end, color = Color.White, fontSize = PovaTextSize.small, fontWeight = FontWeight.SemiBold)
@@ -527,7 +526,7 @@ internal fun Extras(state: PovaAppState, route: String) = Column(verticalArrange
         }
         "fanart" -> {
             val settings = state.settings
-            SmallNote("Optional logos and backgrounds for Hero and Details. Use a Fanart.tv project API key. Keys are excluded from backups.")
+            SmallNote("Optional logos and backgrounds for Hero and Details. Use a Fanart.tv project API key.")
             ExtraCard(R.drawable.fanart, "Fanart.tv", "Logos and backgrounds", settings.fanKey,
                 "Project API key", settings.fanOn, { settings.fanOn = it; save() },
                 check = { key -> checkKey({ com.pova.ui.data.OptionalMedia.request("movies/550", key) }, "tmdb_id") },
@@ -543,7 +542,7 @@ internal fun Extras(state: PovaAppState, route: String) = Column(verticalArrange
                 check = { key -> checkKey({ com.pova.ui.data.Omdb.request(key, "tt0133093") }, "imdbID") },
                 onSave = { settings.omdbKey = it; settings.omdbEnabled = it.isNotBlank(); save() },
                 optionsTitle = "", options = emptyList(), state = state)
-            SmallNote("Saving a key checks it with one request. Your key is excluded from backups.")
+            SmallNote("Saving a key checks it with one request.")
         }
         "opensubtitles" -> {
             SmallNote("OpenSubtitles finds subtitles in the player. Add an API key and choose your languages. Signing in is optional and can increase your daily download limit.")

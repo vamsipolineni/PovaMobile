@@ -1,7 +1,10 @@
 package com.pova.ui.data
 
 /** Every anime website has its own numbers. This public list translates between them. Answers stay for a week. */
-class AnimeNumbers(private val base: String = "https://arm.haglund.dev/api/v2") {
+/** One entry at AniList, and the season it is part of. Zero is for extras and films. */
+internal data class AnimeRow(val id: Int, val season: Int)
+
+class AnimeNumbers(private val base: String = HOME) {
     /** The number at [want]. Zero when there is none, null when the list could not be asked. */
     suspend fun bySite(site: String, id: String, want: String): Int? {
         if (longName(site) == want) return id.toIntOrNull() ?: 0
@@ -18,6 +21,21 @@ class AnimeNumbers(private val base: String = "https://arm.haglund.dev/api/v2") 
         return runCatching { org.json.JSONArray(raw) }.getOrNull().objects()
             .filter { it.optInt(want) > 0 && (season == null || it.optInt("thetvdb-season", -1) == season) }
             .singleOrNull()?.optInt(want) ?: 0
+    }
+
+    /** Every season AniList has for a title, by whichever number the add-on uses for it. Null when nobody could be asked. */
+    internal suspend fun seasons(item: CatalogItem): List<AnimeRow>? {
+        val imdb = listOfNotNull(item.imdbKey, item.id).firstOrNull { it.matches(Regex("tt[0-9]+")) }
+        val number = item.id.substringAfter(':').takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+        val path = when {
+            imdb != null -> "imdb?id=$imdb"
+            item.id.startsWith("tmdb:") && number != null -> "themoviedb?id=$number"
+            item.id.startsWith("tvdb:") && number != null -> "thetvdb?id=$number"
+            else -> return null
+        }
+        val raw = Online.text("$base/$path&include=$ANILIST,thetvdb-season", keep = WEEK) ?: return null
+        return runCatching { org.json.JSONArray(raw) }.getOrNull().objects()
+            .mapNotNull { row -> row.optInt(ANILIST).takeIf { it > 0 }?.let { AnimeRow(it, row.optInt("thetvdb-season", -1)) } }.distinctBy { it.id }
     }
 
     /** Where a title begins: its film, or the first season. For a list of what to watch that is the one to add. */
@@ -39,6 +57,7 @@ class AnimeNumbers(private val base: String = "https://arm.haglund.dev/api/v2") 
 
     companion object {
         private const val WEEK = 7 * Online.DAY
+        internal const val HOME = "https://arm.haglund.dev/api/v2"
         const val MAL = "myanimelist"
         const val ANILIST = "anilist"
         /** As anime add-ons write a title or an episode: kitsu:11134 or kitsu:11134:5. */

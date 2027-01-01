@@ -9,11 +9,7 @@ import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.material3.Typography
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.pova.ui.R
@@ -60,17 +56,6 @@ data class PovaColors(
     val light: Boolean = false,
 )
 
-val PresetAccents = listOf(
-    Color(0xFF48B861), // PoVa Green
-    Color(0xFFC87E52), // Copper Logo
-    Color(0xFFFFFFFF), // White
-    Color(0xFFF59E0B), // Amber
-    Color(0xFF3B82F6), // Blue
-    Color(0xFFEF4444), // Red
-    Color(0xFFA855F7), // Purple
-    Color(0xFF14B8A6), // Teal
-)
-
 
 /** How long colours and the picture behind Home take to change with the film. */
 internal const val ARTWORK_FADE_MS = 520
@@ -86,76 +71,22 @@ val LocalPovaColors = compositionLocalOf {
     )
 }
 
-@OptIn(ExperimentalTextApi::class)
-val PovaDisplayFont = FontFamily(
-    Font(
-        resId = R.font.inter_var,
-        weight = FontWeight.Medium,
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(500),
-        ),
-    ),
-    Font(
-        resId = R.font.inter_var,
-        weight = FontWeight.SemiBold,
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(600),
-        ),
-    ),
-    Font(
-        resId = R.font.inter_var,
-        weight = FontWeight.Bold,
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(700),
-        ),
-    ),
-)
-
-@OptIn(ExperimentalTextApi::class)
-val PovaBodyFont = FontFamily(
-    Font(
-        resId = R.font.inter_var,
-        weight = FontWeight.Normal,
-        variationSettings = FontVariation.Settings(FontVariation.weight(400)),
-    ),
-    Font(
-        resId = R.font.inter_var,
-        weight = FontWeight.Medium,
-        variationSettings = FontVariation.Settings(FontVariation.weight(500)),
-    ),
-    Font(
-        resId = R.font.inter_var,
-        weight = FontWeight.SemiBold,
-        variationSettings = FontVariation.Settings(FontVariation.weight(600)),
-    ),
-    Font(
-        resId = R.font.inter_var,
-        weight = FontWeight.Bold,
-        variationSettings = FontVariation.Settings(FontVariation.weight(700)),
-    ),
-    Font(
-        resId = R.font.inter_var,
-        weight = FontWeight.ExtraBold,
-        variationSettings = FontVariation.Settings(FontVariation.weight(800)),
-    ),
-)
-
-private val PovaTypography = Typography(
-    displayLarge = TextStyle(fontFamily = PovaDisplayFont, fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold, fontSize = 37.sp, lineHeight = 44.sp, letterSpacing = (-0.8).sp),
-    displayMedium = TextStyle(fontFamily = PovaDisplayFont, fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold, fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-0.6).sp),
-    displaySmall = TextStyle(fontFamily = PovaDisplayFont, fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 32.sp, letterSpacing = (-0.4).sp),
-    headlineLarge = TextStyle(fontFamily = PovaDisplayFont, fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.5).sp),
-    headlineMedium = TextStyle(fontFamily = PovaDisplayFont, fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 28.sp, letterSpacing = (-0.35).sp),
-    headlineSmall = TextStyle(fontFamily = PovaDisplayFont, fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 24.sp, letterSpacing = (-0.25).sp),
-    titleLarge = TextStyle(fontFamily = PovaDisplayFont, fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 25.sp, letterSpacing = (-0.25).sp),
-    titleMedium = TextStyle(fontFamily = PovaBodyFont, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = (-0.1).sp),
-    titleSmall = TextStyle(fontFamily = PovaBodyFont, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, lineHeight = 18.sp, letterSpacing = 0.sp),
-    bodyLarge = TextStyle(fontFamily = PovaBodyFont, fontWeight = FontWeight.Normal, fontSize = 14.5.sp, lineHeight = 21.sp, letterSpacing = 0.sp),
-    bodyMedium = TextStyle(fontFamily = PovaBodyFont, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 18.5.sp, letterSpacing = 0.sp),
-    bodySmall = TextStyle(fontFamily = PovaBodyFont, fontWeight = FontWeight.Normal, fontSize = 11.5.sp, lineHeight = 16.sp, letterSpacing = 0.1.sp),
-    labelLarge = TextStyle(fontFamily = PovaBodyFont, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, lineHeight = 18.sp, letterSpacing = 0.sp),
-    labelMedium = TextStyle(fontFamily = PovaBodyFont, fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp, lineHeight = 15.sp, letterSpacing = 0.15.sp),
-    labelSmall = TextStyle(fontFamily = PovaBodyFont, fontWeight = FontWeight.Bold, fontSize = 10.sp, lineHeight = 13.sp, letterSpacing = 0.35.sp),
+private fun typographyOf(font: AppFont) = Typography(
+    displayLarge = TextStyle(fontFamily = font.display, fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold, fontSize = 37.sp, lineHeight = 44.sp, letterSpacing = (-0.8).sp),
+    displayMedium = TextStyle(fontFamily = font.display, fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold, fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-0.6).sp),
+    displaySmall = TextStyle(fontFamily = font.display, fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 32.sp, letterSpacing = (-0.4).sp),
+    headlineLarge = TextStyle(fontFamily = font.display, fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.5).sp),
+    headlineMedium = TextStyle(fontFamily = font.display, fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 28.sp, letterSpacing = (-0.35).sp),
+    headlineSmall = TextStyle(fontFamily = font.display, fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 24.sp, letterSpacing = (-0.25).sp),
+    titleLarge = TextStyle(fontFamily = font.display, fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 25.sp, letterSpacing = (-0.25).sp),
+    titleMedium = TextStyle(fontFamily = font.body, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = (-0.1).sp),
+    titleSmall = TextStyle(fontFamily = font.body, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, lineHeight = 18.sp, letterSpacing = 0.sp),
+    bodyLarge = TextStyle(fontFamily = font.body, fontWeight = FontWeight.Normal, fontSize = 14.5.sp, lineHeight = 21.sp, letterSpacing = 0.sp),
+    bodyMedium = TextStyle(fontFamily = font.body, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 18.5.sp, letterSpacing = 0.sp),
+    bodySmall = TextStyle(fontFamily = font.body, fontWeight = FontWeight.Normal, fontSize = 11.5.sp, lineHeight = 16.sp, letterSpacing = 0.1.sp),
+    labelLarge = TextStyle(fontFamily = font.body, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, lineHeight = 18.sp, letterSpacing = 0.sp),
+    labelMedium = TextStyle(fontFamily = font.body, fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp, lineHeight = 15.sp, letterSpacing = 0.15.sp),
+    labelSmall = TextStyle(fontFamily = font.body, fontWeight = FontWeight.Bold, fontSize = 10.sp, lineHeight = 13.sp, letterSpacing = 0.35.sp),
 )
 
 private fun Color.deepSurfaceTone(satScale: Float, minSat: Float, maxSat: Float, value: Float): Color {
@@ -197,6 +128,7 @@ fun PovaTheme(
     light: Boolean = false,
     /** What is only drawn fades to this already, while the rest still has the colour of [seed]. */
     ahead: Color = seed,
+    font: AppFont = AppFont.ORIGINAL,
     content: @Composable () -> Unit,
 ) {
     fun accentOf(from: Color) = when (look) {
@@ -209,9 +141,9 @@ fun PovaTheme(
         accentOf(ahead), if (light) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(ARTWORK_FADE_MS, easing = PovaMotion.ease), label = "Artwork palette",
     )
     val scheme = remember(wanted, look) { schemeFor(wanted, look) }
-    MaterialTheme(colorScheme = scheme, typography = PovaTypography) {
+    MaterialTheme(colorScheme = scheme, typography = remember(font) { typographyOf(font) }) {
         val colors = remember(wanted, look, glass, scheme, light) { povaColors(look, wanted, glass, scheme).copy(light = light) }
-        CompositionLocalProvider(LocalPovaColors provides colors, LocalLiveAccent provides live, content = content)
+        CompositionLocalProvider(LocalPovaColors provides colors, LocalLiveAccent provides live, LocalAppFont provides font, content = content)
     }
 }
 

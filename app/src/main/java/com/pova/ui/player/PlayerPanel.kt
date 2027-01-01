@@ -153,3 +153,18 @@ internal fun PanelTiming(shiftMs: Int, onShift: (Int?) -> Unit) {
         box({ onShift(100) }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(18.dp), tint = Color.White); Text("Later", color = Soft, fontSize = 12.sp) }
     }
 }
+
+/** For subtitles that drift away: right at two places means right everywhere. A point is a place in the film and how far they are moved there. */
+@Composable
+internal fun SyncPoints(first: Pair<Long, Int>?, second: Pair<Long, Int>?, onSet: (second: Boolean) -> Unit) {
+    PanelHead("Two-point sync")
+    PanelCard {
+        Text(
+            "When subtitles drift away: move them until they fit and set the first point. Do the same at least 2 minutes later. The further apart, the better.",
+            Modifier.padding(horizontal = 16.dp, vertical = 10.dp), color = Soft, fontSize = 12.sp, lineHeight = 17.sp,
+        )
+        fun words(point: Pair<Long, Int>?) = point?.let { formatTimeMs(it.first) + " · " + SubtitleTiming.label(it.second) } ?: "Set"
+        PanelLink("First point", value = words(first)) { onSet(false) }
+        PanelLink("Second point", value = words(second)) { onSet(true) }
+    }
+}

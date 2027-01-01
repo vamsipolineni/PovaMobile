@@ -41,10 +41,6 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
         runCatching { Color(android.graphics.Color.parseColor(storage.getString("accent_hex", "#48B861"))) }
             .getOrDefault(Color(0xFF48B861)),
     )
-    var launchStyle by mutableStateOf(
-        runCatching { LaunchStyle.valueOf(storage.getString("launch_style", LaunchStyle.CINEMA_RIBBON.name)) }
-            .getOrDefault(LaunchStyle.CINEMA_RIBBON),
-    )
     // Layout Customizer (persisted)
     var heroStyle by mutableStateOf(
         runCatching { HeroStyle.valueOf(storage.getString("hero_style", HeroStyle.DEFAULT.name)) }
@@ -93,6 +89,8 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
     var fanOn by mutableStateOf(storage.getBool("fanart_on", false))
     var airing by mutableStateOf(storage.getBool("anime_airing", false))
     val activeFanKey get() = if (fanOn) fanKey else ""
+    /** What decides which logos and pictures are found. Empty as pova comes. */
+    val artSetup get() = listOfNotNull(artLanguage.takeIf { it != "Automatic" }, "fanart".takeIf { activeFanKey.isNotBlank() }, "no tmdb".takeIf { !tmdbMasterEnabled || !tmdbArtworkEnabled }).joinToString("+")
     var omdbKey by mutableStateOf(storage.getString(com.pova.ui.data.Omdb.KEY, ""))
     var omdbEnabled by mutableStateOf(storage.getBool("omdb_on", false))
     var mdblistMasterEnabled by mutableStateOf(storage.getBool("mdb_master_on", true))
@@ -145,6 +143,10 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
     // Playback prefs (persisted)
     var hardwareDecoding by mutableStateOf(storage.getBool("hw_decode", true))
     var smartDownloads by mutableStateOf(storage.getBool("smart_downloads", false))
+    var downloadsAtOnce by mutableIntStateOf(storage.getString("downloads_at_once", "3").toIntOrNull()?.coerceIn(1, 3) ?: 3)
+    var downloadsWifiOnly by mutableStateOf(storage.getBool("downloads_wifi_only", false))
+    /** Episodes nobody has seen yet show neither their picture nor their story. */
+    var hideSpoilers by mutableStateOf(storage.getBool("hide_spoilers", false))
     var autoPlayNext by mutableStateOf(storage.getBool("auto_play_next", true))
     internal var streamRules by mutableStateOf(com.pova.ui.data.StreamRules.read(storage))
     var holdSpeed by mutableStateOf(storage.getBool("hold_speed", true))
@@ -206,7 +208,6 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
         storage.saveString("glass_strength", glassStrength.toString())
         val hex = String.format("#%06X", 0xFFFFFF and accentColor.toArgb())
         storage.saveString("accent_hex", hex)
-        storage.saveString("launch_style", launchStyle.name)
         storage.saveString("hero_style", heroStyle.name)
         storage.saveBool("show_hero", showHero)
         storage.saveBool("hero_cinematic_bg", heroCinematicBg)
@@ -229,6 +230,9 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
         storage.saveBool("hw_decode", hardwareDecoding)
         storage.saveBool("auto_play_next", autoPlayNext)
         storage.saveBool("smart_downloads", smartDownloads)
+        storage.saveString("downloads_at_once", "$downloadsAtOnce")
+        storage.saveBool("downloads_wifi_only", downloadsWifiOnly)
+        storage.saveBool("hide_spoilers", hideSpoilers)
         streamRules.save(storage)
         storage.saveBool("hold_speed", holdSpeed)
         storage.saveString("tap_seconds", tapSeconds.toString())
@@ -245,6 +249,11 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
     }
 
     var artLanguage by mutableStateOf(storage.getString("art_language", "Automatic"))
+    var appFont by mutableStateOf(com.pova.ui.theme.AppFont.of(storage.getString("app_font", "")))
+        private set
+    fun use(font: com.pova.ui.theme.AppFont) { appFont = font; storage.saveString("app_font", font.name) }
+    /** The title of the row a search in Settings leads to; its page takes it. */
+    var sought: String? = null
     var downloadAlerts by mutableStateOf(storage.getBool("download_alerts", true))
 
     fun resetSection(route: String) {
@@ -256,6 +265,7 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
                 effects = Effects.AUTOMATIC
                 glassStrength = 1f
                 accentColor = Color(0xFF48B861)
+                use(com.pova.ui.theme.AppFont.ORIGINAL)
                 artLanguage = "Automatic"
                 storage.saveString("art_language", artLanguage)
                 storage.saveString("language", "en")
@@ -347,6 +357,7 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
         fanOn = storage.getBool("fanart_on", false)
         airing = storage.getBool("anime_airing", false)
         artLanguage = storage.getString("art_language", "Automatic")
+        appFont = com.pova.ui.theme.AppFont.of(storage.getString("app_font", ""))
         downloadAlerts = storage.getBool("download_alerts", true)
         look = savedLook()
         glassOn = storage.getBool("liquid_glass", false)
@@ -354,7 +365,6 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
         effects = savedEffects()
         glassStrength = savedStrength()
         accentColor = runCatching { Color(android.graphics.Color.parseColor(storage.getString("accent_hex", "#48B861"))) }.getOrDefault(Color(0xFF48B861))
-        launchStyle = runCatching { LaunchStyle.valueOf(storage.getString("launch_style", LaunchStyle.CINEMA_RIBBON.name)) }.getOrDefault(LaunchStyle.CINEMA_RIBBON)
         heroStyle = runCatching { HeroStyle.valueOf(storage.getString("hero_style", HeroStyle.DEFAULT.name)) }.getOrDefault(HeroStyle.DEFAULT)
         showHero = storage.getBool("show_hero", true)
         heroCinematicBg = storage.getBool("hero_cinematic_bg", true)
@@ -413,6 +423,9 @@ class SettingsViewModel(val storage: PovaStorage, session: AppSession) : ViewMod
         episodeAlerts = storage.getBool("episode_alerts", true)
         autoPlayNext = storage.getBool("auto_play_next", true)
         smartDownloads = storage.getBool("smart_downloads", false)
+        downloadsAtOnce = storage.getString("downloads_at_once", "3").toIntOrNull()?.coerceIn(1, 3) ?: 3
+        downloadsWifiOnly = storage.getBool("downloads_wifi_only", false)
+        hideSpoilers = storage.getBool("hide_spoilers", false)
         streamRules = com.pova.ui.data.StreamRules.read(storage)
         holdSpeed = storage.getBool("hold_speed", true)
         tapSeconds = seekSeconds(storage.getString("tap_seconds", "10"))

@@ -1,5 +1,6 @@
 package com.pova.ui.screens
 
+import androidx.compose.material.icons.rounded.Refresh
 import com.pova.ui.data.TmdbSelection
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -25,6 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import com.pova.ui.components.panel
 import com.pova.ui.components.RealPosterImage
+import com.pova.ui.components.sparePoster
 import com.pova.ui.components.cardRim
 import com.pova.ui.components.ratingPill
 import com.pova.ui.components.posterSpot
@@ -52,13 +54,16 @@ internal fun HomeExtrasLoader(state: PovaAppState) {
     LaunchedEffect(token, state.isOffline, state.tmdbDailyChartEnabled, chart) {
         if (token.isBlank() || state.isOffline || !state.tmdbDailyChartEnabled) return@LaunchedEffect
         var told = false
+        var failures = 0
         while (true) {
             val answered = extras.refreshDaily(chart)
             if (!answered && !told && extras.daily.isEmpty()) {
                 state.toastMessage = "TMDB refresh failed. Check connection and token."
                 told = true
             }
-            delay(900_000L)
+            failures = if (answered) 0 else failures + 1
+            // Soon after a stumble, and then less and less often.
+            delay(ASK_AGAIN.getOrNull(failures - 1) ?: 900_000L)
             lifecycle.untilSeen()
         }
     }
@@ -68,12 +73,18 @@ internal fun HomeExtrasLoader(state: PovaAppState) {
         extras.clearStaleStreaming(watched)
         // After what is on the screen first.
         delay(1_200)
-        if (token.isNotBlank() && !state.isOffline && state.tmdbStreamingEnabled) extras.refreshStreaming(country, watched)
+        if (token.isNotBlank() && !state.isOffline && state.tmdbStreamingEnabled) untilAnswered { extras.refreshStreaming(country, watched) }
     }
     LaunchedEffect(state.mdblistApiKey, state.mdblistMasterEnabled, state.mdblistListsEnabled, state.isOffline) {
         delay(1_500)
-        if (!state.isOffline) extras.refreshLists()
+        if (!state.isOffline) untilAnswered { extras.refreshLists() }
     }
+}
+
+private val ASK_AGAIN = listOf(20_000L, 60_000L, 240_000L)
+private suspend fun untilAnswered(ask: suspend () -> Boolean) {
+    for (pause in ASK_AGAIN) { if (ask()) return; delay(pause) }
+    ask()
 }
 
 /** The country whose streaming services count. */
@@ -247,22 +258,16 @@ internal fun PlaceNumber(place: Int, modifier: Modifier, size: TextUnit = 84.sp)
 internal fun Mosaic(state:PovaAppState, history:List<CatalogItem>) {
     val rows=state.catalogRows.toList()
     val marked=state.watchedKeys.toSet()
-    val picks=state.catalog.extras.becauseYouWatched.of(rows,history,marked) {
-        val pool=mergeTitles(rows.flatMap { it.items }.filter { it.type in listOf("movie","series") && it.posterUrl!=null })
-        val seen=(history + pool.filter { "${it.type}:${it.id}" in marked }).distinctBy { it.type to it.id }
-        seen.asSequence().mapNotNull { seed ->
-            val genres=seed.genres.ifEmpty { pool.find { it.sameTitle(seed) }?.genres.orEmpty() }
-                .map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
-            if(genres.isEmpty()) return@mapNotNull null
-            val related=pool.mapNotNull { item ->
-                val hits=item.genres.count { it.trim().lowercase() in genres }
-                if(hits==0 || seen.any { it.sameTitle(item) }) null else item to (hits*3+if(item.type==seed.type) 1 else 0)
-            }.sortedByDescending { it.second }.take(10).map { it.first }
-            if(related.isNotEmpty()) seed to related else null
-        }.firstOrNull()
+    val hidden=state.library.hiddenPicks
+    val extras=state.catalog.extras
+    val picks=extras.becauseYouWatched.of(rows,history,marked,hidden,extras.pickTurn) {
+        com.pova.ui.data.becauseYouWatched(mergeTitles(rows.flatMap { it.items }.filter { it.type in listOf("movie","series") && it.posterUrl!=null }),history,marked,hidden,extras.pickTurn)
     } ?: return
-    Text("Because you watched "+picks.first.title,Modifier.padding(horizontal=PovaSpace.large),color=Color.White,
-        fontSize=18.sp,lineHeight=24.sp,letterSpacing=(-0.25).sp,fontFamily=com.pova.ui.theme.PovaDisplayFont,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
+    Row(Modifier.fillMaxWidth().padding(start=PovaSpace.large,end=PovaSpace.medium),Arrangement.spacedBy(PovaSpace.small),Alignment.CenterVertically) {
+        Text("Because you watched "+picks.first.title,Modifier.weight(1f),color=Color.White,
+            fontSize=18.sp,lineHeight=24.sp,letterSpacing=(-0.25).sp,fontFamily=com.pova.ui.theme.PovaDisplayFont,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
+        com.pova.ui.components.RoundButton(androidx.compose.material.icons.Icons.Rounded.Refresh,"Other recommendations",size=34.dp) { state.session.tap(); extras.pickTurn++ }
+    }
     val width = if (state.posterSize == com.pova.ui.model.PosterSize.COMPACT)
         (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 36.dp - PovaSpace.small * 2) / 3
     else rowPosterSize(state).width
@@ -276,15 +281,16 @@ internal fun Mosaic(state:PovaAppState, history:List<CatalogItem>) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MosaicTile(item: CatalogItem, state: PovaAppState, modifier: Modifier) {
     val spot = com.pova.ui.components.rememberPosterSpot()
     val picture = item.posterUrl ?: item.backgroundUrl
     val shape = RoundedCornerShape(com.pova.ui.theme.CardCorner.poster)
     val card = modifier.posterSpot(spot).clip(shape).border(1.dp, cardRim, shape)
-        .clickable { state.openDetails(item, spot, picture) }
+        .combinedClickable(onLongClick = { state.holdPick(item) }) { state.openDetails(item, spot, picture) }
     Box(if (state.showPosterMeta) card.ratingPill(item) else card) {
-        RealPosterImage(picture, item.title, Modifier.fillMaxSize(), nameMatters = true)
+        RealPosterImage(picture, item.title, Modifier.fillMaxSize(), nameMatters = true, spareUrl = item.sparePoster)
     }
 }
 

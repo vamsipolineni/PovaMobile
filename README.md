@@ -27,17 +27,20 @@ It is made for Android phones and tablets (`com.pova.ui`).
   - Catalog rows with their own distinct **long-press preview popup** and **See All** grid
   - Film rows where the **middle one stands out**, or posters **side by side**, or each poster **framed in its colour**, with the **rating on the poster** and **sharp, medium or soft corners**, a **Daily Top 10**, what is **popular on each streaming service** in your country, your **MDBList lists**, and **Edit Home rows** to show, hide and move them
 - **Multi-Profile Support:** Automatically shows **Who's watching?** on launch when 2+ profiles exist. Each has a letter, one of 24 drawn pictures, or an own photo that stays on the phone. Saved titles, lists, watched marks, Continue Watching and recent searches belong to one profile; add-ons and settings are for everybody.
-- **Live TV:** add your own **M3U playlist** by link or as a file (**Settings → Sources → TV playlists**) with a **TV guide** (XMLTV), groups, search, favourites, and changing channel in the player. The app comes without any channels. Playlist links can hold a password, so they stay out of backups.
+- **Live TV:** add your own **M3U playlist** by link or as a file (**Settings → Sources → TV playlists**) with a **TV guide** (XMLTV), groups, search, favourites, **Events now**, recently watched channels, and changing channel in the player with a swipe. The app comes without any channels. Playlist links can hold a password, so they stay out of backups.
 - **Playback & Persistence:** **Media3 ExoPlayer** with auto-landscape, resume progress saved to **Continue Watching**, **Coil** poster/backdrop caching, **Saved Library**, and live network/offline detection.
 - **Series Flow:** **Next episode** card with a countdown, automatic start of the next aired episode, and **Skip intro** (exact when the addon gives times, otherwise an 85-second jump).
 - **Choosing:** **Pick for me** suggests one title and says why; **Movie night** filters films by mood and time.
+- **Details pages with tabs:** **Episodes**, **More like this** and **Details & cast**. Hold an episode for its menu, mark seasons as watched, and **hide spoilers**.
 - **Library:** own lists, a calendar of coming episodes, and downloads that play inside pova. **Smart downloads** replace a watched episode with the next one over Wi-Fi.
 - **Kids Profiles:** show only titles marked as made for children; a PIN leads out.
 - **Actors:** tap someone in the cast to see what else they are in (complete with a TMDB token, otherwise from the add-ons' search).
 - **With a TMDB token:** similar titles, all films of a series in order, where to watch in your country (information from JustWatch), and missing episode pictures.
-- **Player:** subtitle timing in 0.1 s steps, and preview pictures above the time bar when the add-on sends them (see below).
+- **Player:** subtitle timing in 0.1 s steps, two-point sync for subtitles that drift away, picture size remembered for each series, and preview pictures above the time bar when the add-on sends them (see below).
 - **Accounts (optional):** profiles, saved titles, lists and progress are the same on all of somebody's phones. Needs a free Firebase project: see [docs/ACCOUNTS.md](docs/ACCOUNTS.md).
 - **Trakt and SIMKL:** scrobbling, watched films and the watchlist. **AniList:** finished and saved anime. Each profile connects its own accounts.
+- **Backups:** one file, with a **password** (AES-256-GCM) if you like; only then it can carry your API keys.
+- **App font:** Inter, Rounded (Google Sans Flex with Roboto Flex), Google Sans Flex or that of the phone.
 - **Languages:** English, हिन्दी and తెలుగు. The table is `app/src/main/assets/translations.tsv`; what it lacks stays English.
 - **Outside the App:** **Continue Watching** widget, icon shortcuts, and alerts when a saved show has a new episode.
 - **Your Year in pova:** hours, genres and favourites on a card to share.

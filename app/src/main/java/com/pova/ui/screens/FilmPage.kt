@@ -2,6 +2,9 @@
 
 package com.pova.ui.screens
 
+import com.pova.ui.components.pictureCard
+import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.foundation.layout.widthIn
 import com.pova.ui.data.isShow
 import com.pova.ui.components.BigCard
@@ -48,6 +51,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -129,6 +133,7 @@ import com.pova.ui.components.PovaSwitch
 import com.pova.ui.components.accentFill
 import com.pova.ui.components.pane
 import com.pova.ui.components.RealPosterImage
+import com.pova.ui.components.sparePoster
 import com.pova.ui.data.AppUpdater
 import com.pova.ui.data.CatalogItem
 import com.pova.ui.data.CatalogRow
@@ -180,6 +185,12 @@ private fun PagePicture(url: String?, soft: Boolean, name: String, modifier: Mod
         }
     }
 }
+
+/** The parts of the page below the description. */
+internal enum class PageTab(val label: String) { EPISODES("Episodes"), ALIKE("More like this"), DETAILS("Details & cast") }
+
+/** Where the tabs stand in the list: right below the picture and its words. */
+private const val TAB_PLACE = 1
 
 /** How long the page waits for a logo before the name stands in for it. */
 private const val ART_PATIENCE_MS = 1_500L
@@ -246,7 +257,7 @@ internal fun detailRows(
     fun count(number: Int) = if (number > 0) "$number" else ""
     if (!facts.originalTitle.equals(item.title, true)) row("Original title", facts.originalTitle, isName = true)
     row("Status", statusWord(said(item.status).ifEmpty { facts.status }))
-    if (facts.released.isNotBlank()) row("Release date", dayOf(facts.released)) else row("Release Info", item.year)
+    if (facts.released.isNotBlank()) row("Release date", dayOf(facts.released)) else row("Release Info", com.pova.ui.components.yearLabel(item.year))
     row("Seasons", count(maxOf(seasons, facts.seasons)))
     row("Episodes", count(maxOf(episodes, facts.episodes)))
     row("Runtime", length)
@@ -270,7 +281,9 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
     val c = LocalPovaColors.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    LaunchedEffect(baseItem) {
+    // How often a connection came back: what could not be had before is asked for again.
+    val round = com.pova.ui.components.Connection.round
+    LaunchedEffect(baseItem, round) {
         state.loadDetails(baseItem, context.applicationContext)
     }
     val meta = state.detailsMeta
@@ -279,7 +292,7 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
         .filterNotNull().firstOrNull { it.matches(Regex("tt[0-9]+")) }
     val omdbKey = state.settings.omdbKey.takeIf { state.settings.omdbEnabled && !original.isLive }.orEmpty()
     var fallback by remember(baseItem, omdbId, omdbKey) { mutableStateOf<com.pova.ui.data.OmdbFacts?>(null) }
-    LaunchedEffect(baseItem, omdbId, omdbKey) {
+    LaunchedEffect(baseItem, omdbId, omdbKey, round) {
         if (omdbKey.isNotBlank() && omdbId != null && state.selectedDetails == baseItem) {
             fallback = com.pova.ui.data.Omdb.lookup(context.cacheDir, omdbKey, omdbId, !state.isOffline)
         }
@@ -301,7 +314,9 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
     var loadingFacts by remember(baseItem, country, kids) {
         mutableStateOf(!kids && !baseItem.isLive && state.details.canLoadFacts)
     }
-    LaunchedEffect(baseItem, country, kids) {
+    val firstRound = remember(baseItem, country, kids) { round }
+    LaunchedEffect(baseItem, country, kids, round) {
+        if (round != firstRound && state.details.extras.isKnown) return@LaunchedEffect
         if (!kids) try {
             state.details.loadExtras(baseItem, country) { loadingFacts = false }
         } finally {
@@ -323,11 +338,11 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
         // A title that an add-on has too is opened as the add-on's own.
         val alike = extras.similar.ifEmpty { sameGenres }
         (if (extras.similar.isEmpty()) relatedTitles(item, baseItem, all) else emptyList()) + alike.map { other -> all.firstOrNull { with(com.pova.ui.data.TitleMatch) { it same other } } ?: other }
-    }.let { found -> remember(found) { found.distinctBy { it.type to it.id }.distinctBy { if (it.hasName) titleKey(it.title) else it.id }.take(15) } }
+    }.let { found -> remember(found) { found.distinctBy { it.type to it.id }.distinctBy { if (it.hasName) titleKey(it.title) else it.id }.take(21) } }.filter { "${it.type}:${it.id}" !in state.library.hiddenPicks }
     // When nobody can say what is alike: what stands next to it in its own row.
     val neighbours = remember(baseItem, catalogSnapshot) {
         catalogSnapshot.firstOrNull { row -> row.items.any { it.id == baseItem.id && it.type == baseItem.type && it.addonBaseUrl == baseItem.addonBaseUrl } }
-            ?.items.orEmpty().filter { it.id != baseItem.id && !it.isLive && !it.posterUrl.isNullOrBlank() }.take(15)
+            ?.items.orEmpty().filter { it.id != baseItem.id && !it.isLive && !it.posterUrl.isNullOrBlank() }.take(21)
     }
     val art = state.details.art
     var awaitingPicture by remember(baseItem.id,baseItem.type) { mutableStateOf(true) }
@@ -356,11 +371,11 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
     val seasons = remember(episodes) { episodes.map { it.season }.distinct().sortedBy { if (it == 0) Int.MAX_VALUE else it } }
     val current = episodes.firstOrNull { it.id == left.lastEpisodeId }
     var selectedSeason by remember(seasons) { mutableStateOf(current?.season ?: seasons.firstOrNull() ?: 1) }
-    LaunchedEffect(baseItem, episodes, selectedSeason) {
+    LaunchedEffect(baseItem, episodes, selectedSeason, round) {
         val here = episodes.filter { it.season == selectedSeason }
         if (here.any { it.thumbnail.isNullOrBlank() || it.overview.isBlank() }) state.details.loadStills(item, selectedSeason)
     }
-    LaunchedEffect(baseItem, episodes, selectedSeason, state.tmdbRatingMapEnabled) { if (episodes.isNotEmpty() && !item.isLive) state.details.loadScores(item, selectedSeason) }
+    LaunchedEffect(baseItem, episodes, selectedSeason, state.tmdbRatingMapEnabled, round) { if (episodes.isNotEmpty() && !item.isLive) state.details.loadScores(item, selectedSeason) }
     val seasonScores = remember(episodes, selectedSeason, state.details.episodeScores[selectedSeason]) { episodeScores(episodes.filter { it.season == selectedSeason }, state.details.episodeScores[selectedSeason]) }
     // Once there was something to see it stays, also for a season without scores.
     var hasMap by remember(baseItem, state.tmdbRatingMapEnabled) { mutableStateOf(false) }
@@ -377,7 +392,45 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
         }
     }
 
+    // Asked once for the badge, the countdown and the calendar. Later again when the page learns the number or the genres.
+    var broadcast by remember(baseItem.id) { mutableStateOf<com.pova.ui.data.Broadcast?>(null) }
+    LaunchedEffect(baseItem.id, item.id, item.imdbKey, com.pova.ui.data.OptionalMedia.canAir(item), state.settings.airing, state.isOffline) {
+        broadcast = if (!state.settings.airing || state.isOffline || item.isLive || !com.pova.ui.data.OptionalMedia.canAir(item)) null
+        else try { com.pova.ui.data.OptionalMedia.airing(item) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+    }
+    val badge = if (!item.isShow || item.isLive) null else {
+        val marks = state.library.watchedEpisodes
+        val whole = state.isWatched(item)
+        remember(episodes, broadcast, extras.facts, item.status, marks, whole) {
+            com.pova.ui.data.showBadge(episodes, broadcast, extras.facts.next, item.status.ifBlank { extras.facts.status }, { state.isEpisodeWatched(item, it) })
+        }
+    }
+
+    // What the page is about comes first; everything else has a tab of its own.
+    val tabs = remember(item.isShow || episodes.isNotEmpty(), item.isLive) {
+        if (item.isLive) emptyList() else if (item.isShow || episodes.isNotEmpty()) listOf(PageTab.EPISODES, PageTab.ALIKE, PageTab.DETAILS) else listOf(PageTab.DETAILS, PageTab.ALIKE)
+    }
+    var pickedTab by androidx.compose.runtime.saveable.rememberSaveable(baseItem.type, baseItem.id) { mutableStateOf<PageTab?>(null) }
+    val tab = pickedTab?.takeIf { it in tabs } ?: tabs.firstOrNull()
+    val places = remember(baseItem.type, baseItem.id) { HashMap<PageTab, Pair<Int, Int>>() }
+    // Three on every phone, more where there is more room.
+    val perRow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.let { if (it < 600) 3 else (it / 150).coerceIn(4, 8) }
+    var choosesDownloads by remember(baseItem.id) { mutableStateOf(false) }
+
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val turn = rememberTabTurn(baseItem.id, tabs.indexOf(tab))
+    val seasonTurn = rememberTabTurn(baseItem.id, seasons.indexOf(selectedSeason))
+    fun openTab(next: PageTab) {
+        // Asked for now: what the button remembers from when it was drawn can be old.
+        val open = pickedTab?.takeIf { it in tabs } ?: tabs.firstOrNull()
+        if (next == open) return
+        val here = listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        open?.let { places[it] = here }
+        // Each one is found again where it was left. A new one begins at its top, unless the picture above is still in sight.
+        val there = places[next] ?: if (here.first >= TAB_PLACE) TAB_PLACE to 0 else here
+        pickedTab = next
+        listState.requestScrollToItem(there.first, there.second)
+    }
     val scrollOffsetPx by remember {
         androidx.compose.runtime.derivedStateOf {
             if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset else 1200
@@ -412,10 +465,10 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
                     Box(Modifier.fillMaxWidth().height(artHeight).clipToBounds()) {
                         val upright = !isWide
                         val pictures = remember(item, art, upright) { item.pagePictures(art, upright) }
-                        var picture by remember(item.id, pictures) { mutableStateOf(GonePictures.next(pictures)) }
+                        var picture by remember(item.id, pictures, com.pova.ui.components.Connection.round) { mutableStateOf(GonePictures.next(pictures)) }
                         val wide = pictures.getOrNull(picture).takeUnless { waitForPicture }
                         // A poster has the name printed on it. As the first and the last choice it is only colour and light behind the logo.
-                        val poster = item.posterUrl?.takeIf { !waitForPicture && wide == null && it.isNotBlank() }
+                        val poster = (item.posterUrl ?: baseItem.posterUrl ?: item.sparePoster)?.takeIf { !waitForPicture && wide == null && it.isNotBlank() }
                         PagePicture(
                             wide ?: poster,
                             // Once TMDB has had its say: below the clear upper part, a printed name must not show through the real one.
@@ -444,9 +497,12 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
                         Arrangement.spacedBy(PovaSpace.medium), Alignment.CenterHorizontally,
                     ) {
                         Box(Modifier.fillMaxWidth().growUp(86.dp), Alignment.BottomCenter) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PovaSpace.small)) {
+                            badge?.let { BadgePill(it) }
                             TitleLogo(
                                 if (item.hasName) item.title else if (state.isLoadingDetails || state.details.isAskingAgain) "" else com.pova.ui.data.Lang.t("No name from this add-on"), logos, waiting = waiting, standIn = !patient || state.isOffline, height = 86.dp, width = 0.86f, size = pageNameSize(item.title), lines = 4, centred = true, alignment = Alignment.BottomCenter,
                             )
+                            }
                         }
                         val mdbImdbId = (item.imdbKey?.takeIf { it.isNotBlank() } ?: item.id).takeIf { it.matches(Regex("tt[0-9]+")) }
                     var primaryRatings by remember(mdbImdbId, state.mdblistApiKey) { mutableStateOf<com.pova.ui.data.MdbListRatings?>(null) }
@@ -461,7 +517,7 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
                         topTenPlace(state, item)?.let { TopTenPlace(it) }
                         val seasonCount = seasons.count { it > 0 }
                         fun headerFacts(genres: List<String>) = listOf(
-                            if (seasonCount > 1) "$seasonCount seasons" else item.year.ifBlank { baseItem.year }.take(if (item.isSeries) 9 else 4),
+                            if (seasonCount > 1) "$seasonCount seasons" else com.pova.ui.components.yearLabel(item.year.ifBlank { baseItem.year }),
                             genres.joinToString(" · "),
                             length.takeIf { episodes.isEmpty() }.orEmpty(),
                         ).filter { it.isNotBlank() && !it.equals("null", true) && it != "N/A" }.joinToString(" · ")
@@ -516,7 +572,7 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
                                     PageAction(Icons.Rounded.Share, "Share") {
                         val shareText = buildString {
                             append("Check out ${item.title}")
-                            if (item.year.isNotBlank()) append(" (${item.year})")
+                            if (item.year.isNotBlank()) append(" (${com.pova.ui.components.yearLabel(item.year)})")
                             if (item.id.startsWith("tt")) append("\nhttps://www.imdb.com/title/${item.id}/")
                         }
                         runCatching {
@@ -546,186 +602,214 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
                 }
             }
 
-            if (isLoading && episodes.isEmpty() && item.isShow && !item.isLive) item { EpisodesSkeleton(margin) }
-
-            if (state.settings.airing && !state.isOffline && item.isShow && !item.isLive) item(key = "broadcast") {
-                BroadcastTime(item, selectedSeason, Modifier.padding(horizontal = margin))
-            }
-            if (episodes.isNotEmpty() && hasMap) item(key = "rating map ${baseItem.id}") {
-                RatingMap(seasons, selectedSeason, episodes.filter { it.season == selectedSeason }, seasonScores, Modifier.padding(start = margin, end = margin, top = PovaSpace.large)) { selectedSeason = it }
+            if (tabs.isNotEmpty()) item(key = "tabs") {
+                SegmentTrack(tabs, tab, { it?.label.orEmpty() }, Modifier.padding(start = margin, end = margin, top = PovaSpace.large), textSize = PovaTextSize.small, byWords = true) { next -> if (next != null) openTab(next) }
             }
 
-            if (episodes.isNotEmpty()) {
-                item {
-                    val row = androidx.compose.foundation.lazy.rememberLazyListState()
-                    // Also when it was chosen in the rating map. One before it stays in sight.
-                    LaunchedEffect(selectedSeason, seasons) { row.animateScrollToItem((seasons.indexOf(selectedSeason) - 1).coerceAtLeast(0)) }
-                    LazyRow(
-                        Modifier.padding(top = PovaSpace.large, bottom = PovaSpace.medium), row,
-                        contentPadding = PaddingValues(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(PovaSpace.small),
-                    ) { items(seasons) { s -> OptPill(seasonName(s), selectedSeason == s) { selectedSeason = s } } }
+            with(turn.of(this)) {
+            if (tab == PageTab.EPISODES) {
+                if (isLoading && episodes.isEmpty() && item.isShow && !item.isLive) item { EpisodesSkeleton(margin) }
+
+                broadcast?.let { next ->
+                item(key = "broadcast") {
+                    Countdown(next, Modifier.padding(start = margin, end = margin, top = PovaSpace.large))
+                } }
+                if (episodes.isNotEmpty() && hasMap) item(key = "rating map ${baseItem.id}") {
+                    RatingMap(seasons, selectedSeason, episodes.filter { it.season == selectedSeason }, seasonScores, Modifier.padding(start = margin, end = margin, top = PovaSpace.large)) { selectedSeason = it }
                 }
-                val shown = episodes.filter { it.season == selectedSeason }
-                val stills = state.details.stills
-                item(key = "stories ${baseItem.id} $selectedSeason") {
-                    val row = androidx.compose.foundation.lazy.rememberLazyListState(
-                        shown.indexOfFirst { it.id == current?.id }.coerceAtLeast(0)
-                    )
-                    val width = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * .74f).dp.coerceAtMost(360.dp)
-                    LazyRow(Modifier.padding(top = 12.dp), state = row, contentPadding = PaddingValues(horizontal = margin),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        itemsIndexed(shown, key = { _, ep -> episodeKey(ep) }) { _, ep ->
-                            val still = stills[ep.season to ep.episode]
-                            EpisodeRow(
-                                if (ep.overview.isBlank() && still != null) ep.copy(overview = still.story) else ep,
-                                ep.thumbnail?.ifBlank { null } ?: still?.picture ?: item.backgroundUrl ?: item.posterUrl,
-                                left.takeIf { ep.id == current?.id && it.positionMs > 0L },
-                                Modifier.width(width).clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
-                                    .background(Color.White.copy(alpha = .08f)),
-                            ) { scope.launch { state.openStreamPicker(item, ep.id, "S${ep.season} · E${ep.episode} · ${ep.title}") } }
+
+                if (episodes.isNotEmpty()) {
+                    item(key = "seasons") {
+                        val row = androidx.compose.foundation.lazy.rememberLazyListState()
+                        // Also when it was chosen in the rating map. One before it stays in sight.
+                        LaunchedEffect(selectedSeason, seasons) { row.animateScrollToItem((seasons.indexOf(selectedSeason) - 1).coerceAtLeast(0)) }
+                        LazyRow(
+                            Modifier.padding(top = PovaSpace.large, bottom = PovaSpace.medium), row,
+                            contentPadding = PaddingValues(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(PovaSpace.small),
+                        ) { items(seasons) { s -> OptPill(seasonName(s), selectedSeason == s) { selectedSeason = s } } }
+                    }
+                    val shown = episodes.filter { it.season == selectedSeason }
+                    val stills = state.details.stills
+                    val hasStories = shown.any { it.overview.isNotBlank() || !stills[it.season to it.episode]?.story.isNullOrBlank() }
+                    item(key = "season tools") {
+                        SeasonTools(state, item, shown, episodes, Modifier.padding(horizontal = margin)) { choosesDownloads = true }
+                    }
+                    item(key = "stories ${baseItem.id} $selectedSeason") {
+                        val row = androidx.compose.foundation.lazy.rememberLazyListState(
+                            shown.indexOfFirst { it.id == current?.id }.coerceAtLeast(0)
+                        )
+                        val width = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * .74f).dp.coerceAtMost(360.dp)
+                        // Another season comes softly; it is a new row, so it begins at its own place.
+                        LazyRow(seasonTurn.moving.padding(top = 12.dp), state = row, contentPadding = PaddingValues(horizontal = margin),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            flingBehavior = androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(row, androidx.compose.foundation.gestures.snapping.SnapPosition.Start)) {
+                            itemsIndexed(shown, key = { _, ep -> episodeKey(ep) }) { _, ep ->
+                                val still = stills[ep.season to ep.episode]
+                                EpisodeRow(
+                                    if (ep.overview.isBlank() && still != null) ep.copy(overview = still.story) else ep,
+                                    ep.thumbnail?.ifBlank { null } ?: still?.picture ?: item.backgroundUrl ?: item.posterUrl,
+                                    left.takeIf { ep.id == current?.id && it.positionMs > 0L },
+                                    state.isEpisodeWatched(item, ep), state.isSpoiler(item, ep), hasStories,
+                                    Modifier.width(width).clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+                                        .background(Color.White.copy(alpha = .08f)),
+                                    onMore = {
+                                        state.episodePopup = com.pova.ui.model.EpisodePopup(item, if (ep.overview.isBlank() && still != null) ep.copy(overview = still.story) else ep, episodes,
+                                            ep.thumbnail?.ifBlank { null } ?: still?.picture ?: item.backgroundUrl ?: item.posterUrl)
+                                    },
+                                ) { scope.launch { state.openStreamPicker(item, ep.id, "S${ep.season} · E${ep.episode} · ${ep.title}") } }
+                            }
                         }
                     }
                 }
-            }
 
-            extras.series?.let { series ->
-                item { TitleRow(state, series.name, series.films, margin, here = item.id, years = true) }
-            }
-            if (extras.offers != null || extras.isNowhere) item { WhereToWatch(extras.offers, country, margin) }
+                else if (!isLoading) item(key = "no episodes") { TabNote("No episodes from this source", margin) }
 
-            val castList = meta?.castMembers.orEmpty().ifEmpty { meta?.cast.orEmpty().map { com.pova.ui.data.CastMember(name = it) } }.ifEmpty { extras.facts.cast }
-            if (castList.isNotEmpty()) {
-                item {
+            }
+            if (tab == PageTab.ALIKE) {
+                extras.series?.let { series -> titleGrid(state, "collection", series.name, series.films, margin, perRow, here = item.id, years = true) }
+                if (relatedItems.isNotEmpty()) titleGrid(state, "alike", com.pova.ui.data.Lang.t("More like this"), relatedItems, margin, perRow, picks = true)
+                else if (!state.isLoadingDetails && !state.details.isAskingAgain && !baseItem.isLive && neighbours.isNotEmpty()) titleGrid(state, "neighbours", com.pova.ui.data.Lang.t("More from this row"), neighbours, margin, perRow)
+                else if (extras.series == null) item(key = "no alike") {
+                    if (loadingSummary || loadingFacts) Column(Modifier.padding(top = PovaSpace.large)) { PostersSkeleton(margin, perRow) } else TabNote("Nothing similar found yet", margin)
+                }
+            }
+            if (tab == PageTab.DETAILS || tab == null) {
+                val castList = meta?.castMembers.orEmpty().ifEmpty { meta?.cast.orEmpty().map { com.pova.ui.data.CastMember(name = it) } }.ifEmpty { extras.facts.cast }
+                if (castList.isNotEmpty()) {
+                    item(key = "cast") {
+                        Spacer(Modifier.height(PovaSpace.large))
+                        SerifTitle("Cast", Modifier.padding(horizontal = margin))
+                        Spacer(Modifier.height(PovaSpace.snug))
+                        LazyRow(contentPadding = PaddingValues(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
+                            itemsIndexed(castList) { index, member -> CastFace(member, faces[index % faces.size]) { state.openActor(member) } }
+                        }
+                    }
+                }
+
+                else if ((isLoading || loadingFacts) && !item.isLive) item {
                     Spacer(Modifier.height(PovaSpace.large))
                     SerifTitle("Cast", Modifier.padding(horizontal = margin))
                     Spacer(Modifier.height(PovaSpace.snug))
-                    LazyRow(contentPadding = PaddingValues(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
-                        itemsIndexed(castList) { index, member -> CastFace(member, faces[index % faces.size]) { state.openActor(member) } }
-                    }
+                    CastSkeleton(margin)
                 }
-            }
 
-            else if ((isLoading || loadingFacts) && !item.isLive) item {
-                Spacer(Modifier.height(PovaSpace.large))
-                SerifTitle("Cast", Modifier.padding(horizontal = margin))
-                Spacer(Modifier.height(PovaSpace.snug))
-                CastSkeleton(margin)
-            }
+                if (extras.offers != null || extras.isNowhere) item(key = "services") { WhereToWatch(extras.offers, country, margin) }
 
-            // Trailers Horizontal Carousel
-            val trailers = if (state.isKids) emptyList() else meta?.trailers.orEmpty()
-            if (trailers.isNotEmpty()) {
-                item {
-                    Spacer(Modifier.height(PovaSpace.large))
-                    SerifTitle("Trailers", Modifier.padding(horizontal = margin))
-                    Spacer(Modifier.height(PovaSpace.snug))
-                    LazyRow(contentPadding = PaddingValues(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
-                        items(trailers, key = { it.ytId }) { tr ->
-                            Column(
-                                modifier = Modifier
-                                    .width(210.dp)
-                                    .clickable {
-                                        runCatching {
-                                            val intent = android.content.Intent(
-                                                android.content.Intent.ACTION_VIEW,
-                                                android.net.Uri.parse(tr.watchUrl),
-                                            )
-                                            context.startActivity(intent)
+                // Trailers Horizontal Carousel
+                val trailers = if (state.isKids) emptyList() else meta?.trailers.orEmpty()
+                if (trailers.isNotEmpty()) {
+                    item(key = "trailers") {
+                        Spacer(Modifier.height(PovaSpace.large))
+                        SerifTitle("Trailers", Modifier.padding(horizontal = margin))
+                        Spacer(Modifier.height(PovaSpace.snug))
+                        LazyRow(contentPadding = PaddingValues(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
+                            items(trailers, key = { it.ytId }) { tr ->
+                                Column(
+                                    modifier = Modifier
+                                        .width(210.dp)
+                                        .clickable {
+                                            runCatching {
+                                                val intent = android.content.Intent(
+                                                    android.content.Intent.ACTION_VIEW,
+                                                    android.net.Uri.parse(tr.watchUrl),
+                                                )
+                                                context.startActivity(intent)
+                                            }
+                                        },
+                                    verticalArrangement = Arrangement.spacedBy(PovaSpace.tight),
+                                ) {
+                                    Box(Modifier.fillMaxWidth().height(118.dp).clip(PovaShape.control).background(Color.White.copy(0.06f))) {
+                                        RealPosterImage(tr.thumbnailUrl, tr.title, Modifier.fillMaxSize())
+                                        Box(
+                                            modifier = Modifier.align(Alignment.Center).size(42.dp).clip(CircleShape).background(Color.Black.copy(0.68f)),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(Icons.Rounded.PlayArrow, contentDescription = "Play Trailer", tint = Color.White, modifier = Modifier.size(24.dp))
                                         }
-                                    },
-                                verticalArrangement = Arrangement.spacedBy(PovaSpace.tight),
-                            ) {
-                                Box(Modifier.fillMaxWidth().height(118.dp).clip(PovaShape.control).background(Color.White.copy(0.06f))) {
-                                    RealPosterImage(tr.thumbnailUrl, tr.title, Modifier.fillMaxSize())
-                                    Box(
-                                        modifier = Modifier.align(Alignment.Center).size(42.dp).clip(CircleShape).background(Color.Black.copy(0.68f)),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(Icons.Rounded.PlayArrow, contentDescription = "Play Trailer", tint = Color.White, modifier = Modifier.size(24.dp))
                                     }
+                                    NameText(tr.title, color = Color.White.copy(0.88f), fontSize = PovaTextSize.small, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                NameText(tr.title, color = Color.White.copy(0.88f), fontSize = PovaTextSize.small, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
                 }
-            }
 
-            // Movie / Series Details Table with clean hairline dividers
-            val detailRows = detailRows(item, meta, extras.facts, length, seasons.count { it > 0 }, episodes.count { it.season > 0 })
-            // What is known stands there at once; the rest of the table shows that it is on its way.
-            val rowsToCome = if ((loadingSummary || loadingFacts) && !item.isLive) (6 - detailRows.size).coerceAtLeast(0) else 0
-            if (detailRows.isNotEmpty() || rowsToCome > 0) {
-                item {
-                    Spacer(Modifier.height(PovaSpace.page))
-                    SerifTitle(if (item.isShow || episodes.isNotEmpty()) "Series details" else "Film details", Modifier.padding(horizontal = margin))
-                    Spacer(Modifier.height(PovaSpace.small))
-                    Column(
-                        modifier = Modifier
-                            .padding(horizontal = margin)
-                            .fillMaxWidth()
-                            .pictureCard(androidx.compose.foundation.shape.RoundedCornerShape(24.dp), fades = true)
-                            .padding(horizontal = PovaSpace.roomy, vertical = PovaSpace.hair),
-                    ) {
-                        detailRows.forEachIndexed { idx, row ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = PovaSpace.medium),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.Top,
-                            ) {
-                                Text(row.label, color = Color.White.copy(0.55f), fontSize = PovaTextSize.body, modifier = Modifier.padding(end = 16.dp))
-                                NameText(
-                                    if (row.isName) row.value else com.pova.ui.data.Lang.t(row.value), color = Color.White, fontSize = PovaTextSize.body, fontWeight = FontWeight.SemiBold,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f),
-                                )
+                // Movie / Series Details Table with clean hairline dividers
+                val detailRows = detailRows(item, meta, extras.facts, length, seasons.count { it > 0 }, episodes.count { it.season > 0 })
+                // What is known stands there at once; the rest of the table shows that it is on its way.
+                val rowsToCome = if ((loadingSummary || loadingFacts) && !item.isLive) (6 - detailRows.size).coerceAtLeast(0) else 0
+                if (detailRows.isNotEmpty() || rowsToCome > 0) {
+                    item {
+                        Spacer(Modifier.height(PovaSpace.page))
+                        SerifTitle(if (item.isShow || episodes.isNotEmpty()) "Series details" else "Film details", Modifier.padding(horizontal = margin))
+                        Spacer(Modifier.height(PovaSpace.small))
+                        Column(
+                            modifier = Modifier
+                                .padding(horizontal = margin)
+                                .fillMaxWidth()
+                                .pictureCard(androidx.compose.foundation.shape.RoundedCornerShape(24.dp), fades = true)
+                                .padding(horizontal = PovaSpace.roomy, vertical = PovaSpace.hair),
+                        ) {
+                            detailRows.forEachIndexed { idx, row ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = PovaSpace.medium),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.Top,
+                                ) {
+                                    Text(row.label, color = Color.White.copy(0.55f), fontSize = PovaTextSize.body, modifier = Modifier.padding(end = 16.dp))
+                                    NameText(
+                                        if (row.isName) row.value else com.pova.ui.data.Lang.t(row.value), color = Color.White, fontSize = PovaTextSize.body, fontWeight = FontWeight.SemiBold,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                if (idx < detailRows.lastIndex) {
+                                    Box(Modifier.fillMaxWidth().height(0.7.dp).background(Color.White.copy(alpha = 0.09f)))
+                                }
                             }
-                            if (idx < detailRows.lastIndex) {
-                                Box(Modifier.fillMaxWidth().height(0.7.dp).background(Color.White.copy(alpha = 0.09f)))
-                            }
+                            if (rowsToCome > 0) DetailRowsSkeleton(rowsToCome)
                         }
-                        if (rowsToCome > 0) DetailRowsSkeleton(rowsToCome)
                     }
                 }
-            }
 
-            // Fallback metadata summary card when addon returns sparse info (no empty black void)
-            if (item.description.isBlank() && episodes.isEmpty() && !state.isLoadingDetails && !state.details.isAskingAgain) {
-                item {
-                    Spacer(Modifier.height(PovaSpace.roomy))
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = margin)
-                            .pictureCard(androidx.compose.foundation.shape.RoundedCornerShape(24.dp), fades = true)
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(PovaSpace.small),
-                    ) {
-                        Text("Details", color = Color.White, fontSize = PovaTextSize.strong, fontWeight = FontWeight.Bold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(PovaSpace.small)) {
-                            Text("Type", color = Color.White.copy(0.45f), fontSize = PovaTextSize.small, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(64.dp))
-                            Text(if (item.isSeries) "Series" else if (item.isLive) "Live TV" else item.type.replaceFirstChar { it.uppercase() }, color = Color.White.copy(0.88f), fontSize = PovaTextSize.small)
-                        }
-                        if (item.addonName.isNotBlank()) {
+                // Fallback metadata summary card when addon returns sparse info (no empty black void)
+                if (item.description.isBlank() && episodes.isEmpty() && !state.isLoadingDetails && !state.details.isAskingAgain) {
+                    item {
+                        Spacer(Modifier.height(PovaSpace.roomy))
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = margin)
+                                .pictureCard(androidx.compose.foundation.shape.RoundedCornerShape(24.dp), fades = true)
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(PovaSpace.small),
+                        ) {
+                            Text("Details", color = Color.White, fontSize = PovaTextSize.strong, fontWeight = FontWeight.Bold)
                             Row(horizontalArrangement = Arrangement.spacedBy(PovaSpace.small)) {
-                                Text("Source", color = Color.White.copy(0.45f), fontSize = PovaTextSize.small, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(64.dp))
-                                NameText(item.addonName, color = Color.White.copy(0.88f), fontSize = PovaTextSize.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("Type", color = Color.White.copy(0.45f), fontSize = PovaTextSize.small, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(64.dp))
+                                Text(if (item.isSeries) "Series" else if (item.isLive) "Live TV" else item.type.replaceFirstChar { it.uppercase() }, color = Color.White.copy(0.88f), fontSize = PovaTextSize.small)
                             }
+                            if (item.addonName.isNotBlank()) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(PovaSpace.small)) {
+                                    Text("Source", color = Color.White.copy(0.45f), fontSize = PovaTextSize.small, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(64.dp))
+                                    NameText(item.addonName, color = Color.White.copy(0.88f), fontSize = PovaTextSize.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            Text(
+                                "Additional synopsis, cast, and ratings were not provided by this source. Tap Play to load available streams.",
+                                color = Color.White.copy(0.52f),
+                                fontSize = PovaTextSize.small,
+                                lineHeight = 16.sp,
+                            )
                         }
-                        Text(
-                            "Additional synopsis, cast, and ratings were not provided by this source. Tap Play to load available streams.",
-                            color = Color.White.copy(0.52f),
-                            fontSize = PovaTextSize.small,
-                            lineHeight = 16.sp,
-                        )
                     }
                 }
-            }
 
-            if (relatedItems.isNotEmpty()) item { TitleRow(state, com.pova.ui.data.Lang.t("More like this"), relatedItems, margin) }
-            else if (!state.isLoadingDetails && !state.details.isAskingAgain && !baseItem.isLive && neighbours.isNotEmpty()) item { TitleRow(state, com.pova.ui.data.Lang.t("More from this row"), neighbours, margin) }
+            }
+            }
         }
 
         val showsName by remember { androidx.compose.runtime.derivedStateOf { headerProgress > 0.08f } }
+        if (choosesDownloads) SeasonDownloads(state, item, episodes.filter { it.season == selectedSeason }, selectedSeason) { choosesDownloads = false }
         // The title follows once the picture has scrolled away.
         Row(
             Modifier.fillMaxWidth().drawBehind { if (headerProgress > 0f) drawRect(pageNow().first, alpha = headerProgress * 0.94f) }.statusBarsPadding()
@@ -744,24 +828,27 @@ fun ContentDetailsScreen(baseItem: CatalogItem, state: PovaAppState) {
     }
 }
 
-/** Posters below a heading. [here] is the title whose page this is. */
-@Composable
-private fun TitleRow(state: PovaAppState, name: String, titles: List<CatalogItem>, margin: Dp, here: String? = null, years: Boolean = false) = Column {
-    Spacer(Modifier.height(PovaSpace.large))
-    SerifName(name, Modifier.padding(horizontal = margin))
-    Spacer(Modifier.height(PovaSpace.snug))
-    LazyRow(contentPadding = PaddingValues(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(PovaSpace.medium)) {
-        items(titles, key = { "rel:${it.type}:${it.id}" }) { other ->
-            val current = other.id == here
-            val shape = androidx.compose.foundation.shape.RoundedCornerShape(com.pova.ui.theme.CardCorner.poster)
-            Column(Modifier.width(118.dp).then(if (current) Modifier else Modifier.posterActions(state, other)), Arrangement.spacedBy(PovaSpace.tight)) {
-                RealPosterImage(
-                    other.posterUrl ?: other.backgroundUrl, other.title,
-                    Modifier.fillMaxWidth().height(172.dp).pictureCard(shape, fades = true).then(if (current) Modifier.border(2.5.dp, LocalPovaColors.current.accent, shape) else Modifier),
-                    nameMatters = true,
-                )
-                if (years) Text(if (current) "You are here" else other.year.ifBlank { "Coming" }, color = Color.White.copy(alpha = 0.62f), fontSize = PovaTextSize.small, maxLines = 1)
+/** Posters below each other, three beside each other on a phone. Each line is an item of the page, so only those in sight are there. */
+private fun androidx.compose.foundation.lazy.LazyListScope.titleGrid(
+    state: PovaAppState, key: String, name: String, titles: List<CatalogItem>, margin: Dp, perRow: Int, here: String? = null, years: Boolean = false, picks: Boolean = false,
+) {
+    item(key = key) { SerifName(name, Modifier.padding(start = margin, end = margin, top = PovaSpace.large, bottom = PovaSpace.snug)) }
+    val lines = titles.chunked(perRow)
+    items(lines.size, key = { "$key:" + lines[it][0].let { first -> first.type + ":" + first.id } }, contentType = { "posters" }) { n ->
+        Row(Modifier.fillMaxWidth().padding(start = margin, end = margin, bottom = PovaSpace.medium), Arrangement.spacedBy(PovaSpace.medium)) {
+            lines[n].forEach { other ->
+                val current = other.id == here
+                val shape = androidx.compose.foundation.shape.RoundedCornerShape(com.pova.ui.theme.CardCorner.poster)
+                Column(Modifier.weight(1f).then(if (current) Modifier else Modifier.posterActions(state, other, pick = picks)), Arrangement.spacedBy(PovaSpace.tight)) {
+                    RealPosterImage(
+                        other.posterUrl ?: other.backgroundUrl, other.title, spareUrl = other.sparePoster, modifier =
+                        Modifier.fillMaxWidth().aspectRatio(2f / 3f).pictureCard(shape, fades = true).then(if (current) Modifier.border(2.5.dp, LocalPovaColors.current.accent, shape) else Modifier),
+                        nameMatters = true,
+                    )
+                    if (years) Text(if (current) "You are here" else other.year.ifBlank { "Coming" }, color = Color.White.copy(alpha = 0.62f), fontSize = PovaTextSize.small, maxLines = 1)
+                }
             }
+            repeat(perRow - lines[n].size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
@@ -791,27 +878,29 @@ private fun WhereToWatch(offers: com.pova.ui.data.WatchOffers?, country: String,
 /** One episode of a season. The one you are in the middle of shows how far you are. */
 @kotlin.OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun EpisodeRow(episode: com.pova.ui.data.EpisodeItem, picture: String?, left: CatalogItem?, modifier: Modifier, onOpen: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Column(modifier.combinedClickable(onLongClick = { open = !open }, onLongClickLabel = "Story", onClick = onOpen)) {
-        Box(Modifier.fillMaxWidth().height(128.dp).background(Color.Black.copy(alpha = .25f))) {
-            RealPosterImage(picture, "", Modifier.fillMaxSize())
-            Text("E${episode.episode}", Modifier.padding(10.dp).background(Color.Black.copy(alpha = .75f), CircleShape)
-                .padding(horizontal = 9.dp, vertical = 4.dp), color = Color.White, fontWeight = FontWeight.Bold, fontSize = PovaTextSize.small)
+private fun EpisodeRow(episode: com.pova.ui.data.EpisodeItem, picture: String?, left: CatalogItem?, watched: Boolean, hidden: Boolean, hasStories: Boolean, modifier: Modifier, onMore: () -> Unit, onOpen: () -> Unit) {
+    Column(modifier.combinedClickable(onLongClick = onMore, onLongClickLabel = com.pova.ui.data.Lang.t("More"), onClick = onOpen)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black.copy(alpha = .25f))) {
+            RealPosterImage(picture, "", Modifier.fillMaxSize(), soft = hidden)
+            Row(Modifier.padding(10.dp).background(Color.Black.copy(alpha = .75f), CircleShape).padding(horizontal = 9.dp, vertical = 4.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+                Text("E${episode.episode}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = PovaTextSize.small)
+                if (watched) Icon(Icons.Rounded.Check, "Watched", Modifier.size(14.dp), tint = LocalPovaColors.current.accent)
+            }
             Icon(Icons.Rounded.PlayArrow, null, Modifier.align(Alignment.BottomEnd).padding(10.dp)
                 .background(Color.Black.copy(alpha = .65f), CircleShape).padding(7.dp).size(19.dp), tint = Color.White)
             if (left != null && left.durationMs > 0) ProgressLine(left.progress, Modifier.align(Alignment.BottomCenter))
         }
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.Top) {
                 NameText(episode.title.ifBlank { "Episode ${episode.episode}" }, Modifier.weight(1f),
-                    color = Color.White, fontSize = PovaTextSize.strong, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    color = Color.White, fontSize = PovaTextSize.strong, fontWeight = FontWeight.Bold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val minutes = left?.let { (it.durationMs - it.positionMs + 59999L) / 60000L } ?: 0
                 val note = if (minutes > 0) "$minutes min left" else episode.runtime.ifBlank { episode.released }
                 if (note.isNotBlank()) Text(note, color = Color.White.copy(alpha = .8f), fontSize = PovaTextSize.small, maxLines = 1)
             }
-            if (episode.overview.isNotBlank()) NameText(episode.overview, color = Color.White.copy(alpha = .7f),
-                fontSize = PovaTextSize.small, lineHeight = 17.sp, maxLines = if (open) 20 else 2, overflow = TextOverflow.Ellipsis)
+            // Two lines of room each, also when they are empty, so the cards of a row end together. No room when the whole season has none.
+            if (hasStories) NameText(if (hidden && episode.overview.isNotBlank()) com.pova.ui.data.Lang.t("Hidden until you have watched it") else episode.overview, color = Color.White.copy(alpha = .7f),
+                fontSize = PovaTextSize.small, lineHeight = 17.sp, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -823,12 +912,13 @@ private fun CastFace(member: com.pova.ui.data.CastMember, colour: Color, onClick
     Column(
         Modifier.width(80.dp).clip(PovaShape.control).clickable(onClick = onClick), Arrangement.spacedBy(PovaSpace.tight), Alignment.CenterHorizontally,
     ) {
-        if (member.photoUrl.isNullOrBlank()) {
+        val photo = com.pova.ui.components.rememberPictureTry(member.photoUrl)
+        if (member.photoUrl.isNullOrBlank() || photo.failed) {
             ProfileCircle(member.name.trim().take(1).uppercase().ifBlank { "?" }, colour, 68.dp)
-        } else {
+        } else androidx.compose.runtime.key(photo.number) {
             coil3.compose.AsyncImage(
                 model = member.photoUrl, contentDescription = member.name, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                modifier = Modifier.size(68.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)).border(1.dp, cardRim, CircleShape),
+                onError = { photo.onError(it.result.throwable) }, modifier = Modifier.size(68.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)).border(1.dp, cardRim, CircleShape),
             )
         }
         NameText(member.name, color = Color.White, fontSize = PovaTextSize.label, lineHeight = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -841,22 +931,80 @@ private fun episodeKey(episode: com.pova.ui.data.EpisodeItem) = "${episode.seaso
 internal fun holdFallback(waiting: Boolean, pending: Boolean, live: Boolean, art: com.pova.ui.data.TitleArt?) =
     waiting && pending && !live && art == null
 
+/** The next confirmed broadcast of an anime, counted down. Nothing at all while none is known. */
 @Composable
-private fun BroadcastTime(item: CatalogItem, season: Int, modifier: Modifier) {
-    var label by remember(item.id, season) { mutableStateOf("") }
-    LaunchedEffect(item.id, season) {
-        val next = try { com.pova.ui.data.OptionalMedia.airing(item, season) }
-            catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (_: Exception) { null } ?: return@LaunchedEffect
-        while (true) {
-            val remaining = next.at - System.currentTimeMillis()
-            if (remaining <= 0) break
-            val mins = (remaining + 59999) / 60000
-            val local = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
-            label = "Episode ${next.episode} broadcast · ${local.format(java.util.Date(next.at))} · ${mins / 60}h ${mins % 60}m"
-            kotlinx.coroutines.delay(minOf(60000L, remaining))
+private fun Countdown(episode: com.pova.ui.data.Broadcast, modifier: Modifier) {
+    val context = LocalContext.current
+    var now by remember(episode) { mutableStateOf(System.currentTimeMillis()) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(episode, lifecycle) {
+        // Once a minute, and only while the page is seen.
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                now = System.currentTimeMillis()
+                if (now >= episode.at) break
+                delay(((episode.at - now) % 60_000L).coerceAtLeast(500L))
+            }
         }
-        label = ""
     }
-    if (label.isNotBlank()) Text(label, modifier, color = Color.White, fontSize = PovaTextSize.small)
+    if (now < episode.at) CountdownCard(episode, now, modifier) { android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(it)) }
+}
+
+@Composable
+internal fun CountdownCard(next: com.pova.ui.data.Broadcast, now: Long, modifier: Modifier = Modifier, zone: java.time.ZoneId = java.time.ZoneId.systemDefault(), time: (Long) -> String) {
+    fun day(at: Long) = java.time.Instant.ofEpochMilli(at).atZone(zone).toLocalDate()
+    Row(
+        modifier.fillMaxWidth().pictureCard(androidx.compose.foundation.shape.RoundedCornerShape(22.dp), fades = true).semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp, vertical = 14.dp),
+        Arrangement.spacedBy(PovaSpace.medium), Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), Arrangement.spacedBy(PovaSpace.hair)) {
+            Text((next.season?.let { "Season $it · " } ?: "") + "Episode ${next.episode}", color = Color.White, fontSize = PovaTextSize.strong, fontWeight = FontWeight.Bold)
+            NameText(
+                com.pova.ui.data.Lang.t("Broadcast") + " · " + com.pova.ui.data.Lang.t(dayName(day(next.at), day(now))) + " · " + time(next.at),
+                color = Color.White.copy(alpha = 0.72f), fontSize = PovaTextSize.small,
+            )
+        }
+        NameText(timeUntil(next.at - now), color = LocalPovaColors.current.accent, fontSize = PovaTextSize.title, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+/** "3d 4h", "4h 12m" or "12m". The last minute still counts as one. */
+internal fun timeUntil(ms: Long): String {
+    val minutes = ((ms + 59_999L) / 60_000L).coerceAtLeast(0L)
+    return when {
+        minutes >= 1_440L -> "${minutes / 1_440L}d ${minutes % 1_440L / 60L}h"
+        minutes >= 60L -> "${minutes / 60L}h ${minutes % 60L}m"
+        else -> "${minutes}m"
+    }
+}
+
+/** What stands below the tabs comes in softly, from the side its tab is on. */
+@androidx.compose.runtime.Stable
+internal class TabTurn(private val shown: androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D>, private val side: Int) {
+    /** The same list, but every item in it takes part. The steps are read only while drawing. */
+    fun of(list: LazyListScope): LazyListScope = object : LazyListScope by list {
+        override fun item(key: Any?, contentType: Any?, content: @Composable androidx.compose.foundation.lazy.LazyItemScope.() -> Unit) =
+            list.item(key, contentType) { val here = this; Column(moving) { here.content() } }
+
+        override fun items(count: Int, key: ((index: Int) -> Any)?, contentType: (index: Int) -> Any?, itemContent: @Composable androidx.compose.foundation.lazy.LazyItemScope.(index: Int) -> Unit) =
+            list.items(count, key, contentType) { index -> val here = this; Column(moving) { here.itemContent(index) } }
+    }
+    val moving = Modifier.fillMaxWidth().graphicsLayer {
+        alpha = shown.value
+        translationX = (1f - shown.value) * side * 28.dp.toPx()
+    }
+}
+
+@Composable
+private fun rememberTabTurn(title: String, tab: Int): TabTurn {
+    // Not state: it only has to be known when the tab is another one.
+    val before = remember(title) { intArrayOf(tab) }
+    val turn = remember(title, tab) {
+        val side = if (before[0] < 0 || tab < 0) 0 else tab.compareTo(before[0])
+        before[0] = tab
+        val shown = androidx.compose.animation.core.Animatable(if (side == 0) 1f else 0f)
+        shown to TabTurn(shown, side)
+    }
+    LaunchedEffect(turn) { turn.first.animateTo(1f, androidx.compose.animation.core.tween(260, easing = com.pova.ui.theme.PovaMotion.ease)) }
+    return turn.second
 }

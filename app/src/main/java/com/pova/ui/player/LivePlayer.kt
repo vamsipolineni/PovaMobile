@@ -81,6 +81,19 @@ internal fun StartScreen(session: PlayerSession, channel: LiveChannel?, episode:
     }
 }
 
+/** While a finger swipes: the channel that comes when it lets go. */
+@Composable
+internal fun ChannelTurn(channel: LiveChannel, by: Int, modifier: Modifier) = Row(
+    modifier.background(Color.Black.copy(alpha = 0.72f), androidx.compose.foundation.shape.RoundedCornerShape(22.dp)).padding(horizontal = 20.dp, vertical = 14.dp),
+    Arrangement.spacedBy(PovaSpace.medium), Alignment.CenterVertically,
+) {
+    ChannelLogo(channel, Modifier.size(72.dp, 52.dp), 10.dp)
+    Column {
+        Text(if (by > 0) "Next channel" else "Previous channel", color = Color.White.copy(alpha = 0.70f), fontSize = PovaTextSize.small)
+        NameText(channel.name, color = Color.White, fontSize = PovaTextSize.strong, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 /** At the top of the player: which channel this is. */
 @Composable
 internal fun ChannelHead(live: LiveViewModel, channel: LiveChannel, modifier: Modifier) = Row(modifier, Arrangement.spacedBy(PovaSpace.medium), Alignment.CenterVertically) {

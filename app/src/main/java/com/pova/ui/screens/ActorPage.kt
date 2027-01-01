@@ -54,31 +54,37 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** Pages already looked up, so going back and forth is instant. */
 private val pages = mutableStateMapOf<String, PersonPage>()
+/** Somebody did not answer about these, so they are looked up again. */
+private val unfinished = mutableStateMapOf<String, Boolean>()
 
 private suspend fun PovaAppState.lookUp(member: CastMember): PersonPage {
     val token = if (tmdbMasterEnabled) storage.getString("daily_token", "") else ""
+    var silent = token.isNotBlank()
     val found = if (token.isBlank()) null else try {
-        withTimeoutOrNull(30_000L) { People(token).find(member.name) }
+        withTimeoutOrNull(30_000L) { People(token).find(member.name).also { silent = false } }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         null
     }
+    unfinished.remove(member.name)
     if (found != null && found.titles.isNotEmpty()) return found
     // Without TMDB: many add-ons also find titles by the name of an actor.
     val titles = coroutineScope {
         installedAddons.filter { it.canSearchCatalogs }.flatMap { addon -> addon.catalogs.filter { it.supportsSearch }.map { addon to it } }.map { (addon, catalog) ->
             async {
                 try {
-                    withTimeoutOrNull(9_000L) { AddonRepository.fetchCatalog(addon, catalog, searchQuery = member.name) }.orEmpty()
+                    withTimeoutOrNull(9_000L) { AddonRepository.fetchCatalog(addon, catalog, searchQuery = member.name) } ?: emptyList<com.pova.ui.data.CatalogItem>().also { silent = true }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
+                    silent = true
                     emptyList()
                 }
             }
         }.awaitAll().flatten()
     }
+    if (silent) unfinished[member.name] = true
     return PersonPage(member.name, found?.photoUrl ?: member.photoUrl, found?.about.orEmpty(), mergeTitles(titles).distinctBy { it.type to it.id }.take(40))
 }
 
@@ -89,7 +95,13 @@ internal fun ActorScreen(state: PovaAppState, member: CastMember) {
     val page = pages[member.name]
     var expanded by remember(member.name) { mutableStateOf(false) }
     LaunchedEffect(member.name, state.isOffline) {
-        if (member.name !in pages && !state.isOffline) pages[member.name] = state.lookUp(member)
+        for (pause in listOf(0L, 4_000L, 20_000L)) {
+            if (state.isOffline || member.name in pages && member.name !in unfinished) break
+            kotlinx.coroutines.delay(pause)
+            val before = pages[member.name]
+            val now = state.lookUp(member)
+            if (before == null || now.titles.size >= before.titles.size) pages[member.name] = now
+        }
     }
     val titles = page?.titles.orEmpty().filter(state::mayWatch)
     LazyVerticalGrid(
@@ -127,6 +139,7 @@ internal fun ActorScreen(state: PovaAppState, member: CastMember) {
                 when {
                     page == null && !state.isOffline -> PovaInfinityLoader()
                     state.isOffline -> EmptyMessageCard("No Internet Connection", "Other titles appear when you are online again.", "!")
+                    member.name in unfinished -> EmptyMessageCard("No other titles found", "Your add-ons did not answer. Check your connection.", "!")
                     else -> EmptyMessageCard("No other titles found", "A TMDB token in Settings → Add-ons lets pova look up everything an actor is in.", "")
                 }
             }

@@ -16,7 +16,7 @@ data class PlaylistEntry(
 )
 
 /** What a guide says about one channel at one time. Times are in milliseconds. */
-data class Programme(val guideId: String, val start: Long, val end: Long, val title: String, val about: String = "", val picture: String? = null) {
+data class Programme(val guideId: String, val start: Long, val end: Long, val title: String, val about: String = "", val picture: String? = null, val event: EventKind? = null) {
     fun progress(now: Long): Float = if (end <= start) 0f else ((now - start).toFloat() / (end - start)).coerceIn(0f, 1f)
 }
 
@@ -144,14 +144,18 @@ object Xmltv {
                         var title = ""
                         var about = ""
                         var picture: String? = null
+                        val kinds = mutableListOf<String>()
+                        var isLive = false
                         parser.children {
                             when (it) {
                                 "title" -> parser.words().let { words -> if (title.isEmpty()) title = words }
                                 "desc" -> parser.words().let { words -> if (about.isEmpty()) about = words.take(600) }
+                                "category" -> kinds += parser.words()
+                                "live" -> isLive = true
                                 "icon" -> picture = picture ?: parser.getAttributeValue(null, "src")?.takeIf(::isWebAddress)
                             }
                         }
-                        if (title.isNotEmpty()) found(Programme(id, start, end, title, about, picture))
+                        if (title.isNotEmpty()) found(Programme(id, start, end, title, about, picture, LiveEvents.kindOf(title, kinds, isLive)))
                     }
                 }
             }

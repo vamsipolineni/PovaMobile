@@ -17,13 +17,18 @@ import com.pova.ui.data.FastDownloadStatus
 import com.pova.ui.data.FastDownloadTask
 import com.pova.ui.data.PovaDownloader
 import com.pova.ui.data.StreamSource
-import com.pova.ui.data.closestSource
+import com.pova.ui.data.StreamDevice
+import com.pova.ui.data.StreamRules
+import com.pova.ui.data.choose
+import com.pova.ui.data.from
 import com.pova.ui.data.downloadExtension
 import com.pova.ui.data.episodesOf
 import com.pova.ui.data.label
 import com.pova.ui.data.nextEpisode
 import com.pova.ui.data.taste
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -37,10 +42,36 @@ import java.util.concurrent.TimeUnit
 fun watchedDownload(tasks: List<FastDownloadTask>, profileId: String, videoId: String): FastDownloadTask? =
     tasks.firstOrNull { it.profileId == profileId && it.status == FastDownloadStatus.COMPLETED && it.about?.isEpisode == true && it.about.videoId == videoId }
 
+/** Looks for a file of an episode that was only chosen by its name. False when no add-on has one that can be saved. */
+internal suspend fun findSource(task: FastDownloadTask, storage: com.pova.ui.data.PovaStorage, device: StreamDevice): Boolean {
+    val about = task.about ?: return false
+    val sources = sourcesOf(storage.loadAddons(), about).filter { downloadExtension(it) != null }
+    val source = StreamRules.read(storage).choose(sources, about.taste, device) ?: return false
+    task.filePath = task.filePath.substringBeforeLast('.') + "." + (downloadExtension(source) ?: "mp4")
+    task.url = source.url.orEmpty()
+    task.headers = source.headers
+    return true
+}
+
+private suspend fun sourcesOf(addons: List<InstalledAddon>, about: DownloadAbout): List<StreamSource> = kotlinx.coroutines.coroutineScope {
+    addons.filter { it.enabled && !it.configurationRequired && it.supportsResource("stream") }.map { addon ->
+        async {
+            try {
+                withTimeoutOrNull(25_000L) { AddonRepository.fetchStreams(addon, about.item.type, about.videoId) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Another add-on may still have it.
+                null
+            }.orEmpty()
+        }
+    }.awaitAll().flatten()
+}
+
 /** Asks the add-on for the same film or episode again and takes its new link. False when it has none. */
 suspend fun freshLink(task: FastDownloadTask, addons: List<InstalledAddon>): Boolean {
     val about = task.about ?: return false
-    val addon = addons.firstOrNull { it.enabled && it.name == task.addonName && it.supportsResource("stream") } ?: return false
+    val addon = addons.firstOrNull { it.enabled && (task.addonName.isEmpty() || it.name == task.addonName) && it.supportsResource("stream") } ?: return false
     val sources = try {
         withTimeoutOrNull(25_000L) { AddonRepository.fetchStreams(addon, about.item.type, about.videoId) }
     } catch (e: CancellationException) {
@@ -90,7 +121,9 @@ class SmartDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
         } catch (e: Exception) {
             return again()
         }
-        val source = closestSource(sources.filter { downloadExtension(it) != null }, about.taste) ?: return again()
+        val source = StreamRules.read(app.storage).choose(
+            sources.filter { downloadExtension(it) != null }, about.taste, StreamDevice.from(applicationContext).copy(mobile = false),
+        ) ?: return again()
         withContext(Dispatchers.Main) {
             PovaDownloader.enqueue(
                 applicationContext, "${about.item.title} ${next.label}", source.addonName, profile, source.url.orEmpty(), source.headers,

@@ -1,5 +1,7 @@
 package com.pova.ui.components
 
+import coil3.request.allowHardware
+import coil3.request.transformations
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -8,6 +10,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.draw.drawWithContent
 import com.pova.ui.theme.PovaShape
+import com.pova.ui.theme.PovaMotion
 import com.pova.ui.theme.PovaSpace
 import com.pova.ui.theme.PovaTextSize
 import androidx.compose.animation.AnimatedVisibility
@@ -17,6 +20,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -94,37 +98,48 @@ fun RealPosterImage(
     alignment: Alignment = Alignment.Center,
     /** For a card that says the name nowhere else: also shown when the picture does not load. */
     nameMatters: Boolean = false,
+    /** Only its colours, for what somebody should not see yet. */
+    soft: Boolean = false,
+    /** For when [url] is missing or gone. */
+    spareUrl: String? = null,
 ) {
-    var failed by remember(url) { mutableStateOf(false) }
-    if (nameMatters && !failed && !url.isNullOrBlank()) {
-        AsyncImage(url, fallbackTitle, modifier.background(emptyPoster), contentScale = ContentScale.Crop, alignment = alignment, onError = { failed = true })
+    if (soft && !url.isNullOrBlank()) {
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val soft = rememberPictureTry(url)
+        androidx.compose.runtime.key(soft.number) { AsyncImage(
+            remember(url) { coil3.request.ImageRequest.Builder(context).data(url).size(SoftPicture.SIDE).allowHardware(false).transformations(SoftPicture).build() },
+            null, modifier.background(emptyPoster), contentScale = ContentScale.Crop, alignment = alignment,
+            onError = { soft.onError(it.result.throwable) },
+        ) }
         return
     }
-    Box(
-        modifier = modifier.background(emptyPoster),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (!url.isNullOrBlank() && !(failed && nameMatters)) {
-            AsyncImage(
-                model = url,
-                contentDescription = fallbackTitle,
-                contentScale = ContentScale.Crop,
-                alignment = alignment,
-                onError = { failed = true },
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            // The name of a film, so it stays as it is.
-            androidx.compose.material3.Text(
-                text = if (nameMatters) fallbackTitle else fallbackTitle.take(18),
-                color = Color.White.copy(alpha = if (nameMatters) 0.80f else 0.45f),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                textAlign = TextAlign.Center,
-                maxLines = 4,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(8.dp),
-            )
+    val own = rememberPictureTry(url)
+    val spare = rememberPictureTry(spareUrl)
+    // The poster of the add-on first. The spare one only when there is none, or when it cannot be had.
+    val useSpare = !spareUrl.isNullOrBlank() && spareUrl != url && !spare.gone && (url.isNullOrBlank() || own.gone || own.gaveUp)
+    val now = if (useSpare) spareUrl else url
+    val attempt = if (useSpare) spare else own
+    val named = now.isNullOrBlank() || url.isNullOrBlank() || nameMatters && (own.everFailed || attempt.everFailed)
+    if (!named) {
+        androidx.compose.runtime.key(attempt.number) {
+            AsyncImage(now, fallbackTitle, modifier.background(emptyPoster), contentScale = ContentScale.Crop, alignment = alignment, onSuccess = { attempt.onSuccess() }, onError = { attempt.onError(it.result.throwable) })
+        }
+        return
+    }
+    Box(modifier.background(emptyPoster), Alignment.Center) {
+        // The name of a film, so it stays as it is.
+        if (!attempt.arrived || now.isNullOrBlank()) androidx.compose.material3.Text(
+            text = if (nameMatters) fallbackTitle else fallbackTitle.take(18),
+            color = Color.White.copy(alpha = if (nameMatters) 0.80f else 0.45f),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center,
+            maxLines = 4,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(8.dp),
+        )
+        if (!now.isNullOrBlank() && !attempt.failed) androidx.compose.runtime.key(now, attempt.number) {
+            AsyncImage(now, fallbackTitle, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = alignment, onSuccess = { attempt.onSuccess() }, onError = { attempt.onError(it.result.throwable) })
         }
     }
 }
@@ -369,6 +384,9 @@ fun LongPressPopupContainer(
     destructiveLabel: String? = null,
     onDestructive: (() -> Unit)? = null,
     score: String? = null,
+    /** Of a picture that must not give anything away. */
+    soft: Boolean = false,
+    more: (@Composable () -> Unit)? = null,
 ) {
     val c = LocalPovaColors.current
     val slideEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
@@ -401,7 +419,7 @@ fun LongPressPopupContainer(
                 Box(Modifier.fillMaxWidth().height(184.dp)) {
                     // The picture fades into the card instead of ending in a line.
                     RealPosterImage(
-                        imageUrl, title,
+                        imageUrl, title, soft = soft, modifier =
                         Modifier.fillMaxSize()
                             .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
                             .drawWithContent {
@@ -450,6 +468,7 @@ fun LongPressPopupContainer(
                             }
                         }
                     }
+                    more?.invoke()
                     if (destructiveLabel != null && onDestructive != null) {
                         Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.09f)))
                         Text(
@@ -472,17 +491,21 @@ fun OptPill(
     onClick: () -> Unit,
 ) {
     val c = LocalPovaColors.current
+    val chosen = androidx.compose.animation.core.animateFloatAsState(if (selected) 1f else 0f, tween(PovaMotion.CHOICE_MS, easing = PovaMotion.ease), label = "option")
+    // Only while it changes both are drawn, one over the other.
+    val step by remember { androidx.compose.runtime.derivedStateOf { if (chosen.value <= 0f) 0 else if (chosen.value >= 1f) 2 else 1 } }
     Box(
         modifier = Modifier
-            .then(if (selected) Modifier.clip(CircleShape).accentFill() else Modifier.pane(CircleShape))
+            .then(when (step) { 0 -> Modifier.pane(CircleShape); 2 -> Modifier.clip(CircleShape).accentFill(); else -> Modifier.pane(CircleShape).accentFill { chosen.value } })
             .clickable(onClick = onClick)
             .padding(horizontal = PovaSpace.roomy, vertical = PovaSpace.small),
     ) {
         Text(
             text = label,
-            color = if (selected) c.onAccent else Color.White.copy(alpha = 0.8f),
+            color = animateColorAsState(if (selected) c.onAccent else Color.White.copy(alpha = 0.8f), tween(PovaMotion.CHOICE_MS), label = "option word").value,
             fontSize = PovaTextSize.small,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            // The same for both: a word that grows would push the others aside.
+            fontWeight = FontWeight.SemiBold,
         )
     }
 }

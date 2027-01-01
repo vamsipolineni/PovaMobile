@@ -10,6 +10,10 @@ decoders handle audio. Full text: [GPL-3.0.txt](app/src/main/assets/licenses/GPL
 The fonts are licensed under the **SIL Open Font License 1.1**:
 
 - Inter — [SIL Open Font License](app/src/main/assets/licenses/Inter-OFL.txt)
+- Google Sans Flex — [SIL Open Font License](app/src/main/assets/licenses/GoogleSansFlex-OFL.txt)
+- Roboto Flex — [SIL Open Font License](app/src/main/assets/licenses/RobotoFlex-OFL.txt)
+
+pova ships smaller copies of the last two: Latin letters only, with weights from 400 to 800 and, for Google Sans Flex, its roundness.
 
 These texts are also inside the APK, under `assets/licenses`, and in the app under **Settings → Licences**.
 

@@ -255,6 +255,7 @@ No shows saved yet	अभी कोई सीरीज़ सहेजी नह
 Save a series and its next episodes appear here on their day.	सीरीज़ सहेजें, उसके अगले एपिसोड यहाँ अपनी तारीख पर दिखेंगे।	సిరీస్‌ను సేవ్ చేయండి, దాని తర్వాతి ఎపిసోడ్‌లు వాటి తేదీన ఇక్కడ కనిపిస్తాయి.
 Find a series	सीरीज़ खोजें	సిరీస్ వెతకండి
 Couldn't load the calendar	कैलेंडर लोड नहीं हुआ	క్యాలెండర్ లోడ్ కాలేదు
+Search did not finish	खोज पूरी नहीं हुई	వెతకడం పూర్తి కాలేదు
 Your add-ons did not answer. Check your connection.	आपके ऐड-ऑन ने जवाब नहीं दिया। कनेक्शन जाँचें।	మీ యాడ్-ఆన్‌లు స్పందించలేదు. కనెక్షన్ సరిచూడండి.
 Try again	फिर कोशिश करें	మళ్లీ ప్రయత్నించండి
 Nothing announced	अभी कुछ घोषित नहीं	ఇంకా ఏదీ ప్రకటించలేదు
@@ -1093,3 +1094,250 @@ Mono	मोनो	మోనో
 Upload subtitles	सबटाइटल अपलोड करें	సబ్‌టైటిల్స్ అప్‌లోడ్ చేయండి
 Playing now	अभी चल रहा है	ఇప్పుడు ప్లే అవుతోంది
 Picture	तस्वीर	చిత్రం
+Don't recommend this	यह न सुझाएँ	దీన్ని సూచించవద్దు
+Sport	खेल	క్రీడ
+Concert	कॉन्सर्ट	సంగీత కచేరీ
+Special	विशेष	ప్రత్యేకం
+Wi-Fi only	सिर्फ़ Wi-Fi	Wi-Fi మాత్రమే
+Storage full	स्टोरेज भर गया	స్టోరేజ్ నిండింది
+Not enough space. Free up {0} MB	जगह कम है। {0} MB खाली करें	స్థలం సరిపోదు. {0} MB ఖాళీ చేయండి
+You will not see it in recommendations again	यह सुझावों में फिर नहीं दिखेगा	ఇది సూచనల్లో మళ్లీ కనిపించదు
+Hidden recommendations are back	छिपाए गए सुझाव वापस आ गए	దాచిన సూచనలు తిరిగి వచ్చాయి
+Already in your downloads	पहले से आपके डाउनलोड में है	ఇప్పటికే మీ డౌన్‌లోడ్‌లలో ఉంది
+1 episode added to downloads	1 एपिसोड डाउनलोड में जोड़ा गया	1 ఎపిసోడ్ డౌన్‌లోడ్‌లకు చేర్చబడింది
+{0} episodes added to downloads	{0} एपिसोड डाउनलोड में जोड़े गए	{0} ఎపిసోడ్‌లు డౌన్‌లోడ్‌లకు చేర్చబడ్డాయి
+Two-point sync	दो बिंदुओं से मिलान	రెండు పాయింట్ల సమకాలీకరణ
+When subtitles drift away: move them until they fit and set the first point. Do the same at least 2 minutes later. The further apart, the better.	जब सबटाइटल धीरे-धीरे हटने लगें: उन्हें ठीक बैठाएँ और पहला बिंदु सेट करें। कम से कम 2 मिनट बाद फिर यही करें। जितनी ज़्यादा दूरी, उतना बेहतर।	సబ్‌టైటిల్స్ క్రమంగా జరిగిపోతే: అవి సరిపోయే వరకు జరిపి మొదటి పాయింట్ సెట్ చేయండి. కనీసం 2 నిమిషాల తర్వాత మళ్లీ అలాగే చేయండి. దూరం ఎంత ఎక్కువైతే అంత మంచిది.
+Set	सेट करें	సెట్ చేయండి
+First point	पहला बिंदु	మొదటి పాయింట్
+Second point	दूसरा बिंदु	రెండవ పాయింట్
+Subtitles follow both points now	सबटाइटल अब दोनों बिंदुओं के अनुसार चलेंगे	సబ్‌టైటిల్స్ ఇప్పుడు రెండు పాయింట్లను అనుసరిస్తాయి
+Choose two points further apart	दो बिंदु और दूर-दूर चुनें	మరింత దూరంగా ఉన్న రెండు పాయింట్లను ఎంచుకోండి
+Use default picture size	डिफ़ॉल्ट चित्र आकार इस्तेमाल करें	డిఫాల్ట్ చిత్ర పరిమాణాన్ని వాడండి
+Dynamic range	डायनामिक रेंज	డైనమిక్ రేంజ్
+about {0}	लगभग {0}	దాదాపు {0}
+Frame rate	फ़्रेम रेट	ఫ్రేమ్ రేట్
+Video bitrate	वीडियो बिटरेट	వీడియో బిట్‌రేట్
+Bitrate	बिटरेट	బిట్‌రేట్
+Dropped frames	छूटे हुए फ़्रेम	తప్పిపోయిన ఫ్రేమ్‌లు
+Stereo	स्टीरियो	స్టీరియో
+App font	ऐप का फ़ॉन्ट	యాప్ ఫాంట్
+Pova Original	Pova मूल	Pova ఒరిజినల్
+Rounded	गोल	గుండ్రని
+System default	सिस्टम डिफ़ॉल्ट	సిస్టమ్ డిఫాల్ట్
+Broadcast	प्रसारण	ప్రసారం
+New Episode	नया एपिसोड	కొత్త ఎపిసోడ్
+New Season	नया सीज़न	కొత్త సీజన్
+1 episode	1 एपिसोड	1 ఎపిసోడ్
+{0} episodes	{0} एपिसोड	{0} ఎపిసోడ్‌లు
+{0} watched	{0} देखे गए	{0} చూశారు
+Mark season as unwatched	सीज़न को अनदेखा चिह्नित करें	సీజన్‌ను చూడనిదిగా గుర్తించండి
+Mark season as watched	सीज़न को देखा हुआ चिह्नित करें	సీజన్‌ను చూసినట్లు గుర్తించండి
+Download episodes	एपिसोड डाउनलोड करें	ఎపిసోడ్‌లు డౌన్‌లోడ్ చేయండి
+Mark watched	देखा हुआ चिह्नित करें	చూసినట్లు గుర్తించండి
+Show the story	कहानी दिखाएँ	కథను చూపించండి
+Select none	सभी चयन हटाएँ	ఏదీ ఎంచుకోవద్దు
+Select all	सभी चुनें	అన్నీ ఎంచుకోండి
+Choose episodes	एपिसोड चुनें	ఎపిసోడ్‌లను ఎంచుకోండి
+Download 1 episode	1 एपिसोड डाउनलोड करें	1 ఎపిసోడ్ డౌన్‌లోడ్ చేయండి
+Download {0} episodes	{0} एपिसोड डाउनलोड करें	{0} ఎపిసోడ్‌లు డౌన్‌లోడ్ చేయండి
+Details & cast	विवरण और कलाकार	వివరాలు, తారాగణం
+No episodes from this source	इस स्रोत से कोई एपिसोड नहीं	ఈ సోర్స్ నుండి ఎపిసోడ్‌లు లేవు
+Nothing similar found yet	अभी कुछ मिलता-जुलता नहीं मिला	ఇలాంటివి ఇంకా ఏవీ దొరకలేదు
+Hidden until you have watched it	आपके देखने तक छिपा हुआ	మీరు చూసే వరకు దాచబడింది
+Recently viewed	हाल ही में खोले गए	ఇటీవల తెరిచినవి
+Events now	अभी चल रहे इवेंट	ఇప్పుడు జరుగుతున్న ఈవెంట్‌లు
+Recently watched	हाल ही में देखे गए	ఇటీవల చూసినవి
+Other recommendations	दूसरे सुझाव	ఇతర సూచనలు
+Added. Downloads wait for Wi-Fi	जोड़ा गया। डाउनलोड Wi-Fi का इंतज़ार कर रहे हैं	చేర్చబడింది. డౌన్‌లోడ్‌లు Wi-Fi కోసం వేచి ఉన్నాయి
+Waiting its turn	अपनी बारी का इंतज़ार	తన వంతు కోసం వేచి ఉంది
+Waiting for Wi-Fi	Wi-Fi का इंतज़ार	Wi-Fi కోసం వేచి ఉంది
+Pages you opened	आपके खोले हुए पेज	మీరు తెరిచిన పేజీలు
+Search settings	सेटिंग खोजें	సెట్టింగ్‌లలో వెతకండి
+Nothing found. Try another word.	कुछ नहीं मिला। कोई दूसरा शब्द आज़माएँ।	ఏదీ దొరకలేదు. మరో పదంతో ప్రయత్నించండి.
+Storage	स्टोरेज	స్టోరేజ్
+Cache: {0}	कैश: {0}	కాష్: {0}
+Cache	कैश	కాష్
+Pictures	तस्वीरें	చిత్రాలు
+Posters, backgrounds and logos	पोस्टर, बैकग्राउंड और लोगो	పోస్టర్లు, నేపథ్యాలు, లోగోలు
+Details and lists	विवरण और सूचियाँ	వివరాలు, జాబితాలు
+Stories, ratings, cast and rows	कहानियाँ, रेटिंग, कलाकार और पंक्तियाँ	కథలు, రేటింగ్‌లు, తారాగణం, వరుసలు
+Loaded for films you played	आपकी चलाई फ़िल्मों के लिए लोड किए गए	మీరు ప్లే చేసిన సినిమాల కోసం లోడ్ చేసినవి
+Clear everything	सब कुछ साफ़ करें	అన్నీ క్లియర్ చేయండి
+All of this loads again when it is needed. Your add-ons, library, progress, settings and downloads stay.	ज़रूरत होने पर यह सब फिर लोड हो जाता है। आपके ऐड-ऑन, लाइब्रेरी, प्रगति, सेटिंग और डाउनलोड बने रहते हैं।	అవసరమైనప్పుడు ఇవన్నీ మళ్లీ లోడ్ అవుతాయి. మీ యాడ్-ఆన్‌లు, లైబ్రరీ, పురోగతి, సెట్టింగ్‌లు, డౌన్‌లోడ్‌లు అలాగే ఉంటాయి.
+On this device	इस डिवाइस पर	ఈ పరికరంలో
+Posters, backgrounds and logos load again the next time you see them.	पोस्टर, बैकग्राउंड और लोगो अगली बार दिखने पर फिर लोड होंगे।	పోస్టర్లు, నేపథ్యాలు, లోగోలు తర్వాతిసారి కనిపించినప్పుడు మళ్లీ లోడ్ అవుతాయి.
+Stories, ratings and rows load again the next time you open them. Without internet they are missing until then.	कहानियाँ, रेटिंग और पंक्तियाँ अगली बार खोलने पर फिर लोड होंगी। इंटरनेट के बिना वे तब तक नहीं दिखेंगी।	కథలు, రేటింగ్‌లు, వరుసలు మీరు తర్వాతిసారి తెరిచినప్పుడు మళ్లీ లోడ్ అవుతాయి. ఇంటర్నెట్ లేకపోతే అప్పటి వరకు కనిపించవు.
+Subtitles load again when you choose them. Your own subtitle font stays.	सबटाइटल चुनने पर फिर लोड होंगे। आपका अपना सबटाइटल फ़ॉन्ट बना रहता है।	మీరు ఎంచుకున్నప్పుడు సబ్‌టైటిల్స్ మళ్లీ లోడ్ అవుతాయి. మీ స్వంత సబ్‌టైటిల్ ఫాంట్ అలాగే ఉంటుంది.
+Show hidden recommendations	छिपाए गए सुझाव दिखाएँ	దాచిన సూచనలను చూపించండి
+1 title is hidden for this profile	इस प्रोफ़ाइल के लिए 1 शीर्षक छिपा है	ఈ ప్రొఫైల్‌కు 1 టైటిల్ దాచబడింది
+{0} titles are hidden for this profile	इस प्रोफ़ाइल के लिए {0} शीर्षक छिपे हैं	ఈ ప్రొఫైల్‌కు {0} టైటిల్స్ దాచబడ్డాయి
+Clear Recently viewed	हाल ही में खोले गए साफ़ करें	ఇటీవల తెరిచినవి క్లియర్ చేయండి
+Empties this row on Home for this profile	इस प्रोफ़ाइल के लिए होम की यह पंक्ति खाली करता है	ఈ ప్రొఫైల్ కోసం హోమ్‌లోని ఈ వరుసను ఖాళీ చేస్తుంది
+Recently viewed is empty	हाल ही में खोले गए की सूची खाली है	ఇటీవల తెరిచినవి ఖాళీగా ఉంది
+Details page	विवरण पेज	వివరాల పేజీ
+Anime airing schedules	एनीमे प्रसारण समय	అనిమే ప్రసార సమయాలు
+Broadcast times from AniList, on Details pages and in Upcoming	AniList से प्रसारण समय, विवरण पेज और आने वाले में	AniList నుండి ప్రసార సమయాలు, వివరాల పేజీల్లో, రాబోయే వాటిలో
+Hide spoilers	स्पॉइलर छिपाएँ	స్పాయిలర్‌లను దాచండి
+Blurs pictures and stories of episodes you have not watched	जो एपिसोड आपने नहीं देखे उनकी तस्वीरें और कहानियाँ धुंधली करता है	మీరు చూడని ఎపిసోడ్‌ల చిత్రాలు, కథలను మసకగా చూపిస్తుంది
+Downloads at once	एक साथ डाउनलोड	ఒకేసారి డౌన్‌లోడ్‌లు
+Download over Wi-Fi only	सिर्फ़ Wi-Fi पर डाउनलोड करें	Wi-Fi లో మాత్రమే డౌన్‌లోడ్ చేయండి
+Also those you start yourself	आपके शुरू किए हुए भी	మీరు స్వయంగా ప్రారంభించినవి కూడా
+Download notifications	डाउनलोड सूचनाएँ	డౌన్‌లోడ్ నోటిఫికేషన్‌లు
+When a download finishes or fails	जब डाउनलोड पूरा हो या विफल हो	డౌన్‌లోడ్ పూర్తయినప్పుడు లేదా విఫలమైనప్పుడు
+Logins, passwords, PINs and live TV playlists are never in a backup. API keys only when you add them to one with a password.	लॉगिन, पासवर्ड, PIN और लाइव टीवी प्लेलिस्ट कभी बैकअप में नहीं होते। API कुंजियाँ सिर्फ़ तब, जब आप उन्हें पासवर्ड वाले बैकअप में जोड़ें।	లాగిన్‌లు, పాస్‌వర్డ్‌లు, PINలు, లైవ్ టీవీ ప్లేలిస్ట్‌లు ఎప్పుడూ బ్యాకప్‌లో ఉండవు. API కీలు పాస్‌వర్డ్ ఉన్న బ్యాకప్‌లో మీరు చేర్చినప్పుడు మాత్రమే ఉంటాయి.
+Keep your backup private. Add-on links can contain personal access tokens.	अपना बैकअप निजी रखें। ऐड-ऑन लिंक में निजी एक्सेस टोकन हो सकते हैं।	మీ బ్యాకప్‌ను గోప్యంగా ఉంచండి. యాడ్-ఆన్ లింక్‌లలో వ్యక్తిగత యాక్సెస్ టోకెన్‌లు ఉండవచ్చు.
+Protect with a password	पासवर्ड से सुरक्षित करें	పాస్‌వర్డ్‌తో రక్షించండి
+Only your password can open the file	फ़ाइल सिर्फ़ आपके पासवर्ड से खुलेगी	మీ పాస్‌వర్డ్ మాత్రమే ఫైల్‌ను తెరవగలదు
+Include API keys	API कुंजियाँ शामिल करें	API కీలను చేర్చండి
+TMDB, MDBList, OMDb, Fanart.tv and OpenSubtitles	TMDB, MDBList, OMDb, Fanart.tv और OpenSubtitles	TMDB, MDBList, OMDb, Fanart.tv, OpenSubtitles
+Repeat the password	पासवर्ड दोहराएँ	పాస్‌వర్డ్‌ను మళ్లీ టైప్ చేయండి
+Use at least 8 characters	कम से कम 8 अक्षर इस्तेमाल करें	కనీసం 8 అక్షరాలు వాడండి
+The passwords are not the same	पासवर्ड एक जैसे नहीं हैं	పాస్‌వర్డ్‌లు ఒకేలా లేవు
+Without this password nobody can open the backup, not even pova.	इस पासवर्ड के बिना कोई भी बैकअप नहीं खोल सकता, pova भी नहीं।	ఈ పాస్‌వర్డ్ లేకుండా ఎవరూ బ్యాకప్‌ను తెరవలేరు, pova కూడా తెరవలేదు.
+This backup has a password	इस बैकअप पर पासवर्ड है	ఈ బ్యాకప్‌కు పాస్‌వర్డ్ ఉంది
+This password does not open the backup.	यह पासवर्ड बैकअप नहीं खोलता।	ఈ పాస్‌వర్డ్‌తో బ్యాకప్ తెరుచుకోదు.
+Restore theme, glass, effects, app font, artwork preference and language defaults.	थीम, ग्लास, इफ़ेक्ट, ऐप फ़ॉन्ट, आर्टवर्क पसंद और भाषा को डिफ़ॉल्ट पर लौटाएँ।	థీమ్, గ్లాస్, ఎఫెక్ట్‌లు, యాప్ ఫాంట్, ఆర్ట్‌వర్క్ ప్రాధాన్యత, భాషను డిఫాల్ట్‌కు మార్చండి.
+No source for this episode. Try again later	इस एपिसोड के लिए कोई स्रोत नहीं। बाद में फिर कोशिश करें	ఈ ఎపిసోడ్‌కు సోర్స్ లేదు. తర్వాత మళ్లీ ప్రయత్నించండి
+Could not restore this backup	यह बैकअप वापस नहीं लाया जा सका	ఈ బ్యాకప్‌ను పునరుద్ధరించలేకపోయాం
+Re-enter your {0} credentials in Integrations	इंटीग्रेशन में अपने {0} क्रेडेंशियल फिर डालें	ఇంటిగ్రేషన్‌లలో మీ {0} వివరాలను మళ్లీ నమోదు చేయండి
+Secure storage unavailable for {0}. Please retry.	{0} के लिए सुरक्षित स्टोरेज उपलब्ध नहीं है। फिर कोशिश करें।	{0} కోసం సురక్షిత స్టోరేజ్ అందుబాటులో లేదు. మళ్లీ ప్రయత్నించండి.
+Sexual content	यौन सामग्री	లైంగిక కంటెంట్
+Frightening scenes	डरावने दृश्य	భయపెట్టే సన్నివేశాలు
+Violence & gore	हिंसा और खून-खराबा	హింస, రక్తపాతం
+Sex & nudity	सेक्स और नग्नता	శృంగారం, నగ్నత్వం
+Alcohol, drugs & smoking	शराब, ड्रग्स और धूम्रपान	మద్యం, మాదకద్రవ్యాలు, ధూమపానం
+Link unavailable ({0}). Try another source	लिंक उपलब्ध नहीं ({0})। कोई दूसरा स्रोत आज़माएँ	లింక్ అందుబాటులో లేదు ({0}). మరో సోర్స్‌ను ప్రయత్నించండి
+Connection timed out. Try again	कनेक्शन का समय समाप्त। फिर कोशिश करें	కనెక్షన్ సమయం ముగిసింది. మళ్లీ ప్రయత్నించండి
+Could not connect. Check your network	कनेक्ट नहीं हो सका। अपना नेटवर्क जाँचें	కనెక్ట్ కాలేదు. మీ నెట్‌వర్క్‌ను తనిఖీ చేయండి
+Check storage access and space	स्टोरेज की अनुमति और जगह जाँचें	స్టోరేజ్ అనుమతి, స్థలాన్ని తనిఖీ చేయండి
+Download interrupted. Try again	डाउनलोड रुक गया। फिर कोशिश करें	డౌన్‌లోడ్ ఆగిపోయింది. మళ్లీ ప్రయత్నించండి
+Download complete	डाउनलोड पूरा हुआ	డౌన్‌లోడ్ పూర్తయింది
+Loading subtitles…	सबटाइटल लोड हो रहे हैं…	సబ్‌టైటిల్స్ లోడ్ అవుతున్నాయి…
+Could not read the subtitle file. Check the link or try another track.	सबटाइटल फ़ाइल पढ़ी नहीं जा सकी। लिंक जाँचें या दूसरा ट्रैक आज़माएँ।	సబ్‌టైటిల్ ఫైల్ చదవలేకపోయాం. లింక్ తనిఖీ చేయండి లేదా మరో ట్రాక్ ప్రయత్నించండి.
+No readable subtitles. Choose a UTF-8 ASS, VTT or SRT file.	पढ़ने योग्य सबटाइटल नहीं। UTF-8 वाली ASS, VTT या SRT फ़ाइल चुनें।	చదవగల సబ్‌టైటిల్స్ లేవు. UTF-8 ASS, VTT లేదా SRT ఫైల్ ఎంచుకోండి.
+No subtitles found. Add an OpenSubtitles key in Settings, under Add-ons, to find more.	कोई सबटाइटल नहीं मिला। और पाने के लिए सेटिंग के ऐड-ऑन में OpenSubtitles कुंजी जोड़ें।	సబ్‌టైటిల్స్ దొరకలేదు. మరిన్ని కోసం సెట్టింగ్‌లలో యాడ్-ఆన్‌ల కింద OpenSubtitles కీని చేర్చండి.
+Local file	डिवाइस की फ़ाइल	పరికరంలోని ఫైల్
+Reset for this series	इस सीरीज़ के लिए रीसेट करें	ఈ సిరీస్ కోసం రీసెట్ చేయండి
+Series preferences reset	सीरीज़ की पसंद रीसेट हुई	సిరీస్ ప్రాధాన్యతలు రీసెట్ అయ్యాయి
+File encoding	फ़ाइल एन्कोडिंग	ఫైల్ ఎన్‌కోడింగ్
+A quiet night by the sea.	समुद्र किनारे एक शांत रात।	సముద్రం పక్కన ఒక ప్రశాంత రాత్రి.
+Use default speed	डिफ़ॉल्ट गति इस्तेमाल करें	డిఫాల్ట్ వేగాన్ని వాడండి
+External player	बाहरी प्लेयर	బాహ్య ప్లేయర్
+This stream needs extra information that another player may not receive. Playback could fail.	इस स्ट्रीम को अतिरिक्त जानकारी चाहिए जो दूसरे प्लेयर को शायद न मिले। यह शायद न चले।	ఈ స్ట్రీమ్‌కు అవసరమైన అదనపు సమాచారం మరో ప్లేయర్‌కు అందకపోవచ్చు. ప్లే కాకపోవచ్చు.
+Stay in Pova	Pova में रहें	Pova లోనే ఉండండి
+Source error	स्रोत में गड़बड़ी	సోర్స్ లోపం
+Timed out	समय समाप्त	సమయం ముగిసింది
+Temporary subtitle error	सबटाइटल में अस्थायी गड़बड़ी	తాత్కాలిక సబ్‌టైటిల్ లోపం
+Add one in Settings, under Add-ons, to see films and series here.	यहाँ फ़िल्में और सीरीज़ देखने के लिए सेटिंग के ऐड-ऑन में एक जोड़ें।	ఇక్కడ సినిమాలు, సిరీస్‌లు చూడటానికి సెట్టింగ్‌లలో యాడ్-ఆన్‌ల కింద ఒకటి చేర్చండి.
+Switch one on in Settings, under Add-ons, and its films come back.	सेटिंग के ऐड-ऑन में किसी एक को चालू करें, उसकी फ़िल्में लौट आएँगी।	సెట్టింగ్‌లలో యాడ్-ఆన్‌ల కింద ఒకటి ఆన్ చేయండి, దాని సినిమాలు తిరిగి వస్తాయి.
+Add-on health	ऐड-ऑन की स्थिति	యాడ్-ఆన్ స్థితి
+Health	स्थिति	స్థితి
+Response time and recent failures	जवाब का समय और हाल की विफलताएँ	స్పందన సమయం, ఇటీవలి వైఫల్యాలు
+Artwork, details and charts	आर्टवर्क, विवरण और चार्ट	ఆర్ట్‌వర్క్, వివరాలు, చార్ట్‌లు
+Ratings and custom lists	रेटिंग और कस्टम सूचियाँ	రేటింగ్‌లు, కస్టమ్ జాబితాలు
+Subtitles in your languages	आपकी भाषाओं में सबटाइटल	మీ భాషల్లో సబ్‌టైటిల్స్
+Logos and backgrounds	लोगो और बैकग्राउंड	లోగోలు, నేపథ్యాలు
+Missing ratings and awards	छूटी हुई रेटिंग और पुरस्कार	లేని రేటింగ్‌లు, అవార్డులు
+TMDB adds film and series details, artwork and recommendations. Add a TMDB read access token, then choose which features to use.	TMDB फ़िल्मों और सीरीज़ के विवरण, आर्टवर्क और सुझाव जोड़ता है। TMDB रीड एक्सेस टोकन जोड़ें, फिर सुविधाएँ चुनें।	TMDB సినిమాలు, సిరీస్‌ల వివరాలు, ఆర్ట్‌వర్క్, సూచనలను చేరుస్తుంది. TMDB రీడ్ యాక్సెస్ టోకెన్ చేర్చి, కావలసిన ఫీచర్లను ఎంచుకోండి.
+Content filters	कंटेंट फ़िल्टर	కంటెంట్ ఫిల్టర్లు
+Language, genres, ratings and more	भाषा, जॉनर, रेटिंग और बहुत कुछ	భాష, జానర్లు, రేటింగ్‌లు, మరిన్ని
+MDBList brings ratings from several sites into title details. Add your API key to choose scores and show custom lists on Home.	MDBList कई साइटों की रेटिंग विवरण पेज पर लाता है। स्कोर चुनने और होम पर कस्टम सूचियाँ दिखाने के लिए अपनी API कुंजी जोड़ें।	MDBList అనేక సైట్‌ల రేటింగ్‌లను వివరాల పేజీకి తెస్తుంది. స్కోర్‌లు ఎంచుకోవడానికి, హోమ్‌లో కస్టమ్ జాబితాలు చూపడానికి మీ API కీని చేర్చండి.
+Optional logos and backgrounds for Hero and Details. Use a Fanart.tv project API key.	हीरो और विवरण के लिए वैकल्पिक लोगो और बैकग्राउंड। Fanart.tv प्रोजेक्ट API कुंजी इस्तेमाल करें।	హీరో, వివరాల కోసం ఐచ్ఛిక లోగోలు, నేపథ్యాలు. Fanart.tv ప్రాజెక్ట్ API కీని వాడండి.
+Project API key	प्रोजेक्ट API कुंजी	ప్రాజెక్ట్ API కీ
+OMDb fills in missing ratings, awards and age ratings when you open a title with an IMDb ID. Answers are kept for seven days.	IMDb ID वाला शीर्षक खोलने पर OMDb छूटी हुई रेटिंग, पुरस्कार और आयु रेटिंग भरता है। जवाब सात दिन रखे जाते हैं।	IMDb ID ఉన్న టైటిల్ తెరిచినప్పుడు OMDb లేని రేటింగ్‌లు, అవార్డులు, వయస్సు రేటింగ్‌లను నింపుతుంది. సమాధానాలు ఏడు రోజులు ఉంచబడతాయి.
+IMDb, Rotten Tomatoes and Metascore	IMDb, Rotten Tomatoes और Metascore	IMDb, Rotten Tomatoes, Metascore
+OMDb API key	OMDb API कुंजी	OMDb API కీ
+Saving a key checks it with one request.	कुंजी सहेजते समय एक अनुरोध से उसकी जाँच होती है।	కీని సేవ్ చేసినప్పుడు ఒక అభ్యర్థనతో అది తనిఖీ అవుతుంది.
+OpenSubtitles finds subtitles in the player. Add an API key and choose your languages. Signing in is optional and can increase your daily download limit.	OpenSubtitles प्लेयर में सबटाइटल ढूँढता है। API कुंजी जोड़ें और अपनी भाषाएँ चुनें। साइन इन वैकल्पिक है और रोज़ की डाउनलोड सीमा बढ़ा सकता है।	OpenSubtitles ప్లేయర్‌లో సబ్‌టైటిల్స్ కనుగొంటుంది. API కీ చేర్చి మీ భాషలను ఎంచుకోండి. సైన్ ఇన్ ఐచ్ఛికం, అది రోజువారీ డౌన్‌లోడ్ పరిమితిని పెంచవచ్చు.
+Search for subtitles in the selected languages. Keep at least one language selected.	चुनी हुई भाषाओं में सबटाइटल खोजें। कम से कम एक भाषा चुनी रखें।	ఎంచుకున్న భాషల్లో సబ్‌టైటిల్స్ వెతకండి. కనీసం ఒక భాషను ఎంచుకుని ఉంచండి.
+Choose TMDB feeds for the large banner on Home.	होम के बड़े बैनर के लिए TMDB फ़ीड चुनें।	హోమ్‌లోని పెద్ద బ్యానర్ కోసం TMDB ఫీడ్‌లను ఎంచుకోండి.
+Use TMDB backdrops and title logos.	TMDB के बैकग्राउंड और लोगो इस्तेमाल करें।	TMDB నేపథ్యాలు, టైటిల్ లోగోలను వాడండి.
+Suggest related films and series on the details page.	विवरण पेज पर संबंधित फ़िल्में और सीरीज़ सुझाएँ।	వివరాల పేజీలో సంబంధిత సినిమాలు, సిరీస్‌లను సూచించండి.
+Show other films in the same collection.	उसी संग्रह की दूसरी फ़िल्में दिखाएँ।	అదే కలెక్షన్‌లోని ఇతర సినిమాలను చూపించండి.
+List streaming services available in your country.	आपके देश में उपलब्ध स्ट्रीमिंग सेवाएँ दिखाएँ।	మీ దేశంలో అందుబాటులో ఉన్న స్ట్రీమింగ్ సేవలను చూపించండి.
+Show a still image for each episode when available.	उपलब्ध होने पर हर एपिसोड की तस्वीर दिखाएँ।	అందుబాటులో ఉంటే ప్రతి ఎపిసోడ్‌కు చిత్రాన్ని చూపించండి.
+Compare episode ratings across seasons.	सीज़न भर के एपिसोड की रेटिंग की तुलना करें।	సీజన్‌ల ఎపిసోడ్ రేటింగ్‌లను పోల్చండి.
+Show popular titles from your chosen services on Home.	चुनी हुई सेवाओं के लोकप्रिय शीर्षक होम पर दिखाएँ।	మీరు ఎంచుకున్న సేవల్లోని ప్రముఖ టైటిల్స్‌ను హోమ్‌లో చూపించండి.
+Add MDBList lists as rows on Home.	MDBList सूचियों को होम पर पंक्तियों के रूप में जोड़ें।	MDBList జాబితాలను హోమ్‌లో వరుసలుగా చేర్చండి.
+Show the Rotten Tomatoes audience score.	Rotten Tomatoes का दर्शक स्कोर दिखाएँ।	Rotten Tomatoes ప్రేక్షకుల స్కోర్‌ను చూపించండి.
+Show how Letterboxd members rated the film.	Letterboxd सदस्यों की रेटिंग दिखाएँ।	Letterboxd సభ్యుల రేటింగ్‌ను చూపించండి.
+Show the TMDB community rating.	TMDB समुदाय की रेटिंग दिखाएँ।	TMDB కమ్యూనిటీ రేటింగ్‌ను చూపించండి.
+Show the Trakt community rating.	Trakt समुदाय की रेटिंग दिखाएँ।	Trakt కమ్యూనిటీ రేటింగ్‌ను చూపించండి.
+Show the combined rating supplied by MDBList.	MDBList की संयुक्त रेटिंग दिखाएँ।	MDBList ఇచ్చే ఉమ్మడి రేటింగ్‌ను చూపించండి.
+Show the digital release date when known.	पता होने पर डिजिटल रिलीज़ की तारीख दिखाएँ।	తెలిసినప్పుడు డిజిటల్ విడుదల తేదీని చూపించండి.
+Show this score on title details.	यह स्कोर विवरण पेज पर दिखाएँ।	ఈ స్కోర్‌ను వివరాల పేజీలో చూపించండి.
+Add it in Integrations	इंटीग्रेशन में जोड़ें	ఇంటిగ్రేషన్‌లలో చేర్చండి
+Or use up to two add-on rows	या दो तक ऐड-ऑन पंक्तियाँ इस्तेमाल करें	లేదా రెండు వరకు యాడ్-ఆన్ వరుసలను వాడండి
+Two rows alternate titles in the order you pick them	दो पंक्तियों के शीर्षक आपके चुने क्रम में बारी-बारी से आते हैं	రెండు వరుసల టైటిల్స్ మీరు ఎంచుకున్న క్రమంలో ఒకదాని తర్వాత ఒకటి వస్తాయి
+Last 10 requests per add-on this session. Time averages successful replies.	इस सत्र में हर ऐड-ऑन के पिछले 10 अनुरोध। समय सफल जवाबों का औसत है।	ఈ సెషన్‌లో ప్రతి యాడ్-ఆన్ చివరి 10 అభ్యర్థనలు. సమయం విజయవంతమైన సమాధానాల సగటు.
+Test enabled add-ons	चालू ऐड-ऑन जाँचें	ఆన్‌లో ఉన్న యాడ్-ఆన్‌లను పరీక్షించండి
+Checks manifests only. No automatic tests or disabling.	सिर्फ़ मैनिफ़ेस्ट की जाँच होती है। अपने-आप कोई जाँच या बंद करना नहीं।	మ్యానిఫెస్ట్‌లను మాత్రమే తనిఖీ చేస్తుంది. ఆటోమేటిక్ పరీక్షలు లేదా ఆఫ్ చేయడం ఉండదు.
+No enabled add-ons.	कोई ऐड-ऑन चालू नहीं है।	ఆన్‌లో ఉన్న యాడ్-ఆన్‌లు లేవు.
+No data	कोई डेटा नहीं	డేటా లేదు
+No recent requests	हाल में कोई अनुरोध नहीं	ఇటీవలి అభ్యర్థనలు లేవు
+Last request failed	पिछला अनुरोध विफल रहा	చివరి అభ్యర్థన విఫలమైంది
+A TMDB token in Settings → Add-ons lets pova look up everything an actor is in.	सेटिंग → ऐड-ऑन में TMDB टोकन से pova किसी कलाकार का सारा काम ढूँढ सकता है।	సెట్టింగ్‌లు → యాడ్-ఆన్‌లలో TMDB టోకెన్‌తో pova ఒక నటుడి అన్ని చిత్రాలను కనుగొనగలదు.
+Artwork language	आर्टवर्क की भाषा	ఆర్ట్‌వర్క్ భాష
+Text-free	बिना टेक्स्ट	టెక్స్ట్ లేకుండా
+Home & layout	होम और लेआउट	హోమ్, లేఅవుట్
+Hold for 2× speed	2× गति के लिए दबाए रखें	2× వేగం కోసం నొక్కి పట్టుకోండి
+Double-tap to seek	आगे-पीछे जाने के लिए दो बार टैप	ముందుకు వెనక్కి వెళ్లడానికి రెండుసార్లు నొక్కండి
+Brightness swipe	चमक स्वाइप	ప్రకాశం స్వైప్
+Volume swipe	आवाज़ स्वाइप	వాల్యూమ్ స్వైప్
+Import subtitle font	सबटाइटल फ़ॉन्ट इंपोर्ट करें	సబ్‌టైటిల్ ఫాంట్ దిగుమతి చేయండి
+Smart sorting	स्मार्ट क्रम	స్మార్ట్ క్రమం
+Library & stats	लाइब्रेरी और आँकड़े	లైబ్రరీ, గణాంకాలు
+Enable Catalog and choose rows in Settings → Add-ons.	सेटिंग → ऐड-ऑन में कैटलॉग चालू करें और पंक्तियाँ चुनें।	సెట్టింగ్‌లు → యాడ్-ఆన్‌లలో కేటలాగ్‌ను ఆన్ చేసి వరుసలను ఎంచుకోండి.
+Hide CAM / TS	CAM / TS छिपाएँ	CAM / TS దాచండి
+Show all sources	सभी स्रोत दिखाएँ	అన్ని సోర్స్‌లను చూపించండి
+{0} hidden	{0} छिपे हुए	{0} దాచబడ్డాయి
+Any year	कोई भी साल	ఏ సంవత్సరమైనా
+Only TMDB Hero choices and Popular on streaming use these filters. Daily Top 10 stays unchanged. Fewer titles may appear.	ये फ़िल्टर सिर्फ़ TMDB हीरो और स्ट्रीमिंग पर लोकप्रिय में लगते हैं। डेली टॉप 10 वैसा ही रहता है। कम शीर्षक दिख सकते हैं।	ఈ ఫిల్టర్లు TMDB హీరో, స్ట్రీమింగ్‌లో ప్రముఖమైన వాటికి మాత్రమే వర్తిస్తాయి. డైలీ టాప్ 10 మారదు. తక్కువ టైటిల్స్ కనిపించవచ్చు.
+Choose the languages titles were made in.	शीर्षक जिन भाषाओं में बने, वे चुनें।	టైటిల్స్ రూపొందిన భాషలను ఎంచుకోండి.
+Include genres	जॉनर शामिल करें	జానర్లను చేర్చండి
+Match at least one selected genre.	चुने हुए कम से कम एक जॉनर से मेल खाएँ।	ఎంచుకున్న వాటిలో కనీసం ఒక జానర్‌కు సరిపోవాలి.
+Exclude genres	जॉनर हटाएँ	జానర్లను మినహాయించండి
+Hide titles with any selected genre.	चुने हुए किसी भी जॉनर के शीर्षक छिपाएँ।	ఎంచుకున్న ఏ జానర్ ఉన్న టైటిల్స్‌నైనా దాచండి.
+TMDB groups action with adventure and sci-fi with fantasy for series. Exclusions take priority.	TMDB सीरीज़ में ऐक्शन को एडवेंचर और साइ-फ़ाइ को फ़ैंटेसी के साथ रखता है। हटाए गए जॉनर पहले लागू होते हैं।	TMDB సిరీస్‌లలో యాక్షన్‌ను అడ్వెంచర్‌తో, సై-ఫైను ఫ్యాంటసీతో కలుపుతుంది. మినహాయింపులకే ప్రాధాన్యత.
+Release year from	रिलीज़ साल से	విడుదల సంవత్సరం నుండి
+Release year to	रिलीज़ साल तक	విడుదల సంవత్సరం వరకు
+Use the film’s release year or the year a series first aired.	फ़िल्म का रिलीज़ साल या सीरीज़ के पहले प्रसारण का साल।	సినిమా విడుదల సంవత్సరం లేదా సిరీస్ మొదట ప్రసారమైన సంవత్సరం.
+Minimum rating	न्यूनतम रेटिंग	కనీస రేటింగ్
+Any TMDB score	कोई भी TMDB स्कोर	ఏ TMDB స్కోర్ అయినా
+Minimum votes	न्यूनतम वोट	కనీస ఓట్లు
+Hide watched titles	देखे हुए शीर्षक छिपाएँ	చూసిన టైటిల్స్‌ను దాచండి
+Hide titles Pova can match to this profile’s watch history.	इस प्रोफ़ाइल के देखे हुए शीर्षक छिपाएँ, जिन्हें Pova पहचान सके।	ఈ ప్రొఫైల్ చూసిన చరిత్రతో Pova సరిపోల్చగల టైటిల్స్‌ను దాచండి.
+Apply filters	फ़िल्टर लागू करें	ఫిల్టర్లను వర్తింపజేయండి
+Gestures and speed	जेस्चर और गति	సంజ్ఞలు, వేగం
+Fonts, size and style	फ़ॉन्ट, आकार और स्टाइल	ఫాంట్‌లు, పరిమాణం, శైలి
+Quality and sorting	क्वालिटी और क्रम	నాణ్యత, క్రమం
+Manage profiles and PIN	प्रोफ़ाइल और PIN मैनेज करें	ప్రొఫైల్‌లు, PIN నిర్వహించండి
+This row comes to Home when it is on in Integrations.	इंटीग्रेशन में चालू होने पर यह पंक्ति होम पर आती है।	ఇంటిగ్రేషన్‌లలో ఆన్ అయినప్పుడు ఈ వరుస హోమ్‌లో వస్తుంది.
+Release to return to your speed	छोड़ते ही आपकी गति लौट आती है	వదిలితే మీ వేగం తిరిగి వస్తుంది
+Slide up or down on the left	बाईं ओर ऊपर या नीचे खिसकाएँ	ఎడమ వైపు పైకి లేదా కిందికి జరపండి
+Slide up or down on the right	दाईं ओर ऊपर या नीचे खिसकाएँ	కుడి వైపు పైకి లేదా కిందికి జరపండి
+Episodes and playback	एपिसोड और प्लेबैक	ఎపిసోడ్‌లు, ప్లేబ్యాక్
+Rank sources when choosing a stream	स्ट्रीम चुनते समय स्रोतों को क्रम दें	స్ట్రీమ్ ఎంచుకునేటప్పుడు సోర్స్‌లను క్రమబద్ధం చేయండి
+Mobile data	मोबाइल डेटा	మొబైల్ డేటా
+Prefer cached streams	कैश की हुई स्ट्रीम को प्राथमिकता	కాష్ చేసిన స్ట్రీమ్‌లకు ప్రాధాన్యత
+Within the same resolution	एक ही रेज़ोल्यूशन के भीतर	అదే రిజల్యూషన్‌లో
+Picture format	चित्र फ़ॉर्मैट	చిత్ర ఫార్మాట్
+Hide CAM and TS	CAM और TS छिपाएँ	CAM, TS దాచండి
+Show all sources to see hidden copies	छिपी हुई कॉपी देखने के लिए सभी स्रोत दिखाएँ	దాచిన కాపీలను చూడటానికి అన్ని సోర్స్‌లను చూపించండి
+Ranking uses source labels and display capabilities. Automatic episode playback keeps your previous source preferences.	क्रम स्रोत के लेबल और स्क्रीन की क्षमता से तय होता है। अगला एपिसोड अपने-आप चलने पर आपकी पिछली पसंद बनी रहती है।	క్రమం సోర్స్ లేబుల్‌లు, స్క్రీన్ సామర్థ్యాలను బట్టి ఉంటుంది. ఎపిసోడ్‌లు ఆటోమేటిక్‌గా ప్లే అయినప్పుడు మీ మునుపటి సోర్స్ ప్రాధాన్యతలు అలాగే ఉంటాయి.
+Manage providers and check health	प्रदाता मैनेज करें और स्थिति जाँचें	ప్రొవైడర్లను నిర్వహించండి, స్థితిని తనిఖీ చేయండి
+Choose a valid TTF or OTF font up to 20 MB.	20 MB तक का सही TTF या OTF फ़ॉन्ट चुनें।	20 MB వరకు సరైన TTF లేదా OTF ఫాంట్ ఎంచుకోండి.
+Loading font…	फ़ॉन्ट लोड हो रहा है…	ఫాంట్ లోడ్ అవుతోంది…
+Replace subtitle font	सबटाइटल फ़ॉन्ट बदलें	సబ్‌టైటిల్ ఫాంట్ మార్చండి
+TTF or OTF from this device	इस डिवाइस से TTF या OTF	ఈ పరికరం నుండి TTF లేదా OTF
+Use default font	डिफ़ॉल्ट फ़ॉन्ट इस्तेमाल करें	డిఫాల్ట్ ఫాంట్ వాడండి
+Remove the imported font	इंपोर्ट किया फ़ॉन्ट हटाएँ	దిగుమతి చేసిన ఫాంట్‌ను తొలగించండి
+Includes installed add-ons, app settings, saved titles, watch history, playback progress and custom lists.	इसमें ऐड-ऑन, ऐप सेटिंग, सहेजे शीर्षक, देखने का इतिहास, प्लेबैक प्रगति और कस्टम सूचियाँ शामिल हैं।	ఇన్‌స్టాల్ చేసిన యాడ్-ఆన్‌లు, యాప్ సెట్టింగ్‌లు, సేవ్ చేసిన టైటిల్స్, చూసిన చరిత్ర, ప్లేబ్యాక్ పురోగతి, కస్టమ్ జాబితాలు ఉంటాయి.
+Choose a Pova backup to restore your settings, add-ons and library.	सेटिंग, ऐड-ऑन और लाइब्रेरी वापस लाने के लिए Pova बैकअप चुनें।	మీ సెట్టింగ్‌లు, యాడ్-ఆన్‌లు, లైబ్రరీని పునరుద్ధరించడానికి Pova బ్యాకప్ ఎంచుకోండి.
+Reset appearance	दिखावट रीसेट करें	రూపాన్ని రీసెట్ చేయండి
+Reset playback	प्लेबैक रीसेट करें	ప్లేబ్యాక్‌ను రీసెట్ చేయండి
+Reset subtitles	सबटाइटल रीसेट करें	సబ్‌టైటిల్స్‌ను రీసెట్ చేయండి
+Restore gestures, playback defaults, skips, smart downloads and download alerts. Keep saved series choices.	जेस्चर, प्लेबैक, स्किप, स्मार्ट डाउनलोड और डाउनलोड सूचनाएँ डिफ़ॉल्ट पर लौटाएँ। सीरीज़ की सहेजी पसंद बनी रहती है।	సంజ్ఞలు, ప్లేబ్యాక్, స్కిప్‌లు, స్మార్ట్ డౌన్‌లోడ్‌లు, డౌన్‌లోడ్ హెచ్చరికలను డిఫాల్ట్‌కు మార్చండి. సిరీస్ ఎంపికలు అలాగే ఉంటాయి.
+Restore text size, background and edge. Keep your imported font.	टेक्स्ट का आकार, बैकग्राउंड और किनारा डिफ़ॉल्ट पर लौटाएँ। आपका इंपोर्ट किया फ़ॉन्ट बना रहता है।	టెక్స్ట్ పరిమాణం, నేపథ్యం, అంచును డిఫాల్ట్‌కు మార్చండి. మీరు దిగుమతి చేసిన ఫాంట్ అలాగే ఉంటుంది.
+TMDB refresh failed. Check connection and token.	TMDB रीफ़्रेश विफल। कनेक्शन और टोकन जाँचें।	TMDB రిఫ్రెష్ విఫలమైంది. కనెక్షన్, టోకెన్ తనిఖీ చేయండి.

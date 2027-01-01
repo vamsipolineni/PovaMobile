@@ -24,6 +24,7 @@ data class TitleFacts(
     val networks: List<String> = emptyList(), val studios: List<String> = emptyList(), val budget: Long = 0L, val revenue: Long = 0L,
     val cast: List<CastMember> = emptyList(), /** As it is written in the country, like 16+ or TV-MA. */ val age: String = "",
     val advisories: List<String> = emptyList(),
+    /** The next episode with its day, when one is announced. */ val next: EpisodeItem? = null,
 )
 
 /** What TMDB adds to the page of one title. */
@@ -37,7 +38,7 @@ data class TitleExtras(
 )
 
 /** Picture and story of one episode. */
-data class EpisodeStill(val picture: String?, val story: String, /** Out of ten; zero while nobody has voted. */ val score: Double = 0.0)
+data class EpisodeStill(val picture: String?, val story: String, /** Out of ten; zero while nobody has voted. */ val score: Double = 0.0, val name: String = "", val day: String = "")
 
 /** The most popular titles on one streaming service. */
 data class ServiceChart(val id: Int, val name: String, val titles: List<CatalogItem>, val country: String = "")
@@ -136,7 +137,7 @@ class Tmdb(private val token: String, private val base: String = CinemetaEnriche
         val show = kind == "tv"
         val page = get("$kind/$number?append_to_response=recommendations,similar,watch/providers,credits,${if (show) "content_ratings" else "release_dates"}") ?: return TitleExtras()
         fun titles(field: String) = page.optJSONObject(field)?.optJSONArray("results").objects().mapNotNull { title(it, show) }
-        val alike = if (!similar) emptyList() else titles("recommendations").ifEmpty { titles("similar") }.filter { it.posterUrl != null }.distinctBy { it.id }.take(15)
+        val alike = if (!similar) emptyList() else titles("recommendations").ifEmpty { titles("similar") }.filter { it.posterUrl != null }.distinctBy { it.id }.take(21)
         val belongs = page.optJSONObject("belongs_to_collection")?.optLong("id")?.takeIf { series && it != 0L }
         val films = belongs?.let { id -> get("collection/$id", 7 * Online.DAY) }?.let { found ->
             val parts = found.optJSONArray("parts").objects().mapNotNull { title(it, false) }.filter { it.posterUrl != null }
@@ -186,6 +187,10 @@ class Tmdb(private val token: String, private val base: String = CinemetaEnriche
         return TitleFacts(
             age = age(page, country),
             advisories = descriptors(page, country),
+            next = page.optJSONObject("next_episode_to_air")?.let { found ->
+                val day = found.optString("air_date").takeIf { it.length == 10 } ?: return@let null
+                EpisodeItem("", if (found.isNull("name")) "" else found.optString("name"), found.optInt("season_number"), found.optInt("episode_number"), thumbnail = null, overview = "", released = day)
+            },
             originalTitle = word("original_title").ifEmpty { word("original_name") }, status = word("status"),
             released = word("release_date").ifEmpty { word("first_air_date") }, runtime = if (minutes > 0) "$minutes min" else "", genres = names("genres"),
             countries = names("production_countries"), language = if (code.isEmpty() || code == "xx") "" else Locale(code).getDisplayLanguage(Locale.ENGLISH),
@@ -209,6 +214,7 @@ class Tmdb(private val token: String, private val base: String = CinemetaEnriche
             found.optInt("episode_number") to EpisodeStill(
                 found.optString("still_path").takeIf { it.startsWith("/") }?.let { "https://image.tmdb.org/t/p/w300$it" }, found.optString("overview"),
                 if (found.optInt("vote_count") > 0) found.optDouble("vote_average", 0.0).coerceIn(0.0, 10.0) else 0.0,
+                if (found.isNull("name")) "" else found.optString("name"), if (found.isNull("air_date")) "" else found.optString("air_date"),
             )
         }
     }

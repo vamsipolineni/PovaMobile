@@ -6,6 +6,13 @@ import com.pova.ui.data.CatalogItem
 import com.pova.ui.data.PovaStorage
 import org.json.JSONObject
 
+/** The first five are those of Settings. The others came later, and saved choices are numbers. */
+internal val playbackSpeeds = listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f, 0.5f, 1.75f)
+
+/** How fast [item] would play now: as it was chosen for the show, or else the usual speed. */
+internal fun speedOf(store: PovaStorage, profile: String, item: CatalogItem, usual: Int): Float =
+    playbackSpeeds[(SeriesChoices(store, seriesKey(profile, item)).speed ?: usual).coerceIn(0, playbackSpeeds.lastIndex)]
+
 internal fun seriesKey(profile: String, item: CatalogItem): String? {
     if (item.type.lowercase() !in setOf("series", "show", "anime") || item.isLive || item.id.isBlank()) return null
     val imdb = listOfNotNull(item.imdbKey,item.id).firstOrNull { it.matches(Regex("tt[0-9]+")) }
@@ -59,13 +66,21 @@ internal class SeriesChoices(private val store: PovaStorage, private val key: St
         data.put(field,choice?.json() as Any?)
         store.saveString(key,data.toString())
     }
-    fun delay(ms: Int) { if (key != null) store.saveString(key,data.put("delay",ms).toString()) }
+    /** How the picture fills the screen: 0 fit, 1 fill, 2 zoom. Null follows Settings. */
+    val picture get() = data.optInt("picture", -1).takeIf { it in 0..2 }
+    fun picture(index: Int?) {
+        if (key == null) return
+        if (index == null) data.remove("picture") else data.put("picture", index)
+        store.saveString(key, data.toString())
+    }
+    val drift = data.optDouble("drift", 0.0).takeIf { kotlin.math.abs(it) <= SubtitleTiming.LIMIT_DRIFT } ?: 0.0
+    fun delay(ms: Int, drift: Double = 0.0) { if (key != null) store.saveString(key, data.put("delay", ms).put("drift", drift).toString()) }
     fun reset() {
         manualAudio = true
         manualText = true
         pendingAudio = null
         pendingText = null
-        for (name in listOf("audio","text","delay")) data.remove(name)
+        for (name in listOf("audio","text","delay","drift")) data.remove(name)
         if (key != null) store.saveString(key,data.toString())
     }
 }

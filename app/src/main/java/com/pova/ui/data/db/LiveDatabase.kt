@@ -1,6 +1,7 @@
 package com.pova.ui.data.db
 
 import android.content.Context
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -22,6 +23,8 @@ data class ChannelEntity(
 @Entity(tableName = "programmes", primaryKeys = ["playlist", "guideId", "start"], indices = [Index("playlist", "end")])
 data class ProgrammeEntity(
     val playlist: String, val guideId: String, val start: Long, val end: Long, val title: String, val about: String, val picture: String?,
+    /** The name of an [com.pova.ui.data.EventKind], or nothing. */
+    @ColumnInfo(defaultValue = "") val event: String = "",
 )
 
 @Dao
@@ -51,21 +54,27 @@ interface LiveDao {
     @Query("SELECT * FROM programmes WHERE playlist = :playlist AND guideId = :guideId AND `end` > :from AND start < :to ORDER BY start")
     suspend fun between(playlist: String, guideId: String, from: Long, to: Long): List<ProgrammeEntity>
 
-    /** "playlist|guideId" of every channel the guide knows something about from now on. */
-    @Query("SELECT DISTINCT playlist || '|' || guideId FROM programmes WHERE `end` > :now")
-    suspend fun known(now: Long): List<String>
+    /** The events that are on now, those that began last first. */
+    @Query("SELECT * FROM programmes WHERE `end` > :now AND start <= :now AND event != '' ORDER BY start DESC LIMIT 300")
+    suspend fun eventsNow(now: Long): List<ProgrammeEntity>
+
 }
 
 /**
  * Channels and guides. They can always be fetched again, so they live apart from the library: a new shape of these tables may simply start empty,
  * and nothing that goes wrong here can touch what somebody saved.
  */
-@Database(entities = [ChannelEntity::class, ProgrammeEntity::class], version = 1, exportSchema = false)
+@Database(entities = [ChannelEntity::class, ProgrammeEntity::class], version = 2, exportSchema = false)
 abstract class LiveDatabase : RoomDatabase() {
     abstract fun live(): LiveDao
 
     companion object {
+        /** Channels from a file on the phone are not fetched again by themselves, so they have to come along. */
+        internal val WithEvents = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) = db.execSQL("ALTER TABLE programmes ADD COLUMN event TEXT NOT NULL DEFAULT ''")
+        }
+
         fun open(context: Context): LiveDatabase =
-            Room.databaseBuilder(context, LiveDatabase::class.java, "live.db").fallbackToDestructiveMigration().build()
+            Room.databaseBuilder(context, LiveDatabase::class.java, "live.db").addMigrations(WithEvents).fallbackToDestructiveMigration().build()
     }
 }

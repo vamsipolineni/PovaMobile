@@ -1,5 +1,58 @@
 # What changed in pova
 
+## 1.0.9
+
+### Films and series
+- Details pages have tabs: Episodes, More like this, and Details & cast. Each keeps its place and what it loaded.
+- More like this shows three posters in a row and scrolls down.
+- Mark one episode or a whole season as watched or unwatched. Hold an episode for its menu: play, download, watched and the full story.
+- Hide spoilers blurs pictures and stories of episodes you have not watched.
+- New Episode, New Season and Next Episode badges, and a countdown card for confirmed anime broadcasts.
+- Upcoming shows the broadcast times of saved anime. Anime airing schedules moved to Settings → Layout → Details page.
+- Rating maps keep certain scores even when only some episodes have one, and never guess from the position of an episode.
+
+### Home and Discover
+- Recently viewed row, other recommendations with one tap, and Don't recommend this.
+- Continue Watching and the hero say when a title ends, at the speed it is played at.
+- What are you in the mood for? on Discover.
+- Logos and backgrounds come from TMDB, then Fanart.tv, add-ons and MetaHub. Artwork no longer waits for the slowest of them, and a title in words no longer flashes before its logo.
+
+### Player
+- Picture size is remembered for each series, with a way back to the default.
+- Two-point subtitle sync for subtitles that drift away.
+- Stream information shows bitrate, frame rate, dynamic range and dropped frames.
+
+### Live TV
+- Swipe left or right to change the channel.
+- Events now, from the TV guide, and up to ten recently watched channels.
+
+### Downloads
+- Download chosen episodes or a whole season. One, two or three at once, and only over Wi-Fi if you like.
+
+### Settings
+- Search settings; a result opens its page and lights up the row.
+- Backups can have a password (AES-256) and can then carry your API keys.
+- Storage shows and empties pictures, details and subtitles separately.
+- App font: Pova Original, Rounded, Google Sans Flex or System default.
+
+### Smoother
+- Tabs, options, themes, styles and fonts glide or fade to the chosen one instead of jumping. The content below a tab, and another season, come in softly.
+
+### Tidied up
+- Your year is only in Settings, no longer a second time in Library & stats. Old parts nothing used are gone.
+
+### Fixed
+- Logins of Trakt, SIMKL and AniList are encrypted, and keys, logins and playlists stay out of the backup of the phone.
+- Source rules for mobile data and picture format are followed when the next episode starts by itself.
+- The player starts at the saved place instead of loading the beginning first.
+- A download says that the phone is full before it starts.
+- Films and series wait less for slow artwork providers, and two screens never ask for the same schedule twice.
+- A poster that does not load shows the name, is asked for again and comes back with the connection. One that is missing or gone is replaced.
+- Rows of Home, TMDB rows, lists, cast pages and channel logos that did not answer come back by themselves.
+- Facts an add-on leaves empty are never read as "null", and a page that leaves out its poster keeps the one from the list.
+- Titles that an add-on calls "anime" or "other" get their full details.
+- Search says when add-ons did not answer, instead of "No matching titles", and can be tried again.
+
 ## 1.0.8
 
 - Series Details now uses swipeable episode cards with artwork, progress and short descriptions.

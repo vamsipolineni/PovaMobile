@@ -167,9 +167,11 @@ class DiscoverViewModel(private val storage: PovaStorage, private val session: A
                                     } catch (e: Exception) {
                                         null
                                     }
-                                    val minutes = facts?.first?.let(::runtimeMinutes)
+                                    // No answer is not kept as "nobody knows".
+                                    if (facts == null) return@withPermit
+                                    val minutes = facts.first.let(::runtimeMinutes)
                                     if (timed || minutes != null) lengths[key(item)] = minutes ?: 0
-                                    genres[key(item)] = facts?.second.orEmpty()
+                                    genres[key(item)] = facts.second
                                 }
                             }
                         }
@@ -237,6 +239,9 @@ class DiscoverViewModel(private val storage: PovaStorage, private val session: A
         return if (page != null && page.item.description.isNotBlank() && page.episodes.size <= 1) false else null
     }
 
+    /** What there is for each mood. */
+    val moods = Later<List<Pair<com.pova.ui.data.Mood, List<CatalogItem>>>>(emptyList())
+
     // Coming soon
     val upcoming = mutableStateListOf<ComingUp>().apply { addAll(decodeUpcoming(storage.getString(UPCOMING, ""))) }
     var isLoadingUpcoming by mutableStateOf(false)
@@ -246,11 +251,15 @@ class DiscoverViewModel(private val storage: PovaStorage, private val session: A
     private var loading: Job? = null
 
     /** Shows that were saved when the calendar was last made, so a change is noticed. */
-    private fun mark(shows: List<CatalogItem>) = java.time.LocalDate.now().toString() + "|" + shows.map(::key).sorted().joinToString(",")
+    private fun mark(shows: List<CatalogItem>) = java.time.LocalDate.now().toString() + (if (airs) "|broadcasts" else "") + "|" + shows.map(::key).sorted().joinToString(",")
+
+    /** Whether AniList is asked for the times of anime. Without that, nothing is asked there. */
+    private val airs get() = storage.getBool("anime_airing", false)
 
     fun refreshUpcoming(context: Context, saved: List<CatalogItem>, force: Boolean = false) {
         val shows = saved.filter { it.isShow }.take(60)
         val mark = mark(shows)
+        val asks = airs
         if (session.isOffline || (!force && storage.getString(UPCOMING_FOR, "") == mark)) return
         val app = context.applicationContext
         val before = loading
@@ -258,7 +267,7 @@ class DiscoverViewModel(private val storage: PovaStorage, private val session: A
             before?.cancelAndJoin()
             isLoadingUpcoming = true
             try {
-                val result = loadUpcoming(shows) { episodesOf(app, session.installedAddons, it) }
+                val result = loadUpcoming(shows, { if (asks) com.pova.ui.data.OptionalMedia.airing(it) else null }) { episodesOf(app, session.installedAddons, it) }
                 // With no answers at all the old calendar is better than an empty one.
                 upcomingFailed = shows.isNotEmpty() && result.failed == shows.size
                 if (upcomingFailed) return@launch

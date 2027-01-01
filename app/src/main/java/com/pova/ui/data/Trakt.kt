@@ -190,6 +190,10 @@ class TraktAccount(
         listBody(listOf(item))?.let { push(if (watched) "sync/history" else "sync/history/remove", it) }
     }
 
+    override suspend fun onEpisodes(item: CatalogItem, episodes: List<Pair<String, EpisodeSpot>>, watched: Boolean) {
+        episodesBody(item, episodes.map { it.second }, if (watched) Instant.now().toString() else null)?.let { push(if (watched) "sync/history" else "sync/history/remove", it) }
+    }
+
     override suspend fun onPlaying(item: CatalogItem, videoId: String, spot: EpisodeSpot?, percent: Float, playing: Boolean) = scrobble(item, spot, percent, playing)
 
     /** Tells Trakt what is playing. A film that was finished offline is sent later. */
@@ -256,6 +260,16 @@ internal fun historyBody(item: CatalogItem, spot: EpisodeSpot?, at: Instant = In
     val episode = JSONObject().put("number", spot.episode).put("watched_at", at.toString())
     val season = JSONObject().put("number", spot.season).put("episodes", JSONArray().put(episode))
     return JSONObject().put("shows", JSONArray().put(about.put("seasons", JSONArray().put(season))))
+}
+
+/** Several episodes of one show. Without [at] they are only named, for taking them off again. */
+internal fun episodesBody(item: CatalogItem, spots: List<EpisodeSpot>, at: String?): JSONObject? {
+    val about = ids(item) ?: return null
+    if (spots.isEmpty()) return null
+    val seasons = spots.distinct().groupBy { it.season }.map { (season, own) ->
+        JSONObject().put("number", season).put("episodes", JSONArray(own.map { spot -> JSONObject().put("number", spot.episode).apply { at?.let { put("watched_at", it) } } }))
+    }
+    return JSONObject().put("shows", JSONArray().put(about.put("seasons", JSONArray(seasons))))
 }
 
 internal fun traktItem(row: JSONObject): CatalogItem? {

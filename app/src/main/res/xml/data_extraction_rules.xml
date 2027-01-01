@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Add-on addresses can hold somebody's key, so Google keeps a copy only where it cannot read it. Channels carry the password of their playlist and are loaded again. -->
+<data-extraction-rules>
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <exclude domain="database" path="live.db" />
+        <exclude domain="database" path="live.db-wal" />
+        <exclude domain="database" path="live.db-shm" />
+        <exclude domain="database" path="live.db-journal" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="database" path="live.db" />
+        <exclude domain="database" path="live.db-wal" />
+        <exclude domain="database" path="live.db-shm" />
+        <exclude domain="database" path="live.db-journal" />
+    </device-transfer>
+</data-extraction-rules>

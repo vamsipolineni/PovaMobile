@@ -151,23 +151,27 @@ class HeaderLoadingRegressionTest {
         rule.onNodeWithText("Cast").assertIsDisplayed()
     }
 
-    @Test fun delayedEpisodesAndCastFillTheirOwnSlots() {
+    @Test fun delayedEpisodesAndCastFillTheirOwnTabs() {
         render { ContentDetailsScreen(series, it) }
-        val cast = rule.onNodeWithText("Cast")
-        cast.assertIsDisplayed()
-        val before = cast.fetchSemanticsNode().boundsInRoot.top
+        fun open(tab: String) { rule.onAllNodesWithText(tab).onFirst().performClick(); settle() }
+        // Only the open tab is there at all.
+        rule.onNodeWithText("Cast").assertDoesNotExist()
         rule.onNodeWithText("Arrival", useUnmergedTree = true).assertDoesNotExist()
+        open("Details & cast")
+        rule.onNodeWithText("Cast").assertIsDisplayed()
         val episode = EpisodeItem("s1e1", "Arrival", 1, 1, thumbnail = null, overview = "", released = "")
         val page = FullMeta(series, emptyList(), listOf(episode))
+        // The episodes come while another tab is open, and the cast still waits.
         update { state.detailsMeta = page }
+        rule.onNodeWithText("Cast").assertIsDisplayed()
+        rule.onNodeWithText("Iris Lane").assertDoesNotExist()
+        rule.onNodeWithText("Arrival", useUnmergedTree = true).assertDoesNotExist()
+        open("Episodes")
         rule.onNodeWithText("Arrival", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithText("E1", useUnmergedTree = true).assertIsDisplayed()
-        // Three placeholder rows collapse to a single episode while the cast still waits.
-        assertTrue(before > cast.fetchSemanticsNode().boundsInRoot.top)
-        rule.onNodeWithText("Iris Lane").assertDoesNotExist()
         update { state.detailsMeta = page.copy(cast = listOf("Iris Lane")) }
+        open("Details & cast")
         rule.onNodeWithText("Iris Lane", useUnmergedTree = true).assertIsDisplayed()
-        rule.onNodeWithText("Arrival", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test fun terminalEmptyResponseRemovesShimmerAndRetryCanComplete() {

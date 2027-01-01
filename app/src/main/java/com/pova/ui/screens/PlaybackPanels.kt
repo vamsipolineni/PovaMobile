@@ -105,13 +105,3 @@ internal fun SourceSheet(state: PovaAppState) {
         }
     }
 }
-
-@Composable
-internal fun PlayerOption(text:String,selected:Boolean=false,onClick:()->Unit) {
-    val accent = LocalPovaColors.current.accent
-    Row(Modifier.fillMaxWidth().clip(PovaShape.small).background(if(selected)accent.copy(.17f) else Color.Transparent)
-        .clickable(onClick=onClick).padding(12.dp),verticalAlignment=Alignment.CenterVertically){
-        Text(text,Modifier.weight(1f),color=Color.White,fontSize=PovaTextSize.body,maxLines=2,overflow=TextOverflow.Ellipsis)
-        if(selected)Icon(Icons.Rounded.Check,null,tint=accent)
-    }
-}

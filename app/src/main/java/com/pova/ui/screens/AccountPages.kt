@@ -126,7 +126,7 @@ import com.pova.ui.components.pane
 import com.pova.ui.data.Lang
 import com.pova.ui.model.PovaAppState
 import com.pova.ui.theme.LocalPovaColors
-import com.pova.ui.theme.PovaBodyFont
+import com.pova.ui.theme.LocalAppFont
 import com.pova.ui.theme.PovaSpace
 import com.pova.ui.theme.PovaTextSize
 
@@ -185,7 +185,7 @@ private fun Sign(size: Int) = Row(horizontalArrangement = Arrangement.spacedBy(P
     Image(painterResource(R.drawable.pova_logo), null, Modifier.size(size.dp))
     NameText(
         buildAnnotatedString { append("POVA"); withStyle(SpanStyle(color = Color(0xFFE50914))) { append(".") } },
-        color = Color.White, fontSize = (size * 0.66f).sp, fontFamily = PovaBodyFont, fontWeight = FontWeight.ExtraBold, letterSpacing = (size * 0.12f).sp,
+        color = Color.White, fontSize = (size * 0.66f).sp, fontFamily = LocalAppFont.current.body, fontWeight = FontWeight.ExtraBold, letterSpacing = (size * 0.12f).sp,
     )
 }
 
@@ -316,7 +316,7 @@ internal fun EntryField(label: String, value: String, icon: ImageVector, type: K
         BasicTextField(
             value, onChange, Modifier.weight(1f).leavesWithArrows().padding(vertical = PovaSpace.small).focusRequester(touch).onFocusChanged { focused = it.isFocused }.semantics { contentDescription = name },
             singleLine = true, cursorBrush = SolidColor(c.accent),
-            textStyle = TextStyle(color = Color.White, fontSize = PovaTextSize.title, fontFamily = PovaBodyFont, fontWeight = FontWeight.SemiBold),
+            textStyle = TextStyle(color = Color.White, fontSize = PovaTextSize.title, fontFamily = LocalAppFont.current.body, fontWeight = FontWeight.SemiBold),
             visualTransformation = if (isSecret && !open) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions = KeyboardOptions(keyboardType = type, imeAction = if (last) ImeAction.Done else ImeAction.Next, autoCorrectEnabled = false),
             keyboardActions = if (last) KeyboardActions(onDone = { onGo() }) else KeyboardActions.Default,
@@ -370,7 +370,7 @@ internal fun AccountPage(state: PovaAppState) = Column(verticalArrangement = Arr
     )
     GroupTitle("What stays on this device")
     GlassGroup(
-        { GlassRow("Sources", "Add them once on each device", Icons.Rounded.Extension, { state.settingsSubRoute = "discovery" }) },
+        { GlassRow("Add-ons", "Add them once on each device", Icons.Rounded.Extension, { state.settingsSubRoute = "discovery" }) },
         { GlassRow("Photos and PINs", "Your own photos and the PIN of each profile", Icons.Rounded.Lock, people) },
         { GlassRow("Downloads", "Offline films and episodes", Icons.Rounded.Download, library("Downloads")) },
         if (BuildConfig.PRIVACY_URL.isBlank()) null else ({ GlassRow("What pova keeps about you", BuildConfig.PRIVACY_URL.removePrefix("https://"), Icons.Rounded.PrivacyTip, openPrivacy(state)) }),

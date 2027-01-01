@@ -32,6 +32,7 @@ import com.pova.ui.data.FastDownloadTask
 import com.pova.ui.data.PovaDownloader
 import com.pova.ui.data.catalogRowTitle
 import com.pova.ui.data.execute
+import com.pova.ui.data.from
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -47,9 +48,18 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
     override suspend fun doWork(): Result {
         val app = PovaApp.ready()
         val task = PovaDownloader.find(taskId) ?: return Result.success()
-        if (task.status == FastDownloadStatus.PAUSED || task.status == FastDownloadStatus.COMPLETED) return Result.success()
+        if (task.status == FastDownloadStatus.PAUSED || task.status == FastDownloadStatus.COMPLETED) {
+            PovaDownloader.finished(applicationContext, taskId)
+            return Result.success()
+        }
         promote(task)
-        return coroutineScope {
+        val result = transfer(app, task)
+        // Not when Android only takes a break: then this one keeps its turn.
+        PovaDownloader.finished(applicationContext, taskId)
+        return result
+    }
+
+    private suspend fun transfer(app: PovaApp, task: FastDownloadTask): Result = coroutineScope {
             val updates = launch {
                 val manager = applicationContext.getSystemService(NotificationManager::class.java)
                 var shown = -1
@@ -61,7 +71,11 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 }
             }
             try {
-                task.execute(DownloadEngine(), { freshLink(it, app.storage.loadAddons()) }) { PovaDownloader.save(task) }
+                if (task.url.isBlank() && !findSource(task, app.storage, com.pova.ui.data.StreamDevice.from(applicationContext))) {
+                    task.status = FastDownloadStatus.FAILED
+                    task.errorMessage = "No source for this episode. Try again later"
+                    PovaDownloader.save(task)
+                } else task.execute(DownloadEngine(), { freshLink(it, app.storage.loadAddons()) }) { PovaDownloader.save(task) }
                 updates.cancel()
                 if (task.status == FastDownloadStatus.COMPLETED || task.status == FastDownloadStatus.FAILED) {
                     val manager = applicationContext.getSystemService(NotificationManager::class.java)
@@ -81,7 +95,6 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 updates.cancel()
             }
         }
-    }
 
     /** Android can refuse a foreground start from the background; the download then runs as ordinary work. */
     private suspend fun promote(task: FastDownloadTask) {
@@ -130,13 +143,13 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         internal const val KEY_ID = "task_id"
         private fun name(id: String) = "download_$id"
 
-        fun start(context: Context, id: String) {
+        fun start(context: Context, id: String, onlyWifi: Boolean, again: Boolean) {
             val request = OneTimeWorkRequestBuilder<DownloadWorker>()
                 .setInputData(workDataOf(KEY_ID to id))
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(if (onlyWifi) NetworkType.UNMETERED else NetworkType.CONNECTED).build())
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                 .build()
-            WorkManager.getInstance(context).enqueueUniqueWork(name(id), ExistingWorkPolicy.REPLACE, request)
+            WorkManager.getInstance(context).enqueueUniqueWork(name(id), if (again) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, request)
         }
 
         fun cancel(context: Context, id: String) {

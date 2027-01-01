@@ -45,7 +45,7 @@ internal val licences = listOf(
     Licence("MaterialKolor, Colormath", "MIT", "MaterialKolor-MIT.txt", "Colormath-MIT.txt"),
     Licence("Fluent Emoji", "MIT · Microsoft", "FluentEmoji-MIT.txt"),
     Licence("Public Suffix List", "MPL 2.0", "MPL-2.0.txt"),
-    Licence("Fonts", "SIL Open Font License 1.1", "Inter-OFL.txt"),
+    Licence("Fonts", "SIL Open Font License 1.1", "Inter-OFL.txt", "GoogleSansFlex-OFL.txt", "RobotoFlex-OFL.txt"),
 )
 
 /** The words TMDB asks for in its terms, so they are not translated. */

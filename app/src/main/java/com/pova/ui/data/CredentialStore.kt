@@ -16,6 +16,12 @@ import javax.crypto.spec.GCMParameterSpec
 internal val credentialNames = setOf("daily_token", "mdblist_api_key", Omdb.KEY, OptionalMedia.KEY,
     "opensubtitles_key", "opensubtitles_password", "opensubtitles_token")
 
+internal const val PLAYLISTS_KEY = "live_playlists"
+private val siteLogins = setOf("trakt_access", "trakt_refresh", "trakt_secret", "simkl_access", "simkl_refresh", "anilist_access")
+
+/** Whether [name] is kept encrypted: keys, playlists with their passwords, and the logins of each profile, such as "trakt_access@p2". */
+internal fun isCredential(name: String) = name in credentialNames || name == PLAYLISTS_KEY || name.substringBefore('@') in siteLogins
+
 private fun deviceKey(name: String, create: Boolean): SecretKey {
     val alias = "com.pova.ui.credentials.v1.$name"
     val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -36,9 +42,12 @@ internal class CredentialStore(
     private val values = ConcurrentHashMap<String,String>()
     private val failures = ConcurrentHashMap.newKeySet<String>()
     val notice = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
-    private var loaded = false
+    @Volatile private var loaded = false
 
-    private fun file(name: String) = AtomicFile(File(folder,"credential-$name.bin"))
+    // The name of a profile can hold any letter, a file name cannot.
+    private fun file(name: String) = AtomicFile(File(folder,PREFIX + java.net.URLEncoder.encode(name,"UTF-8") + SUFFIX))
+    private fun written(): List<String> = folder.list().orEmpty().filter { it.startsWith(PREFIX) && it.endsWith(SUFFIX) }
+        .mapNotNull { runCatching { java.net.URLDecoder.decode(it.removePrefix(PREFIX).removeSuffix(SUFFIX),"UTF-8") }.getOrNull() }
     private fun read(name: String): String {
         val bytes = file(name).readFully()
         require(bytes.size >= 29 && bytes[0].toInt() == 1)
@@ -78,6 +87,12 @@ internal class CredentialStore(
             "mdblist_api_key" -> "MDBList"
             Omdb.KEY -> "OMDb"
             OptionalMedia.KEY -> "Fanart.tv"
+            PLAYLISTS_KEY -> "Live TV"
+            else -> null
+        } ?: when(name.substringBefore('_')) {
+            "trakt" -> "Trakt"
+            "simkl" -> "SIMKL"
+            "anilist" -> "AniList"
             else -> "OpenSubtitles"
         }
         notice.value = when(e) {
@@ -89,7 +104,7 @@ internal class CredentialStore(
     }
     @Synchronized fun load() {
         if (loaded) return
-        for (name in credentialNames) {
+        for (name in credentialNames + (written() + prefs.all.keys).filter(::isCredential)) {
             val old = prefs.all[name] as? String
             try {
                 val current = try { read(name) } catch (_: java.io.FileNotFoundException) { null }
@@ -107,10 +122,10 @@ internal class CredentialStore(
         }
         loaded = true
     }
-    fun get(name: String, default: String) = values[name] ?: default
+    fun get(name: String, default: String) = values[name] ?: (if (loaded) null else runCatching { prefs.getString(name,null) }.getOrNull()) ?: default
 
     @Synchronized fun save(name: String, value: String, enqueue: (suspend () -> Unit) -> Unit) {
-        require(name in credentialNames)
+        require(isCredential(name))
         // Settings persists unchanged fields too. Never erase unreadable ciphertext on an unrelated save.
         if ((values[name].orEmpty() == value && name !in failures) ||
             (value.isEmpty() && name in failures && !values.containsKey(name))) return
@@ -118,5 +133,10 @@ internal class CredentialStore(
         enqueue {
             try { write(name,value) } catch (e: Exception) { problem(name,e) }
         }
+    }
+
+    private companion object {
+        const val PREFIX = "credential-"
+        const val SUFFIX = ".bin"
     }
 }

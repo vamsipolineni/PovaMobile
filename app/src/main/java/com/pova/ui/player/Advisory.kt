@@ -27,6 +27,13 @@ internal fun swipeTarget(start: Long, distance: Float, width: Int, duration: Lon
     return (start + change.toLong()).coerceIn(0L, duration)
 }
 
+/** The channel a swipe leads to: 1 the next, -1 the one before, 0 when it was too short. Like turning a page, the next comes from the right. */
+internal fun channelSwipe(distance: Float, width: Int): Int = when {
+    width <= 0 || abs(distance) < width * 0.14f -> 0
+    distance < 0 -> 1
+    else -> -1
+}
+
 internal fun seekLabel(start: Long, target: Long): String {
     val sign = if (target < start) "−" else "+"
     return "${formatTimeMs(target)}  ($sign${formatTimeMs(abs(target - start))})"

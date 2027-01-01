@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 9 to 11: only copies that Google cannot read. -->
+<full-backup-content>
+    <include domain="sharedpref" path="." requireFlags="clientSideEncryption" />
+    <include domain="database" path="pova.db" requireFlags="clientSideEncryption" />
+    <include domain="database" path="pova.db-wal" requireFlags="clientSideEncryption" />
+    <include domain="database" path="pova.db-shm" requireFlags="clientSideEncryption" />
+    <include domain="file" path="." requireFlags="clientSideEncryption" />
+</full-backup-content>

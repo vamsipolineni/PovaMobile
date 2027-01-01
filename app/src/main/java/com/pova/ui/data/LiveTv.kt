@@ -127,7 +127,7 @@ class LiveTv(private val context: Context, private val storage: PovaStorage, pri
                             input, now - 30 * 60_000L, to,
                             idFor = { id, names -> (byId[id.lowercase()] ?: names.firstNotNullOfOrNull { byName[plainChannelName(it)] })?.takeIf(taken::add) },
                         ) {
-                            waiting += ProgrammeEntity(playlist.id, it.guideId, it.start, it.end, it.title, it.about, it.picture)
+                            waiting += ProgrammeEntity(playlist.id, it.guideId, it.start, it.end, it.title, it.about, it.picture, it.event?.name.orEmpty())
                             if (waiting.size >= 500) { dao.putProgrammes(waiting); waiting.clear() }
                         }
                     }
@@ -147,7 +147,17 @@ class LiveTv(private val context: Context, private val storage: PovaStorage, pri
 
     suspend fun upNext(channel: LiveChannel, now: Long): List<Programme> = dao.upNext(channel.playlist, channel.guideId, now).map { it.toProgramme() }
     suspend fun between(channel: LiveChannel, from: Long, to: Long): List<Programme> = dao.between(channel.playlist, channel.guideId, from, to).map { it.toProgramme() }
-    suspend fun inGuide(now: Long): Set<String> = dao.known(now).toSet()
+    /** The events that are on now, with the first channel that shows each. The order is that of the channels. */
+    suspend fun eventsNow(channels: List<LiveChannel>, now: Long): List<LiveEvent> {
+        val found = dao.eventsNow(now)
+        if (found.isEmpty()) return emptyList()
+        return withContext(Work.heavy) {
+            val on = found.associateBy { it.playlist to it.guideId }
+            // Playlists have most channels several times, in other sizes.
+            channels.mapNotNull { channel -> on[channel.playlist to channel.guideId]?.toProgramme()?.let { show -> show.event?.let { LiveEvent(channel, show, it) } } }
+                .distinctBy { Triple(it.programme.title.lowercase(), it.programme.start, it.programme.end) }.take(MOST_EVENTS)
+        }
+    }
 
     fun favourites(profile: String): List<String> = strings("live_favourites|$profile")
     fun saveFavourites(profile: String, keys: List<String>) = storage.saveString("live_favourites|$profile", JSONArray(keys).toString())
@@ -155,6 +165,8 @@ class LiveTv(private val context: Context, private val storage: PovaStorage, pri
     fun saveGroup(profile: String, group: String) = storage.saveString("live_group|$profile", group)
     fun last(profile: String): String = storage.getString("live_last|$profile", "")
     fun saveLast(profile: String, key: String) = storage.saveString("live_last|$profile", key)
+    fun recent(profile: String): List<String> = strings("live_recent|$profile")
+    fun saveRecent(profile: String, keys: List<String>) = storage.saveString("live_recent|$profile", JSONArray(keys).toString())
 
     private suspend fun <T> open(playlist: Playlist, read: (InputStream) -> T): T =
         if (playlist.url.isBlank()) runInterruptible(Dispatchers.IO) { File(files, playlist.id).inputStream().use(read) } else fetch(playlist.url, read)
@@ -183,9 +195,10 @@ class LiveTv(private val context: Context, private val storage: PovaStorage, pri
         headers.lines().filter { ": " in it }.associate { it.substringBefore(": ") to it.substringAfter(": ") }, guideId,
     )
 
-    private fun ProgrammeEntity.toProgramme() = Programme(guideId, start, end, title, about, picture)
+    private fun ProgrammeEntity.toProgramme() = Programme(guideId, start, end, title, about, picture, EventKind.entries.firstOrNull { it.name == event })
 
     companion object {
-        private const val PLAYLISTS = "live_playlists"
+        private const val PLAYLISTS = PLAYLISTS_KEY
+        private const val MOST_EVENTS = 20
     }
 }

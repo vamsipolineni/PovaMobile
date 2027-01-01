@@ -166,7 +166,7 @@ internal fun enqueueVideo(context: Context, state: PovaAppState, source: StreamS
             about = about,
         )
     }.onSuccess {
-        state.toastMessage = "Fast download started (up to 6x)"
+        state.toastMessage = if (PovaDownloader.onlyWifi()) "Added. Downloads wait for Wi-Fi" else "Fast download started (up to 6x)"
     }.onFailure {
         state.toastMessage = "Download unavailable"
     }.isSuccess
@@ -198,7 +198,7 @@ private fun downloadNote(task: com.pova.ui.data.FastDownloadTask): String {
     val what = when (task.status) {
         FastDownloadStatus.FAILED -> task.errorMessage.ifBlank { "Failed" }
         FastDownloadStatus.PAUSED -> "Paused · ${task.percent}%"
-        FastDownloadStatus.QUEUED -> "Starting…"
+        FastDownloadStatus.QUEUED -> if (PovaDownloader.waitsForTurn(task)) "Waiting its turn" else if (PovaDownloader.onlyWifi()) "Waiting for Wi-Fi" else "Starting…"
         else -> "${task.percent}%"
     }
     val speed = if (running && task.speedBytesPerSec > 0L) "${formatDownloadBytes(task.speedBytesPerSec)}/s" else ""
@@ -429,7 +429,7 @@ internal fun DownloadShelf(state: PovaAppState) {
 }
 
 /** Android 13 shows download progress only after asking. Downloads run either way. */
-private fun askForDownloadNotice(context: Context) {
+internal fun askForDownloadNotice(context: Context) {
     val permission = "android.permission.POST_NOTIFICATIONS"
     val activity = context as? android.app.Activity ?: return
     if (android.os.Build.VERSION.SDK_INT >= 33 &&

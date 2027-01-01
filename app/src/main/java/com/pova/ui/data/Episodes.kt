@@ -33,12 +33,11 @@ fun StreamSource.taste() = SourceTaste(addonName, name, sourceFacts(this).qualit
 fun closestSource(sources: List<StreamSource>, taste: SourceTaste?): StreamSource? {
     val playable = sources.filter { !it.url.isNullOrBlank() }
     if (taste == null) return playable.firstOrNull()
-    return playable.maxByOrNull { source ->
-        (if (source.addonName == taste.addonName) 4 else 0) +
-            (if (sourceFacts(source).quality == taste.quality) 3 else 0) +
-            (if (source.name == taste.name) 1 else 0)
-    }
+    return playable.maxByOrNull { it.likeness(taste) }
 }
+
+internal fun StreamSource.likeness(taste: SourceTaste?): Int = if (taste == null) 0 else
+    (if (addonName == taste.addonName) 4 else 0) + (if (sourceFacts(this).quality == taste.quality) 3 else 0) + (if (name == taste.name) 1 else 0)
 
 /** Every episode of [show] the add-ons know of, or Cinemeta when they know none. */
 suspend fun episodesOf(context: android.content.Context, addons: List<InstalledAddon>, show: CatalogItem): List<EpisodeItem> {

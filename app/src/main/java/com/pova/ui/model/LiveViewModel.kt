@@ -96,6 +96,24 @@ class LiveViewModel(context: Context, storage: PovaStorage, private val profiles
     private var lastChange by mutableIntStateOf(0)
     val last by derivedStateOf { lastChange; byKey[tv.last(profiles.activeProfile.id)] }
 
+    /** Channels that were watched for a while, the last one first. Flicking past one does not count. */
+    private val recentKeys by derivedStateOf { lastChange; tv.recent(profiles.activeProfile.id) }
+    /** Without the one that has the large card. */
+    val recent by derivedStateOf { recentKeys.mapNotNull(byKey::get).filter { it.key != last?.key }.take(MOST_RECENT) }
+    internal var settleMs = 10_000L
+    private var settling: Job? = null
+    private fun noteWatched(channel: LiveChannel) {
+        val id = profiles.activeProfile.id
+        // One more is kept: the one with the large card is not in the row.
+        tv.saveRecent(id, (listOf(channel.key) + tv.recent(id).filter { it != channel.key }).take(MOST_RECENT + 1))
+        lastChange++
+    }
+
+    /** Matches, concerts and other events that are on now. */
+    var events by mutableStateOf<List<com.pova.ui.data.LiveEvent>>(emptyList())
+        private set
+    suspend fun findEvents() { onMain { events = tv.eventsNow(channels, now) } }
+
     /** The time pages show. It moves twice a minute while one of them is open. */
     var now by mutableLongStateOf(System.currentTimeMillis())
     /** Replaced in tests, where it is always the same evening. */
@@ -248,10 +266,12 @@ class LiveViewModel(context: Context, storage: PovaStorage, private val profiles
         start(channel)
     }
 
-    fun step(from: LiveChannel, by: Int) {
+    fun step(from: LiveChannel, by: Int) { beside(from, by)?.let(::start) }
+
+    /** The channel [by] places further. */
+    fun beside(from: LiveChannel, by: Int): LiveChannel? {
         val keys = lane.filter { it in byKey }
-        if (keys.size < 2) return
-        byKey[keys[Math.floorMod(keys.indexOf(from.key) + by, keys.size)]]?.let(::start)
+        return if (keys.size < 2) null else byKey[keys[Math.floorMod(keys.indexOf(from.key) + by, keys.size)]]
     }
 
     private fun start(channel: LiveChannel) {
@@ -259,6 +279,11 @@ class LiveViewModel(context: Context, storage: PovaStorage, private val profiles
         lastChange++
         playback.stopAutoPick()
         playback.activePlayer = PlayerSession(channel.asTitle(), channel.key, channel.name, channel.source())
+        settling?.cancel()
+        settling = viewModelScope.launch {
+            kotlinx.coroutines.delay(settleMs)
+            if (playback.activePlayer?.let(::channelOf)?.key == channel.key) noteWatched(channel)
+        }
     }
 
     private fun idOf(text: String) = MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).take(8).joinToString("") { "%02x".format(it) }
@@ -273,6 +298,7 @@ class LiveViewModel(context: Context, storage: PovaStorage, private val profiles
     companion object {
         const val ALL = "All"
         const val NEW = "new"
+        private const val MOST_RECENT = 10
         private const val DAY = 24 * 60 * 60_000L
     }
 }

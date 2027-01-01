@@ -195,7 +195,7 @@ class MainActivity : ComponentActivity() {
             val artwork = if (state.look == com.pova.ui.theme.PovaLook.ARTWORK) com.pova.ui.screens.contentAccent(state) else null
             val seed = artwork?.settled ?: state.accentColor
             val christmas = com.pova.ui.components.Christmas(com.pova.ui.components.Christmas.isHere(java.time.LocalDate.now()), state.christmas)
-            PovaTheme(seed, state.look, state.glass, com.pova.ui.components.rememberLightEffects(state.effects), ahead = artwork?.now ?: seed) { androidx.compose.runtime.CompositionLocalProvider(com.pova.ui.theme.LocalCardCorners provides state.cardCorners, com.pova.ui.components.LocalChristmas provides christmas) {
+            PovaTheme(seed, state.look, state.glass, com.pova.ui.components.rememberLightEffects(state.effects), ahead = artwork?.now ?: seed, font = state.settings.appFont) { androidx.compose.runtime.CompositionLocalProvider(com.pova.ui.theme.LocalCardCorners provides state.cardCorners, com.pova.ui.components.LocalChristmas provides christmas) {
                 Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
                     Box(Modifier.fillMaxSize().graphicsLayer { alpha = reveal.value }) { PovaRoot(state) }
                 }
@@ -272,6 +272,7 @@ private fun FollowNetwork(state: com.pova.ui.model.PovaAppState) {
     LaunchedEffect(state) {
         var wasOffline = state.isOffline
         androidx.compose.runtime.snapshotFlow { state.isOffline }.collect { offline ->
+            if (wasOffline && !offline) com.pova.ui.components.Connection.cameBack()
             if (wasOffline && !offline && !state.showSplash && state.hasEnabledAddons) launch { state.refreshHomeCatalogs() }
             wasOffline = offline
         }
@@ -295,6 +296,7 @@ private fun PovaRoot(state: PovaAppState) {
             state.showStreamPicker ||
             state.cwPopupItem != null ||
             state.posterPopupItem != null ||
+            state.episodePopup != null ||
             state.showQuickProfile ||
             state.categoryRow != null ||
             state.shell.actors.isNotEmpty() ||
@@ -307,6 +309,7 @@ private fun PovaRoot(state: PovaAppState) {
             state.showStreamPicker -> state.showStreamPicker = false
             state.cwPopupItem != null -> state.cwPopupItem = null
             state.posterPopupItem != null -> state.posterPopupItem = null
+            state.episodePopup != null -> state.episodePopup = null
             state.showQuickProfile -> state.showQuickProfile = false
             state.selectedDetails != null -> state.selectedDetails = null
             state.shell.actors.isNotEmpty() -> state.closeActor()
@@ -449,6 +452,8 @@ private fun PovaRoot(state: PovaAppState) {
                 score = item.score(),
                 imageUrl = item.backgroundUrl ?: item.posterUrl,
                 onDismiss = { state.posterPopupItem = null },
+                destructiveLabel = if (state.shell.heldPick === item) "Don't recommend this" else null,
+                onDestructive = { state.library.hidePick(item) },
                 main = "Play" to {
                     scope.launch {
                         state.openDetails(item)
@@ -479,6 +484,8 @@ private fun PovaRoot(state: PovaAppState) {
                 ),
             )
         }
+
+        com.pova.ui.screens.EpisodeOptions(state)
 
         if (state.showQuickProfile) com.pova.ui.screens.ProfilePopup(state)
 

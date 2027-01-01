@@ -17,20 +17,44 @@ object PhoneCache {
     private fun File.bytes(): Long = walkBottomUp().filter { it.isFile }.sumOf { it.length() }
     private fun facts(context: Context) = File(context.applicationInfo.dataDir, "shared_prefs/${CinemetaEnricher.PREFS_NAME}.xml")
 
+    /** What can be emptied by itself. */
+    enum class Kind { PICTURES, DETAILS, SUBTITLES, OTHER }
+
+    private fun places(context: Context, kind: Kind): List<File> = when (kind) {
+        Kind.PICTURES -> listOf(File(context.cacheDir, "artwork"))
+        Kind.DETAILS -> listOf(File(context.cacheDir, "answers"), facts(context))
+        Kind.SUBTITLES -> listOf(File(context.cacheDir, "orbit-captions"))
+        Kind.OTHER -> context.cacheDir.listFiles().orEmpty().filter { it.name !in setOf("artwork", "answers", "orbit-captions") }
+    }
+
+    suspend fun sizes(context: Context): Map<Kind, Long> = withContext(Dispatchers.IO) {
+        Kind.entries.associateWith { kind -> runCatching { places(context, kind).sumOf { it.bytes() } }.getOrDefault(0L) }
+    }
+
+    /** [playing]: subtitles of the last day may be on the screen, so they stay. */
+    suspend fun clear(context: Context, kind: Kind, playing: Boolean = false, now: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
+        // The caches that are in use are emptied by their owners: taking their files away would confuse them.
+        when (kind) {
+            Kind.PICTURES -> { runCatching { context.imageLoader.memoryCache?.clear() }; runCatching { context.imageLoader.diskCache?.clear() } }
+            Kind.DETAILS -> { runCatching { Online.clear() }; runCatching { CinemetaEnricher.clear(context) } }
+            Kind.SUBTITLES -> removeFiles(places(context, kind), if (playing) now - DAY_MS else Long.MAX_VALUE)
+            // Files of today may be in use: an update being installed, a picture being shared.
+            Kind.OTHER -> removeFiles(listOf("updates", "shared").map { File(context.cacheDir, it) }, now - DAY_MS)
+        }
+    }
+    private fun removeFiles(places: List<File>, before: Long) = places.forEach { place ->
+        runCatching { place.walkBottomUp().filter { it.isFile && it.lastModified() < before }.forEach { it.delete() } }
+    }
+
     suspend fun size(context: Context): Long = withContext(Dispatchers.IO) {
         runCatching { context.cacheDir.bytes() + facts(context).length() }.getOrDefault(0L)
     }
 
-    suspend fun clear(context: Context, now: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
-        // The two that are in use are emptied by their owners: taking their files away would confuse them.
-        runCatching { context.imageLoader.memoryCache?.clear() }
-        runCatching { context.imageLoader.diskCache?.clear() }
-        runCatching { Online.clear() }
-        runCatching { CinemetaEnricher.clear(context) }
-        // Files of today may be in use: an update being installed, subtitles, a picture being shared.
-        for (name in listOf("updates", "orbit-captions", "shared")) runCatching {
-            File(context.cacheDir, name).walkBottomUp().filter { it.isFile && now - it.lastModified() > DAY_MS }.forEach { it.delete() }
-        }
+    suspend fun clear(context: Context, now: Long = System.currentTimeMillis()) = Kind.entries.forEach { clear(context, it, playing = true, now = now) }
+
+    /** Films and episodes that were downloaded. */
+    suspend fun downloads(context: Context): Long = withContext(Dispatchers.IO) {
+        runCatching { (context.getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES) ?: return@withContext 0L).bytes() }.getOrDefault(0L)
     }
 
     fun label(bytes: Long): String = when {

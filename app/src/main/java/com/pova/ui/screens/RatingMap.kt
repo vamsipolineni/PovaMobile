@@ -48,6 +48,9 @@ import com.pova.ui.components.GlassMenu
 import com.pova.ui.components.Text
 import com.pova.ui.components.pictureCard
 import com.pova.ui.data.EpisodeItem
+import com.pova.ui.data.EpisodeStill
+import com.pova.ui.data.foldedName
+import com.pova.ui.data.releaseDay
 import com.pova.ui.data.Lang
 import com.pova.ui.theme.PovaTextSize
 import java.util.Locale
@@ -64,14 +67,35 @@ private fun tenth(score: Double) = String.format(Locale.US, "%.1f", score)
 
 /**
  * The score of each episode of one season, by its number. TMDB counts first, then what the add-on says.
- * Empty when TMDB numbers the season in another way, as with some anime: a wrong score is worse than none.
+ * The number alone proves nothing, because TMDB counts some seasons, mostly of anime, in another way. An episode with the same
+ * name or day is the same one. The others follow only when the whole season fits and nothing speaks against them.
  */
-internal fun episodeScores(here: List<EpisodeItem>, tmdb: Map<Int, Double>?): Map<Int, Double> {
-    val numbers = here.map { it.episode }.distinct()
+internal fun episodeScores(here: List<EpisodeItem>, tmdb: Map<Int, EpisodeStill>?): Map<Int, Double> {
     val own = here.filter { it.score > 0 }.associate { it.episode to it.score }
-    if (tmdb.isNullOrEmpty() || numbers.count { it in tmdb } * 4 < numbers.size * 3) return own
-    return own + tmdb.filter { (number, score) -> score > 0 && number in numbers }
+    if (tmdb.isNullOrEmpty()) return own
+    val episodes = here.distinctBy { it.episode }
+    val fits = episodes.count { it.episode in tmdb } * 4 >= episodes.size * 3
+    val names = tmdb.values.mapNotNull { still -> realName(still.name)?.let { it to still } }.groupBy({ it.first }, { it.second })
+    fun match(episode: EpisodeItem): EpisodeStill? {
+        val name = realName(episode.title)
+        val still = tmdb[episode.episode]
+        if (still != null) {
+            val days = daysApart(episode.releaseDay, still.day)
+            if (days != null && days <= 1 || name != null && name == realName(still.name)) return still
+            if (fits && (days == null || days <= 7)) return still
+        }
+        // Counted in another way: only a name that no other episode has can tell which one it is.
+        return name?.let { names[it]?.singleOrNull() }
+    }
+    return own + episodes.mapNotNull { episode -> match(episode)?.score?.takeIf { it > 0 }?.let { episode.episode to it } }
 }
+
+/** Null for "Episode 5" and the like, which every season has. */
+private fun realName(title: String): String? = foldedName(title).takeIf { it.isNotEmpty() && !Regex("""(?:(?:episode|ep|e|chapter|part)\s*)?\d*""").matches(it) }
+
+private fun daysApart(one: String?, other: String): Long? = runCatching {
+    kotlin.math.abs(java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.parse(one!!), java.time.LocalDate.parse(other)))
+}.getOrNull()
 
 /** The map of a series: one season at a time, the same one as in the list of episodes. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -175,7 +199,7 @@ private fun ScoreBox(number: Int, score: Double?, isChosen: Boolean, modifier: M
         Box(
             Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(shape).background(shade?.fill ?: Color.White.copy(alpha = 0.12f)).then(if (isChosen) Modifier.border(2.dp, Color.White, shape) else Modifier),
             Alignment.Center,
-        ) { NameText(score?.let(::tenth) ?: "–", color = shade?.ink ?: Color.White.copy(alpha = 0.72f), fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+        ) { NameText(score?.let(::tenth) ?: "—", color = shade?.ink ?: Color.White.copy(alpha = 0.72f), fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
         NameText("E$number", color = Color.White.copy(alpha = if (isChosen) 1f else 0.72f), fontSize = 11.sp, maxLines = 1)
     }
 }

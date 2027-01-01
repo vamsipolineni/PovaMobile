@@ -1,5 +1,8 @@
 package com.pova.ui.screens
 
+import com.pova.ui.data.CatalogRow
+import com.pova.ui.components.untilSeen
+import kotlinx.coroutines.delay
 import com.pova.ui.data.TmdbSelection
 import com.pova.ui.components.christmasSnow
 import com.pova.ui.components.christmasLights
@@ -246,8 +249,13 @@ private fun HeroLoader(state: PovaAppState) {
         }
     }
     // The logos too, or each film would come up without its name.
-    val upcoming = state.heroItems.flatMap { listOf(it.heroArt("background").firstOrNull(), it.heroArt("logo").firstOrNull()) } +
-        state.catalogRows.take(3).flatMap { row -> row.items.take(5).map { it.posterUrl } }
+    // Only the film on the screen, its neighbours and the first posters: whatever else is fetched now makes those wait.
+    val upright = androidx.compose.ui.platform.LocalConfiguration.current.run { screenHeightDp > screenWidthDp }
+    val n = state.heroItems.size
+    val near = if (n == 0) emptyList() else listOf(0, 1, n - 1).map { state.heroItems[(state.heroIndex + it).mod(n)] }.distinct()
+    fun best(urls: List<String>) = urls.getOrNull(com.pova.ui.components.GonePictures.next(urls))
+    val upcoming = near.flatMap { listOf(best(it.pagePictures(state.catalog.artOf(it), upright)), best(state.catalog.logosOf(it))) } +
+        state.catalogRows.take(2).flatMap { row -> row.items.take(4).map { it.posterUrl } }
     PreloadArtwork(upcoming.filterNotNull().filter { it.isNotBlank() }.distinct())
 }
 
@@ -255,7 +263,12 @@ private fun HeroLoader(state: PovaAppState) {
 @Composable
 private fun HeroBackdrop(state: PovaAppState) {
     val context = LocalContext.current
-    val url = state.heroItems.getOrNull(state.heroIndex.coerceIn(0, state.heroItems.lastIndex.coerceAtLeast(0)))?.heroArt("background")?.firstOrNull() ?: return
+    val item = state.heroItems.getOrNull(state.heroIndex.coerceIn(0, state.heroItems.lastIndex.coerceAtLeast(0))) ?: return
+    // The same picture as on the card, so it is fetched once.
+    val upright = androidx.compose.ui.platform.LocalConfiguration.current.run { screenHeightDp > screenWidthDp }
+    val art = state.catalog.artOf(item)
+    val pictures = remember(item, art, upright) { item.pagePictures(art, upright) }
+    val url = pictures.getOrNull(com.pova.ui.components.GonePictures.next(pictures)) ?: return
     Crossfade(
         targetState = url,
         // As long as the colours of the theme take.
@@ -514,10 +527,12 @@ fun HomeScreen(state: PovaAppState) {
         val hasGilded = !state.isKids && state.tmdbMasterEnabled && state.tmdbDailyChartEnabled && extras.daily.isNotEmpty()
         val hasStreaming = !state.isKids && state.tmdbMasterEnabled && state.tmdbStreamingEnabled && extras.streaming.isNotEmpty()
         val lists = if (state.isKids) emptyList() else extras.listRows
+        val recent = state.library.opened.filter { state.mayWatch(it) }
         val rowsByKey = (state.catalogRows + lists).associateBy { it.key }
         val allHomeKeys = buildList {
             if (hasCw) add("cw_row")
             if (hasMosaic) add("premiere_mosaic")
+            if (recent.isNotEmpty()) add("recent_row")
             if (hasGilded) add("gilded_chart")
             if (hasStreaming) add("streaming_today")
             lists.forEach { add(it.key) }
@@ -530,6 +545,10 @@ fun HomeScreen(state: PovaAppState) {
                 "premiere_mosaic" -> item(key = "premiere_mosaic") { Mosaic(state, history) }
                 "cw_row" -> item(key = "cw_row") {
                     ContinueWatchingRow(state, visibleCw, accent)
+                    Spacer(Modifier.height(18.dp))
+                }
+                "recent_row" -> item(key = "recent_row") {
+                    FilmRow(CatalogRow("recent_row", "Recently viewed", recent), accent, state)
                     Spacer(Modifier.height(18.dp))
                 }
                 "gilded_chart" -> item(key = "gilded_chart") { Gilded(state) }
@@ -609,8 +628,11 @@ private fun WatchingCard(state: PovaAppState, item: CatalogItem, width: androidx
                 Column(Modifier.weight(1f), Arrangement.spacedBy(PovaSpace.micro)) {
                     NameText(item.title, color = Color.White, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val left = item.timeLeftLabel.takeIf { state.showCwTime && it.isNotEmpty() }
-                    val words = listOfNotNull(watchedPercent(item.positionMs, item.durationMs).takeIf { state.showCwBar }, item.lastEpisodeLabel?.takeIf { it.isNotBlank() && it != item.title }?.let(::shortEpisode), left?.let { com.pova.ui.data.Lang.t(it) }).joinToString(" · ")
+                    val ends = if (left == null) null else endsAt(state, item)
+                    val words = listOfNotNull(watchedPercent(item.positionMs, item.durationMs).takeIf { state.showCwBar }, item.lastEpisodeLabel?.takeIf { it.isNotBlank() && it != item.title }?.let(::shortEpisode)).joinToString(" · ")
+                    val time = listOfNotNull(left, ends).joinToString(" · ") { com.pova.ui.data.Lang.t(it) }
                     if (words.isNotEmpty()) NameText(words, color = Color.White.copy(alpha = 0.78f), fontSize = PovaTextSize.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (time.isNotEmpty()) NameText(time, color = Color.White.copy(alpha = 0.78f), fontSize = PovaTextSize.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Box(
                     Modifier.size(42.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)).border(1.5.dp, Color.White.copy(alpha = 0.85f), CircleShape).clickable(onClick = resume),
@@ -620,6 +642,25 @@ private fun WatchingCard(state: PovaAppState, item: CatalogItem, width: androidx
             if (state.showCwBar && item.progress > 0f) com.pova.ui.components.ProgressLine(item.progress)
         }
     }
+}
+
+/** "Ends 21:45", if it went on now at the speed it is played at. New once a minute while the page is seen. */
+@Composable
+internal fun endsAt(state: PovaAppState, item: CatalogItem): String? {
+    val context = LocalContext.current
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    var now by remember { androidx.compose.runtime.mutableLongStateOf(com.pova.ui.data.Clock.now()) }
+    LaunchedEffect(lifecycle) {
+        while (true) {
+            lifecycle.untilSeen()
+            now = com.pova.ui.data.Clock.now()
+            delay(60_000L - now % 60_000L)
+        }
+    }
+    // Asked again when the player closes, where the speed can be another one now.
+    val speed = remember(item, state.activeProfile.id, state.defaultSpeedIdx, state.activePlayer == null) { state.speedOf(item) }
+    val at = com.pova.ui.data.finishesAt(item, speed, now) ?: return null
+    return "Ends " + android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(at))
 }
 
 internal fun watchedPercent(position: Long, duration: Long): String? =

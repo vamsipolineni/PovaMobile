@@ -20,13 +20,13 @@ internal class ExternalCaptions(
     fun at(index: Int) = frames.getOrNull(index).orEmpty()
 
     // Schedule just the next change. Seeks, speed changes and pauses reset the timer.
-    fun bind(player: Player, view: SubtitleView, shift: Int): () -> Unit {
+    fun bind(player: Player, view: SubtitleView, timing: SubtitleTiming): () -> Unit {
         val clock = object : Player.Listener, Runnable {
             var last = Int.MIN_VALUE
             override fun onEvents(player: Player, events: Player.Events) = run()
             override fun run() {
                 view.removeCallbacks(this)
-                val now = player.currentPosition - shift
+                val now = player.currentPosition.let { it - timing.at(it) }
                 val i = index(now)
                 if (i != last) {
                     view.setCues(at(i))

@@ -355,16 +355,32 @@ private fun HeroArtwork(state: PovaAppState, item: CatalogItem, ambient: Color, 
     val backdrops = remember(item.id, item.imdbKey, item.backgroundUrl, item.posterUrl, art, upright) {
         (item.pagePictures(art, upright) + listOfNotNull(item.posterUrl?.takeIf { it.isNotBlank() })).distinct()
     }
-    var artIndex by remember(item.id, backdrops) { mutableIntStateOf(GonePictures.next(backdrops)) }
+    val round = com.pova.ui.components.Connection.round
+    var artIndex by remember(item.id, backdrops, round) { mutableIntStateOf(GonePictures.next(backdrops)) }
     val backdrop = backdrops.getOrNull(artIndex) ?: item.posterUrl
-    AsyncImage(
-        model = remember(backdrop) { ImageRequest.Builder(context).data(backdrop).crossfade(260).build() },
-        contentDescription = item.title,
-        contentScale = ContentScale.Crop,
-        alignment = alignment,
-        modifier = Modifier.fillMaxSize().background(lerp(Color.Black, ambient, .18f)),
-        onError = { GonePictures.note(backdrop, it.result.throwable); if (artIndex < backdrops.lastIndex) artIndex = GonePictures.next(backdrops, artIndex + 1) },
-    )
+    // What is seen already stays below until a better one has loaded, so the card never goes dark in between.
+    var shown by remember(item.type, item.id) { mutableStateOf<String?>(null) }
+    // The last one may have failed only because nothing got through.
+    val tries = remember(item.type, item.id) { androidx.compose.runtime.mutableStateMapOf<String, Int>() }
+    LaunchedEffect(round) { if (round > 0 && backdrop != null && shown != backdrop) tries[backdrop] = round }
+    Box(Modifier.fillMaxSize().background(lerp(Color.Black, ambient, .18f))) {
+        for (picture in listOfNotNull(shown, backdrop).distinct()) androidx.compose.runtime.key(picture, tries[picture]) {
+            AsyncImage(
+                model = remember { ImageRequest.Builder(context).data(picture).crossfade(260).build() },
+                contentDescription = item.title.takeIf { picture == backdrop },
+                contentScale = ContentScale.Crop,
+                alignment = alignment,
+                modifier = Modifier.fillMaxSize(),
+                onSuccess = { if (picture == backdrop) shown = picture },
+                onError = {
+                    if (picture == backdrop) {
+                        GonePictures.note(picture, it.result.throwable)
+                        if (artIndex < backdrops.lastIndex) artIndex = GonePictures.next(backdrops, artIndex + 1)
+                    }
+                },
+            )
+        }
+    }
 }
 
 /** Eased, so the picture melts away instead of meeting a dark band. */
@@ -405,10 +421,12 @@ private fun play(state: PovaAppState, item: CatalogItem) {
 private fun HeroWords(state: PovaAppState, item: CatalogItem, accent: Color, size: TextUnit, logoHeight: Dp, story: Boolean, centred: Boolean = false) {
     val started = state.started(item)
     val logos = state.catalog.logosOf(item)
-    var logoIndex by remember(item.id, logos) { mutableIntStateOf(GonePictures.next(logos)) }
     var loaded by remember(item.id) { mutableStateOf<String?>(null) }
+    // A logo that is seen already is not changed for another one.
+    var logoIndex by remember(item.id, logos, com.pova.ui.components.Connection.round) { mutableIntStateOf(logos.indexOf(loaded).takeIf { it >= 0 } ?: GonePictures.next(logos)) }
     val logo = logos.getOrNull(logoIndex)
     val name = @Composable { place: Modifier -> SerifName(item.title, place, size = size, lines = if (started != null && !centred) 1 else 2, align = if (centred) TextAlign.Center else null) }
+    state.badgeOf(item)?.let { BadgePill(it) }
     if (logo != null) Box(
         Modifier.fillMaxWidth(if (centred) .78f else .9f).height(if (started == null) logoHeight else logoHeight * 0.7f), if (centred) Alignment.BottomCenter else Alignment.BottomStart,
     ) {
@@ -436,12 +454,12 @@ private fun HeroWords(state: PovaAppState, item: CatalogItem, accent: Color, siz
     // A low card has no room for both once it also shows how much is left.
     if (place == null || started == null || centred) {
         val genres = state.catalog.headerGenres(item)
-        FactLine(item.facts(genreLabel = genres.joinToString(" · ")), rating?.let { "★ $it" }.takeIf { state.showHeroRating },
-            size = 13.sp, centred = centred, compactFacts = if (genres.size == 2) item.facts(genreLabel = genres.first()) else null)
+        FactLine(item.facts(genreLabel = genres.joinToString(" · "), wholeYears = true), rating?.let { "★ $it" }.takeIf { state.showHeroRating },
+            size = 13.sp, centred = centred, compactFacts = if (genres.size == 2) item.facts(genreLabel = genres.first(), wholeYears = true) else null)
     }
     if (started != null) {
-        val end = System.currentTimeMillis() + (started.durationMs - started.positionMs).coerceAtLeast(0L)
-        Text(started.timeLeftLabel + " · Ends " + DateFormat.getTimeFormat(LocalContext.current).format(Date(end)), color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val ends = endsAt(state, started)
+        Text(listOfNotNull(started.timeLeftLabel.ifBlank { null }, ends).joinToString(" · "), color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         RippleProgress(started.progress, accent, item.id)
     } else if (story && item.description.isNotBlank()) {
         NameText(item.description, color = Color.White.copy(alpha = 0.86f), fontSize = 13.5.sp, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)

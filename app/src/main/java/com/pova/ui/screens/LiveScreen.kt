@@ -118,6 +118,8 @@ fun LiveScreen(state: PovaAppState) {
     val live = state.live
     LaunchedEffect(live.playlists.size) { live.open() }
     KeepTime(live)
+    // Looked up in the guide on the phone, and again whenever the time moves on.
+    LaunchedEffect(live.now, live.guideChange, live.channels) { live.findEvents() }
     BackHandler(state.activePlayer == null && (live.showGuide || live.searching)) {
         if (live.showGuide) live.showGuide = false else { live.searching = false; live.query = "" }
     }
@@ -160,11 +162,12 @@ private val logoColours = listOf(0xFF1F5FA8, 0xFFB0561F, 0xFF9A2233, 0xFF3A7B45,
 /** The logo of a channel, or a coloured tile with its name when there is none. */
 @Composable
 internal fun ChannelLogo(channel: LiveChannel, modifier: Modifier = Modifier, corner: Dp = 8.dp) {
-    var failed by remember(channel.logo) { mutableStateOf(channel.logo == null) }
+    val logo = com.pova.ui.components.rememberPictureTry(channel.logo)
+    val failed = channel.logo == null || logo.failed
     val shape = RoundedCornerShape(corner)
     val colour = logoColours[Math.floorMod(channel.name.hashCode(), logoColours.size)]
     Box(modifier.clip(shape).then(if (failed) Modifier.background(colour.profileFill()) else Modifier.background(Color.White.copy(alpha = 0.12f))).border(1.dp, cardRim, shape), Alignment.Center) {
-        if (!failed) AsyncImage(channel.logo, null, Modifier.fillMaxSize().padding(5.dp), contentScale = ContentScale.Fit, onError = { failed = true })
+        if (!failed) androidx.compose.runtime.key(logo.number) { AsyncImage(channel.logo, null, Modifier.fillMaxSize().padding(5.dp), contentScale = ContentScale.Fit, onError = { logo.onError(it.result.throwable) }) }
         else {
             val first = channel.name.split(' ', '-', '_', '|', ':').firstOrNull { it.isNotBlank() }.orEmpty()
             NameText(first.take(5).uppercase(), color = Color.White, fontSize = PovaTextSize.small, fontWeight = FontWeight.ExtraBold, maxLines = 1)
@@ -232,22 +235,16 @@ private fun ChannelsPage(state: PovaAppState, live: LiveViewModel) {
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = channels, contentPadding = PaddingValues(bottom = PovaSpace.dock)) {
             val last = live.last
             if (isPlain && last != null) item(key = "last") { LastWatched(live, last, Modifier.padding(horizontal = margin).padding(top = PovaSpace.roomy)) }
-            if (isPlain && live.favourites.isNotEmpty()) item(key = "favourites") {
+            if (isPlain && live.events.isNotEmpty()) item(key = "events") {
                 Column(Modifier.padding(top = PovaSpace.large), Arrangement.spacedBy(PovaSpace.medium)) {
-                    SerifTitle("Favourites", Modifier.padding(horizontal = margin))
+                    SerifTitle("Events now", Modifier.padding(horizontal = margin))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(PovaSpace.medium), contentPadding = PaddingValues(horizontal = margin)) {
-                        items(live.favourites, key = { it.key }) { channel ->
-                            Column(
-                                Modifier.width(80.dp).clip(RoundedCornerShape(10.dp)).clickable { live.play(channel, live.favourites) },
-                                Arrangement.spacedBy(PovaSpace.tight), Alignment.CenterHorizontally,
-                            ) {
-                                ChannelLogo(channel, Modifier.size(80.dp, 58.dp), 10.dp)
-                                NameText(channel.name, color = Color.White, fontSize = PovaTextSize.label, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                            }
-                        }
+                        items(live.events, key = { it.channel.key }) { event -> EventCard(live, event) { live.play(event.channel, live.events.map { it.channel }) } }
                     }
                 }
             }
+            if (isPlain && live.favourites.isNotEmpty()) item(key = "favourites") { ChannelTiles(live, "Favourites", live.favourites, margin) }
+            if (isPlain && live.recent.isNotEmpty()) item(key = "recent") { ChannelTiles(live, "Recently watched", live.recent, margin) }
             item(key = "heading") {
                 Box(Modifier.padding(horizontal = margin).padding(top = PovaSpace.large, bottom = PovaSpace.medium)) {
                     if (live.group == LiveViewModel.ALL) SerifTitle("All channels") else SerifName(live.group)
@@ -295,14 +292,55 @@ internal fun ChannelRow(live: LiveViewModel, channel: LiveChannel, small: Boolea
     }
 }
 
+@Composable
+private fun ChannelTiles(live: LiveViewModel, name: String, channels: List<LiveChannel>, margin: Dp) = Column(Modifier.padding(top = PovaSpace.large), Arrangement.spacedBy(PovaSpace.medium)) {
+    SerifTitle(name, Modifier.padding(horizontal = margin))
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(PovaSpace.medium), contentPadding = PaddingValues(horizontal = margin)) {
+        items(channels, key = { it.key }) { channel ->
+            Column(
+                Modifier.width(80.dp).clip(RoundedCornerShape(10.dp)).clickable { live.play(channel, channels) },
+                Arrangement.spacedBy(PovaSpace.tight), Alignment.CenterHorizontally,
+            ) {
+                ChannelLogo(channel, Modifier.size(80.dp, 58.dp), 10.dp)
+                NameText(channel.name, color = Color.White, fontSize = PovaTextSize.label, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            }
+        }
+    }
+}
+
+/** A match, a concert or another event that is on now. */
+@Composable
+private fun EventCard(live: LiveViewModel, event: com.pova.ui.data.LiveEvent, onClick: () -> Unit) {
+    val (channel, show) = event.channel to event.programme
+    val colour = logoColours[Math.floorMod(channel.name.hashCode(), logoColours.size)]
+    Box(Modifier.size(250.dp, 146.dp).pictureCard(RoundedCornerShape(CardCorner.large)).clickable(onClick = onClick)) {
+        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(lerp(colour, Color.Black, 0.15f), lerp(colour, Color.Black, 0.72f)))))
+        if (show.picture != null) AsyncImage(show.picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.15f to Color.Black.copy(alpha = 0.10f), 1f to Color.Black.copy(alpha = 0.82f))))
+        ChannelLogo(channel, Modifier.align(Alignment.TopEnd).padding(12.dp).size(52.dp, 38.dp))
+        Row(Modifier.align(Alignment.TopStart).padding(12.dp), Arrangement.spacedBy(PovaSpace.tight), Alignment.CenterVertically) {
+            LiveBadge()
+            Text(event.kind.label, color = Color.White, fontSize = PovaTextSize.label, fontWeight = FontWeight.SemiBold)
+        }
+        Column(Modifier.align(Alignment.BottomStart).padding(12.dp), Arrangement.spacedBy(3.dp)) {
+            NameText(show.title, color = Color.White, fontSize = PovaTextSize.strong, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            NameText(channel.name + " · " + clock(show.end), color = Color.White.copy(alpha = 0.76f), fontSize = PovaTextSize.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            ProgressLine(show.progress(live.now), Modifier.padding(top = 3.dp), height = 3.dp)
+        }
+    }
+}
+
 /** Back to the channel that was on last. */
 @Composable
 private fun LastWatched(live: LiveViewModel, channel: LiveChannel, modifier: Modifier) {
     val (on, _) = programmesNow(live, channel)
     val colour = logoColours[Math.floorMod(channel.name.hashCode(), logoColours.size)]
     val shape = RoundedCornerShape(CardCorner.large)
+    val still = com.pova.ui.components.rememberPictureTry(on?.picture)
     Box(modifier.widthIn(max = 620.dp).fillMaxWidth().height(190.dp).pictureCard(shape).clickable { live.play(channel) }) {
-        if (on?.picture != null) AsyncImage(on.picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (on?.picture != null && !still.failed) androidx.compose.runtime.key(still.number) {
+            AsyncImage(on.picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, onError = { still.onError(it.result.throwable) })
+        }
         else {
             Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(lerp(colour, Color.Black, 0.15f), lerp(colour, Color.Black, 0.72f)))))
             ChannelLogo(channel, Modifier.align(Alignment.TopEnd).padding(18.dp).size(92.dp, 66.dp), 12.dp)

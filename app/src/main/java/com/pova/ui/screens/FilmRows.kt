@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import com.pova.ui.components.Icon
 import com.pova.ui.components.ratingPill
 import com.pova.ui.components.RealPosterImage
+import com.pova.ui.components.sparePoster
 import com.pova.ui.components.Text
 import com.pova.ui.components.cardRim
 import com.pova.ui.components.pane
@@ -139,7 +140,7 @@ private fun Poster(item: CatalogItem, saved: Boolean, rating: Boolean, modifier:
     val shape = remember(corner) { RoundedCornerShape(corner) }
     val card = modifier.clip(shape).border(1.dp, cardRim, shape)
     Box(if (rating) card.ratingPill(item) else card) {
-        RealPosterImage(item.rowPicture, item.title, Modifier.fillMaxSize().drawWithContent { drawContent(); drawRect(Color.Black, alpha = shade()) }, nameMatters = true)
+        RealPosterImage(item.rowPicture, item.title, Modifier.fillMaxSize().drawWithContent { drawContent(); drawRect(Color.Black, alpha = shade()) }, nameMatters = true, spareUrl = item.sparePoster)
         if (saved) Box(
             Modifier.align(Alignment.TopStart).padding(6.dp).size(22.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.70f)), Alignment.Center,
         ) { Icon(Icons.Rounded.Check, "Saved", Modifier.size(13.dp), tint = Color.White) }
